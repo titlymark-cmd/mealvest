@@ -38,7 +38,7 @@ export function activePaymentProvider(): "paystack" | "cyzora" {
   return env.paymentProviderDefault === "cyzora" ? "cyzora" : "paystack";
 }
 
-const MIN_AMOUNT = 500;
+const MIN_AMOUNT = 100;
 const MAX_AMOUNT = 50000;
 const MAX_PLAN_DAYS = 90;
 
