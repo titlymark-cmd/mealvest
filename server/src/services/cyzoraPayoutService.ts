@@ -1,3 +1,4 @@
+import axios from "axios";
 import { ApiError } from "../middleware/errorHandler";
 import { classifyProviderSendError, PayoutSendError } from "./payoutOutcome";
 import { normalizeKenyanPhone } from "../lib/phone";
@@ -115,6 +116,8 @@ export interface CyzoraPayoutResult {
   raw: unknown;
 }
 
+export type MappedCyzoraPayoutStatus = "processing" | "successful" | "failed" | "unknown";
+
 function unwrap(body: any): any {
   if (body && typeof body === "object" && body.data && typeof body.data === "object" && !Array.isArray(body.data)) {
     return body.data;
@@ -205,7 +208,7 @@ export async function createPayout(params: {
 }): Promise<CyzoraPayoutResult> {
   const amountCents = kesToCents(params.amount);
   if (amountCents % 100 !== 0) {
-    throw new ApiError(400, "PAYOUT_AMOUNT_NOT_WHOLE_KES", "Cyzora payouts must be in whole Kenyan shillings; the hotel entitlement was not rounded.");
+    throw new ApiError(400, "PAYOUT_AMOUNT_NOT_WHOLE_KES", "Cyzora payouts must be in whole Kenyan shillings; fractional entitlement must be carried forward.");
   }
   if (amountCents < CYZORA_PAYOUT_MIN_CENTS) {
     throw new ApiError(
@@ -235,11 +238,49 @@ export async function createPayout(params: {
       raw,
     };
   } catch (err) {
-    // Logged via mapCyzoraError for the same diagnostics as before, but
-    // the THROWN error is classified: only a clear refusal is a failure.
     if (!(err instanceof PayoutSendError)) mapCyzoraError(err, "createPayout", "Could not initiate this payout with Cyzora.");
+    if (
+      !(err instanceof PayoutSendError) &&
+      axios.isAxiosError(err) &&
+      err.response?.status === 503 &&
+      isTemporarilyPausedDestination(extractCyzoraPayoutFailureReason(err.response.data) ?? "")
+    ) {
+      throw new PayoutSendError(
+        true,
+        "CYZORA_DESTINATION_TEMPORARILY_UNAVAILABLE",
+        "Cyzora has temporarily paused payouts to this destination type. The hotel balance remains payable; retry after Cyzora restores the route."
+      );
+    }
     throw classifyProviderSendError(err, "CYZORA_PAYOUT_FAILED", "Could not initiate this payout with Cyzora.");
   }
+}
+
+function isTemporarilyPausedDestination(message: string): boolean {
+  return /\b(till|paybill|bank)\b/i.test(message) && /\b(paused|pause|disabled|unavailable|not available)\b/i.test(message);
+}
+
+/** GET /payouts/{id}; this is read-only and never creates or retries a transfer. */
+export async function getPayoutById(payoutId: string): Promise<CyzoraPayoutResult> {
+  let raw: unknown;
+  try {
+    raw = await cyzoraGet(`/payouts/${encodeURIComponent(payoutId)}`);
+  } catch (err) {
+    throw mapCyzoraError(err, "getPayoutById", "Could not look up this payout with Cyzora.");
+  }
+  const payout = unwrap(raw);
+  if (!payout || typeof payout !== "object" || String(payout.id ?? "") !== payoutId) {
+    throw new ApiError(502, "CYZORA_PAYOUT_LOOKUP_INVALID", "Cyzora returned a payout record that did not match the requested ID.");
+  }
+  const amountCents = Number(payout.amount);
+  const feeCents = Number(payout.fee ?? payout.fee_amount);
+  return {
+    payoutId,
+    status: String(payout.status ?? ""),
+    amountKes: Number.isSafeInteger(amountCents) && amountCents > 0 ? centsToKes(amountCents) : null,
+    feeKes: Number.isSafeInteger(feeCents) && feeCents >= 0 ? centsToKes(feeCents) : null,
+    failureReason: extractCyzoraPayoutFailureReason(payout),
+    raw,
+  };
 }
 
 /** GET /payouts/fee-preview?amount= — estimate only; never use this as a confirmed accounting fee. */
@@ -272,11 +313,12 @@ export async function listPayoutBanks(): Promise<unknown> {
 }
 
 /** Cyzora payout statuses -> hotel_payouts.status. */
-export function mapCyzoraPayoutStatus(status: unknown): "processing" | "successful" | "failed" {
+export function mapCyzoraPayoutStatus(status: unknown): MappedCyzoraPayoutStatus {
   const s = String(status ?? "").toLowerCase();
-  if (s === "paid" || s === "succeeded" || s === "success") return "successful";
-  if (s === "failed" || s === "reversed" || s === "cancelled" || s === "canceled") return "failed";
-  return "processing"; // requested, processing, pending …
+  if (s === "paid") return "successful";
+  if (s === "failed") return "failed";
+  if (s === "requested" || s === "processing") return "processing";
+  return "unknown";
 }
 
 export function isCyzoraPayoutConfigured(): boolean {

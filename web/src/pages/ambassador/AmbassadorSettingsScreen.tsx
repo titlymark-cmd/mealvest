@@ -1,5 +1,5 @@
 import React from "react";
-import { Shield, Building2, User, Key, CheckCircle, Info } from "lucide-react";
+import { Shield, Building2, User, CheckCircle } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { useAmbassador } from "../../components/ambassador/AmbassadorShell";
 

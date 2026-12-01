@@ -1,16 +1,13 @@
 import React, { useEffect, useState, useCallback } from "react";
 import {
-  CheckSquare,
   Plus,
   Clock,
   CheckCircle2,
-  AlertCircle,
   X,
-  User,
-  Filter,
 } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { useAmbassador } from "../../components/ambassador/AmbassadorShell";
+import { AmbassadorLoadError } from "../../components/ambassador/AmbassadorLoadError";
 import {
   fetchTasksData,
   createTeamTask,
@@ -26,6 +23,7 @@ export default function AmbassadorTasksScreen() {
 
   const [loading, setLoading] = useState(true);
   const [data, setData] = useState<TasksData | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [activeFilter, setActiveFilter] = useState<"all" | "my" | "overdue" | "completed">("all");
 
   // Create Task Modal
@@ -41,10 +39,11 @@ export default function AmbassadorTasksScreen() {
     if (!currentUniversity) return;
     try {
       setLoading(true);
+      setLoadError(null);
       const res = await fetchTasksData(authFetch, currentUniversity.id);
       setData(res);
     } catch (e) {
-      console.error(e);
+      setLoadError(e instanceof Error ? e.message : "Could not load tasks.");
     } finally {
       setLoading(false);
     }
@@ -97,7 +96,15 @@ export default function AmbassadorTasksScreen() {
     );
   }
 
-  if (!data) return null;
+  if (loadError || !data) {
+    return (
+      <AmbassadorLoadError
+        message={loadError ?? "No task data is available."}
+        onRetry={loadTasks}
+        loading={loading}
+      />
+    );
+  }
 
   const { summary, allTasks, myTasks, overdueTasks, completedTasks } = data;
 

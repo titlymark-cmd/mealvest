@@ -1,27 +1,21 @@
 import React, { useEffect, useState, useCallback } from "react";
 import {
-  Building2,
   Plus,
   Phone,
-  Mail,
   MapPin,
   Star,
   ChevronRight,
   ChevronLeft,
   X,
-  CheckCircle2,
-  FileSpreadsheet,
-  AlertCircle,
 } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { useAmbassador } from "../../components/ambassador/AmbassadorShell";
+import { AmbassadorLoadError } from "../../components/ambassador/AmbassadorLoadError";
 import {
   fetchHotelDepartmentData,
   createHotelLead,
   updateHotelLead,
   HotelDepartmentData,
-  HotelLead,
-  HotelPartnerProfile,
 } from "../../services/ambassadorApi";
 import { Spinner } from "../../components/Spinner";
 
@@ -53,6 +47,7 @@ export default function AmbassadorHotelsScreen() {
 
   const [loading, setLoading] = useState(true);
   const [data, setData] = useState<HotelDepartmentData | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<"pipeline" | "partners">("pipeline");
 
   // New Lead Modal
@@ -70,10 +65,11 @@ export default function AmbassadorHotelsScreen() {
     if (!currentUniversity) return;
     try {
       setLoading(true);
+      setLoadError(null);
       const res = await fetchHotelDepartmentData(authFetch, currentUniversity.id);
       setData(res);
     } catch (e) {
-      console.error(e);
+      setLoadError(e instanceof Error ? e.message : "Could not load hotel partnership data.");
     } finally {
       setLoading(false);
     }
@@ -137,7 +133,15 @@ export default function AmbassadorHotelsScreen() {
     );
   }
 
-  if (!data) return null;
+  if (loadError || !data) {
+    return (
+      <AmbassadorLoadError
+        message={loadError ?? "No hotel partnership data is available."}
+        onRetry={loadHotels}
+        loading={loading}
+      />
+    );
+  }
 
   const { kpis, pipeline, partners } = data;
 

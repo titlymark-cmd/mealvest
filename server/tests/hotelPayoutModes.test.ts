@@ -12,6 +12,7 @@ import { registerHotelSchema } from "../src/schemas/authSchemas";
 import { businessDate, businessTimeOfDay } from "../src/lib/businessTime";
 import { runDailyPayouts, DailyPayoutDeps } from "../src/services/dailyPayoutService";
 import { env } from "../src/config/env";
+import { calculatePayoutAmounts } from "../src/lib/payoutAmounts";
 
 /**
  * Pure-logic tests: no database, no network, no provider. The scheduler is
@@ -25,6 +26,34 @@ describe("fixed hotel payout fee", () => {
   test("the fee is fixed at 10% and has one SQL representation", () => {
     assert.equal(PAYOUT_FEE_PERCENT, 10);
     assert.equal(payoutFeeSql(), "10");
+  });
+
+  describe("Cyzora fractional payout carry", () => {
+    test("combines fractional entitlements, sends whole shillings, and carries the exact remainder", () => {
+      const first = calculatePayoutAmounts("300.18", "0.00", "cyzora");
+      assert.deepEqual(first, { amountKes: "300.00", carryInKes: "0.00", carryOutKes: "0.18" });
+
+      const next = calculatePayoutAmounts("125.72", first.carryOutKes, "cyzora");
+      assert.deepEqual(next, { amountKes: "125.00", carryInKes: "0.18", carryOutKes: "0.90" });
+    });
+
+    test("enforces the KES 30 provider floor after whole-shilling conversion", () => {
+      const belowMinimum = calculatePayoutAmounts("29.99", "0.00", "cyzora");
+      assert.equal(belowMinimum.amountKes, "29.00");
+      assert.ok(Number(belowMinimum.amountKes) < 30);
+
+      const reachesMinimum = calculatePayoutAmounts("30.01", "0.00", "cyzora");
+      assert.equal(reachesMinimum.amountKes, "30.00");
+      assert.equal(reachesMinimum.carryOutKes, "0.01");
+    });
+
+    test("Paystack keeps cent-precise amounts and consumes any prior carry", () => {
+      assert.deepEqual(calculatePayoutAmounts("125.72", "0.18", "paystack"), {
+        amountKes: "125.90",
+        carryInKes: "0.18",
+        carryOutKes: "0.00",
+      });
+    });
   });
 
   test("the fee is applied once with integer-cent rounding", () => {

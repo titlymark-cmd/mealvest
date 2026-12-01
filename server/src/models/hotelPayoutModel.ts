@@ -2,6 +2,7 @@ import { PoolClient } from "pg";
 import { pool } from "../config/db";
 import { ApiError } from "../middleware/errorHandler";
 import type { PayoutMode } from "../lib/hotelCommission";
+import { calculatePayoutAmounts } from "../lib/payoutAmounts";
 
 export type PayoutStatus =
   | "pending"
@@ -29,6 +30,9 @@ export interface HotelPayoutRow {
   provider_fee_shortfall_amount: string | null; // provider fee above MEALVEST's 10% commission; hotel share remains untouched
   provider_payout_amount: string | null;
   provider_payout_amount_status: "unknown" | "confirmed";
+  fractional_carry_in: string;
+  fractional_carry_out: string;
+  failure_code: string | null;
   mealvest_net_amount?: string | null;
   failure_reason: string | null;
   initiated_by_admin_id: string | null;
@@ -49,25 +53,42 @@ export interface HotelPendingBalance {
   pending_gross_amount: string;
   pending_payout_fee_amount: string;
   pending_amount: string;
+  pending_fractional_carry_amount: string;
   pending_order_count: string;
   payout_mode: PayoutMode;
   payout_time: string | null; // "HH:MM" business-timezone wall clock (daily mode)
 }
 
-/** Every hotel with at least one redeemed-but-unpaid order, and how much it's owed — the admin payout screen's main list. */
+/** Every hotel with unpaid orders or carried fractional KES, for the admin payout screen. */
 export async function listHotelsWithPendingBalance(): Promise<HotelPendingBalance[]> {
   const result = await pool.query<HotelPendingBalance>(
     `SELECT h.id AS hotel_id, h.name AS hotel_name, h.payment_method, h.payment_details,
             h.payout_mode, to_char(h.payout_time, 'HH24:MI') AS payout_time,
-            COALESCE(SUM(COALESCE(o.hotel_amount, 0) + COALESCE(o.commission_amount, 0)), 0) AS pending_gross_amount,
-            COALESCE(SUM(o.commission_amount), 0) AS pending_payout_fee_amount,
-            COALESCE(SUM(o.hotel_amount), 0) AS pending_amount,
-            COUNT(o.id) AS pending_order_count
+            COALESCE(SUM(COALESCE(o.hotel_amount, 0) + COALESCE(o.commission_amount, 0)), 0)::numeric(12,2)::text AS pending_gross_amount,
+            COALESCE(SUM(o.commission_amount), 0)::numeric(12,2)::text AS pending_payout_fee_amount,
+            (COALESCE(SUM(o.hotel_amount), 0) + carry.amount)::numeric(12,2)::text AS pending_amount,
+            carry.amount::numeric(12,2)::text AS pending_fractional_carry_amount,
+            COUNT(o.id)::text AS pending_order_count
      FROM hotels h
-     JOIN orders o ON o.hotel_id = h.id AND o.redeemed = true AND o.payout_id IS NULL
-     GROUP BY h.id, h.name, h.payment_method, h.payment_details, h.payout_mode, h.payout_time
-     HAVING COALESCE(SUM(o.hotel_amount), 0) > 0
-     ORDER BY pending_amount DESC`
+     LEFT JOIN orders o ON o.hotel_id = h.id AND o.redeemed = true AND o.payout_id IS NULL
+     CROSS JOIN LATERAL (
+       SELECT CASE WHEN EXISTS (
+           SELECT 1 FROM hotel_payouts open_payout
+            WHERE open_payout.hotel_id = h.id
+              AND open_payout.status IN ('pending', 'review', 'approved', 'unknown', 'processing')
+              AND (open_payout.provider = 'cyzora' OR open_payout.fractional_carry_in > 0)
+         ) THEN 0
+         ELSE COALESCE((
+           SELECT successful.fractional_carry_out
+             FROM hotel_payouts successful
+            WHERE successful.hotel_id = h.id AND successful.status = 'successful'
+            ORDER BY successful.created_at DESC, successful.id DESC LIMIT 1
+         ), 0)
+       END AS amount
+     ) carry
+     GROUP BY h.id, h.name, h.payment_method, h.payment_details, h.payout_mode, h.payout_time, carry.amount
+     HAVING COALESCE(SUM(o.hotel_amount), 0) + carry.amount > 0
+     ORDER BY COALESCE(SUM(o.hotel_amount), 0) + carry.amount DESC`
   );
   return result.rows;
 }
@@ -114,7 +135,8 @@ async function inTx<T>(fn: (c: PoolClient) => Promise<T>): Promise<T> {
  * scheduled runs serialize; the second sees no unclaimed orders (or hits the
  * one-unsent-payout-per-hotel index) and never reaches the provider.
  *
- * The total is summed in SQL NUMERIC (exact). Limits are checked here,
+ * The entitlement is summed in SQL NUMERIC (exact); Cyzora sends its whole-KES
+ * portion and records the remainder as carry on the payout row. Limits are checked here,
  * inside the same transaction: an over-limit payout is created in
  * 'review' and is never sent until an admin approves it.
  */
@@ -134,6 +156,18 @@ export async function claimPendingOrdersForPayout(
     if (hotel.rows.length === 0) return null;
     if (hotel.rows[0].payout_mode !== "daily") return null;
 
+    const blockingPayout = await client.query(
+      `SELECT id FROM hotel_payouts
+        WHERE hotel_id = $1
+          AND status IN ('pending', 'review', 'approved', 'unknown', 'processing')
+          AND (provider = 'cyzora' OR fractional_carry_in > 0)
+        LIMIT 1`,
+      [hotelId]
+    );
+    if (blockingPayout.rows.length > 0) {
+      throw new ApiError(409, "PAYOUT_ALREADY_PENDING", "This hotel has a Cyzora payout or fractional balance awaiting confirmation.");
+    }
+
     const ordersResult = await client.query<{ id: string }>(
       "SELECT id FROM orders WHERE hotel_id = $1 AND redeemed = true AND payout_id IS NULL FOR UPDATE",
       [hotelId]
@@ -151,11 +185,22 @@ export async function claimPendingOrdersForPayout(
     const total = totalResult.rows[0].total;
     const gross = totalResult.rows[0].gross;
     const payoutFee = totalResult.rows[0].payout_fee;
-    const totalNum = Number(total);
-    if (!Number.isFinite(totalNum) || totalNum <= 0) {
+    if (!Number.isFinite(Number(total)) || Number(total) <= 0) {
       // Nothing payable (e.g. 100% commission orders) — leave orders unclaimed.
       return null;
     }
+    const carryResult = await client.query<{ amount: string }>(
+      `SELECT COALESCE((
+         SELECT fractional_carry_out FROM hotel_payouts
+          WHERE hotel_id = $1 AND status = 'successful'
+          ORDER BY created_at DESC, id DESC LIMIT 1
+       ), 0)::numeric(12,2)::text AS amount`,
+      [hotelId]
+    );
+    const amounts = calculatePayoutAmounts(total, carryResult.rows[0].amount, provider);
+    const totalNum = Number(amounts.amountKes);
+    const providerFloor = provider === "cyzora" ? 30 : 0;
+    if (totalNum < providerFloor) return null;
     // Business threshold (automated payouts): evaluated HERE, under the
     // hotel row lock and over the exact SQL NUMERIC total, so two
     // concurrent evaluations can never both see "below" then both pay.
@@ -175,7 +220,7 @@ export async function claimPendingOrdersForPayout(
     let reviewReason: string | null = null;
     if (totalNum > limits.perPayoutMaxKes) {
       status = "review";
-      reviewReason = `Amount KSh ${total} exceeds the per-payout limit of KSh ${limits.perPayoutMaxKes}`;
+      reviewReason = `Amount KSh ${amounts.amountKes} exceeds the per-payout limit of KSh ${limits.perPayoutMaxKes}`;
     } else if (todayTotal + totalNum > limits.dailyMaxKes) {
       status = "review";
       reviewReason = `Today's payouts would exceed the daily limit of KSh ${limits.dailyMaxKes}`;
@@ -185,9 +230,10 @@ export async function claimPendingOrdersForPayout(
     try {
       const payoutResult = await client.query<HotelPayoutRow>(
         `INSERT INTO hotel_payouts
-           (hotel_id, gross_amount, payout_fee_amount, amount, transfer_reference, initiated_by_admin_id, provider, status, review_reason)
-         VALUES ($1, $2::numeric, $3::numeric, $4::numeric, $5, $6, $7, $8, $9) RETURNING *`,
-        [hotelId, gross, payoutFee, total, transferReference, initiatedByAdminId, provider, status, reviewReason]
+           (hotel_id, gross_amount, payout_fee_amount, amount, fractional_carry_in, fractional_carry_out,
+            transfer_reference, initiated_by_admin_id, provider, status, review_reason)
+         VALUES ($1, $2::numeric, $3::numeric, $4::numeric, $5::numeric, $6::numeric, $7, $8, $9, $10, $11) RETURNING *`,
+        [hotelId, gross, payoutFee, amounts.amountKes, amounts.carryInKes, amounts.carryOutKes, transferReference, initiatedByAdminId, provider, status, reviewReason]
       );
       payout = payoutResult.rows[0];
     } catch (err) {
@@ -214,7 +260,8 @@ export async function markSubmitting(payoutId: string): Promise<HotelPayoutRow |
   const result = await pool.query<HotelPayoutRow>(
     `UPDATE hotel_payouts
         SET status = 'unknown', submitted_at = now(), submission_attempts = submission_attempts + 1,
-            failure_reason = NULL
+            failure_reason = NULL,
+            failure_code = NULL
       WHERE id = $1 AND status IN ('pending', 'approved')
       RETURNING *`,
     [payoutId]
@@ -345,9 +392,24 @@ export async function recordCyzoraAmountMismatch(
 }
 
 /** Outcome still unknown — keep the status, record why (for the admin screen). */
-export async function recordUnknownOutcome(payoutId: string, reason: string): Promise<HotelPayoutRow | null> {
+export async function recordUnknownOutcome(
+  payoutId: string,
+  reason: string,
+  transferCode: string | null = null
+): Promise<HotelPayoutRow | null> {
   const result = await pool.query<HotelPayoutRow>(
-    "UPDATE hotel_payouts SET failure_reason = $2, last_reconciled_at = now() WHERE id = $1 AND status = 'unknown' RETURNING *",
+    `UPDATE hotel_payouts
+        SET failure_reason = $2, transfer_code = COALESCE($3, transfer_code), last_reconciled_at = now()
+      WHERE id = $1 AND status = 'unknown' RETURNING *`,
+    [payoutId, reason.slice(0, 500), transferCode]
+  );
+  return result.rows[0] ?? null;
+}
+
+export async function recordReconciliationNote(payoutId: string, reason: string): Promise<HotelPayoutRow | null> {
+  const result = await pool.query<HotelPayoutRow>(
+    `UPDATE hotel_payouts SET failure_reason = $2, last_reconciled_at = now()
+      WHERE id = $1 AND status IN ('unknown', 'processing') RETURNING *`,
     [payoutId, reason.slice(0, 500)]
   );
   return result.rows[0] ?? null;
@@ -368,7 +430,7 @@ export async function transitionToFinal(
   payoutId: string,
   to: "successful" | "failed" | "cancelled",
   from: PayoutStatus[],
-  extra: { failureReason?: string | null; adminId?: string | null; transferCode?: string | null } = {}
+  extra: { failureReason?: string | null; failureCode?: string | null; adminId?: string | null; transferCode?: string | null } = {}
 ): Promise<HotelPayoutRow | null> {
   return inTx(async (client) => {
     const result = await client.query<HotelPayoutRow>(
@@ -376,12 +438,13 @@ export async function transitionToFinal(
           SET status = $2,
               failure_reason = CASE WHEN $2 = 'successful' THEN NULL ELSE COALESCE($4, failure_reason) END,
               transfer_code = COALESCE($6, transfer_code),
+              failure_code = CASE WHEN $2 = 'successful' THEN NULL ELSE COALESCE($7, failure_code) END,
               cancelled_by_admin_id = CASE WHEN $2 = 'cancelled' THEN $5::uuid ELSE cancelled_by_admin_id END,
               cancelled_at = CASE WHEN $2 = 'cancelled' THEN now() ELSE cancelled_at END,
               last_reconciled_at = now()
         WHERE id = $1 AND status = ANY($3::text[])
         RETURNING *`,
-      [payoutId, to, from, extra.failureReason ?? null, extra.adminId ?? null, extra.transferCode ?? null]
+      [payoutId, to, from, extra.failureReason ?? null, extra.adminId ?? null, extra.transferCode ?? null, extra.failureCode ?? null]
     );
     const row = result.rows[0] ?? null;
     if (row && (to === "failed" || to === "cancelled")) {
@@ -509,49 +572,75 @@ export interface UnpaidBalance {
   total: string; // exact NUMERIC as text, 2dp
   gross: string;
   payoutFee: string;
+  fractionalCarry: string;
   orderCount: number;
 }
 
-/** Redeemed-but-unclaimed gross, fee, and net earnings for a hotel. */
+/** Redeemed-but-unclaimed earnings plus any unreserved fractional payout carry. */
 export async function getUnpaidBalance(hotelId: string): Promise<UnpaidBalance> {
-  const r = await pool.query<{ total: string; gross: string; payout_fee: string; n: string }>(
+  const r = await pool.query<{ total: string; gross: string; payout_fee: string; carry: string; payable_total: string; n: string }>(
     `SELECT COALESCE(SUM(hotel_amount), 0)::numeric(12,2)::text AS total,
             COALESCE(SUM(COALESCE(hotel_amount, 0) + COALESCE(commission_amount, 0)), 0)::numeric(12,2)::text AS gross,
             COALESCE(SUM(commission_amount), 0)::numeric(12,2)::text AS payout_fee,
+            carry.amount::numeric(12,2)::text AS carry,
+            (COALESCE(SUM(hotel_amount), 0) + carry.amount)::numeric(12,2)::text AS payable_total,
             COUNT(*)::text AS n
-       FROM orders WHERE hotel_id = $1 AND redeemed = true AND payout_id IS NULL`,
+       FROM orders
+       CROSS JOIN LATERAL (
+         SELECT CASE WHEN EXISTS (
+             SELECT 1 FROM hotel_payouts open_payout
+              WHERE open_payout.hotel_id = $1
+                AND open_payout.status IN ('pending', 'review', 'approved', 'unknown', 'processing')
+                AND (open_payout.provider = 'cyzora' OR open_payout.fractional_carry_in > 0)
+           ) THEN 0
+           ELSE COALESCE((
+             SELECT successful.fractional_carry_out
+               FROM hotel_payouts successful
+              WHERE successful.hotel_id = $1 AND successful.status = 'successful'
+              ORDER BY successful.created_at DESC, successful.id DESC LIMIT 1
+           ), 0)
+         END AS amount
+       ) carry
+      WHERE hotel_id = $1 AND redeemed = true AND payout_id IS NULL`,
     [hotelId]
   );
   return {
-    total: r.rows[0].total,
+    total: r.rows[0].payable_total,
     gross: r.rows[0].gross,
     payoutFee: r.rows[0].payout_fee,
+    fractionalCarry: r.rows[0].carry,
     orderCount: Number(r.rows[0].n),
   };
 }
 
 /**
- * Why AUTOMATIC payout is paused for this hotel (null = free to go).
- * Uses only existing columns. Manual admin payout ignores this.
+ * Why an AUTOMATIC payout is paused for this hotel (null = free to go).
+ * Explicit administrator retries remain available for confirmed failures.
  *  - another payout is pending/review/approved/unknown: an uncertain or
  *    unsent payout must be resolved before another is initiated.
- *    ('processing' does not block: its funds are already reserved by
- *    that payout; newer earnings are distinct funds.)
+ *    ('processing' does not block Paystack-only new earnings; Cyzora
+ *    payouts and any payout consuming fractional carry remain reserved.)
  *  - the last N payouts all failed, or the latest failed recently:
  *    no unbounded automatic retrying.
  */
 export async function autoPayoutBlockReason(hotelId: string, maxFailures: number, cooldownMinutes: number): Promise<string | null> {
   const open = await pool.query<{ status: string }>(
-    "SELECT status FROM hotel_payouts WHERE hotel_id = $1 AND status IN ('pending','review','approved','unknown') LIMIT 1",
+    `SELECT status FROM hotel_payouts WHERE hotel_id = $1
+      AND status IN ('pending','review','approved','unknown','processing')
+      AND (status <> 'processing' OR provider = 'cyzora' OR fractional_carry_in > 0)
+      LIMIT 1`,
     [hotelId]
   );
   if (open.rows[0]) return `payout_${open.rows[0].status}`;
-  const recent = await pool.query<{ status: string; recent: boolean }>(
-    `SELECT status, (updated_at > now() - make_interval(mins => $2::int)) AS recent
+  const recent = await pool.query<{ status: string; failure_code: string | null; recent: boolean }>(
+    `SELECT status, failure_code, (updated_at > now() - make_interval(mins => $2::int)) AS recent
        FROM hotel_payouts WHERE hotel_id = $1 AND status IN ('failed','successful')
       ORDER BY created_at DESC LIMIT $3`,
     [hotelId, Math.ceil(cooldownMinutes), Math.ceil(maxFailures)]
   );
+  if (recent.rows[0]?.status === "failed" && recent.rows[0].failure_code === "CYZORA_DESTINATION_TEMPORARILY_UNAVAILABLE") {
+    return "destination_unavailable";
+  }
   let consecutive = 0;
   for (const row of recent.rows) {
     if (row.status !== "failed") break;

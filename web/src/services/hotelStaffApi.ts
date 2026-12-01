@@ -305,6 +305,8 @@ export interface HotelPayoutRecord {
   gross_amount: string | null;
   payout_fee_amount: string | null;
   amount: string;
+  fractional_carry_in?: string;
+  fractional_carry_out?: string;
   status: HotelPayoutStatus;
   reference: string;
   /** True when created by the automatic threshold trigger rather than an admin. */
@@ -319,6 +321,7 @@ export interface HotelEarnings {
     pending_amount: string;
     pending_gross_amount: string;
     pending_payout_fee_amount: string;
+    pending_fractional_carry_amount?: string;
     pending_order_count: string;
     paid_out_total: string;
     paid_out_gross_total: string;
@@ -329,7 +332,7 @@ export interface HotelEarnings {
     /** Minimum accumulated balance (KSh) before an automatic payout is made. */
     threshold: string;
     /** Why the next automatic payout is waiting — hotel-safe categories only. */
-    auto_hold: "payout_in_progress" | "failed_recently" | "needs_support" | null;
+    auto_hold: "payout_in_progress" | "failed_recently" | "destination_unavailable" | "needs_support" | null;
     payout_mode?: "daily";
     /** "HH:MM", East Africa Time. */
     payout_time?: string | null;

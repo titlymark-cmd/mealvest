@@ -2,19 +2,14 @@ import React, { useEffect, useState, useCallback } from "react";
 import {
   UtensilsCrossed,
   Star,
-  ShoppingBag,
-  DollarSign,
-  TrendingUp,
   MapPin,
-  Phone,
-  Clock,
 } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { useAmbassador } from "../../components/ambassador/AmbassadorShell";
+import { AmbassadorLoadError } from "../../components/ambassador/AmbassadorLoadError";
 import {
   fetchHotelDepartmentData,
   HotelDepartmentData,
-  HotelPartnerProfile,
 } from "../../services/ambassadorApi";
 import { Spinner } from "../../components/Spinner";
 
@@ -24,15 +19,17 @@ export default function AmbassadorHotelPerformanceScreen() {
 
   const [loading, setLoading] = useState(true);
   const [data, setData] = useState<HotelDepartmentData | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   const loadData = useCallback(async () => {
     if (!currentUniversity) return;
     try {
       setLoading(true);
+      setLoadError(null);
       const res = await fetchHotelDepartmentData(authFetch, currentUniversity.id);
       setData(res);
     } catch (e) {
-      console.error(e);
+      setLoadError(e instanceof Error ? e.message : "Could not load hotel performance data.");
     } finally {
       setLoading(false);
     }
@@ -51,7 +48,15 @@ export default function AmbassadorHotelPerformanceScreen() {
     );
   }
 
-  if (!data) return null;
+  if (loadError || !data) {
+    return (
+      <AmbassadorLoadError
+        message={loadError ?? "No hotel performance data is available."}
+        onRetry={loadData}
+        loading={loading}
+      />
+    );
+  }
 
   const { partners } = data;
 

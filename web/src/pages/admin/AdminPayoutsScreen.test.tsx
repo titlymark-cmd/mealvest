@@ -80,6 +80,28 @@ describe("Admin payouts monitoring", () => {
     expect(screen.getByRole("button", { name: /pay out/i })).toBeDisabled();
   });
 
+  it("shows a paused destination and disables another manual submission", async () => {
+    serve({
+      payouts: () => [],
+      hotels: [{
+        hotel_id: "h10",
+        hotel_name: "Paused Till",
+        payment_method: "mpesa_till",
+        payment_details: null,
+        pending_amount: "90.18",
+        pending_fractional_carry_amount: "0.18",
+        pending_order_count: "1",
+        payout_supported: true,
+        below_threshold: false,
+        auto_payout_blocked_reason: "destination_unavailable",
+      }],
+    });
+    render(<AdminPayoutsScreen />);
+    expect(await screen.findByText(/automatic payout paused: Cyzora has paused this settlement destination/i)).toBeInTheDocument();
+    expect(screen.getByText(/Fractional carry KSh 0\.18/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /pay out/i })).toBeDisabled();
+  });
+
   it("clicking Pay out triggers the admin manual payout API", async () => {
     mockAuthFetch.mockImplementation((path: string, init?: RequestInit) => {
       if (path === "/api/admin/payouts/pending") return json({ hotels: [{ hotel_id: "h7", hotel_name: "Manual Hotel", payment_method: "send_money", payment_details: null, pending_amount: "60.00", pending_order_count: "3", payout_supported: true, below_threshold: false, auto_payout_blocked_reason: null }], threshold_kes: 40, auto_payouts_enabled: true });

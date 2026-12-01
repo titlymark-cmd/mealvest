@@ -2,6 +2,7 @@ import crypto from "crypto";
 import { env } from "../config/env";
 import { ApiError } from "../middleware/errorHandler";
 import * as model from "../models/hotelPayoutModel";
+import { calculatePayoutAmounts } from "../lib/payoutAmounts";
 import * as transferService from "./paystackTransferService";
 import * as cyzoraPayouts from "./cyzoraPayoutService";
 import * as notificationEvents from "./notificationEvents";
@@ -35,7 +36,7 @@ export function generatePayoutReference(): string {
   return `PO-${Date.now()}-${crypto.randomBytes(4).toString("hex")}`;
 }
 
-/** How long after a send attempt an 'unknown' payout may be re-sent (same reference) if the provider has no record of it. */
+/** How long after a send attempt an unknown Paystack payout may be re-sent if Paystack confirms no transfer exists. */
 export const UNKNOWN_RESEND_GRACE_MS = 5 * 60 * 1000;
 
 function limits(): model.PayoutLimits {
@@ -70,7 +71,7 @@ export async function retryFailedPayout(payoutId: string, adminUserId: string): 
   if (previous.status !== "failed") {
     throw new ApiError(409, "INVALID_TRANSITION", `This payout is ${previous.status}; only a confirmed failed payout can be retried.`);
   }
-  return initiatePayout(previous.hotel_id, adminUserId, effectiveThresholdKes());
+  return initiatePayout(previous.hotel_id, adminUserId, effectiveThresholdKes(), true);
 }
 
 /**
@@ -88,7 +89,8 @@ export function effectiveThresholdKes(): number {
 async function initiatePayout(
   hotelId: string,
   adminUserId: string | null,
-  thresholdKes: number
+  thresholdKes: number,
+  allowDestinationRetry = false
 ): Promise<model.HotelPayoutRow> {
   const provider = activePayoutProvider();
   if (!isPayoutConfigured()) {
@@ -106,6 +108,20 @@ async function initiatePayout(
       `Daily payout isn't available yet for this hotel's "${hotel.payment_method}" settlement method. Update the settlement details with MEALVEST support.`
     );
   }
+  if (provider === "cyzora" && !allowDestinationRetry) {
+    const blocked = await model.autoPayoutBlockReason(
+      hotelId,
+      env.autoPayoutMaxConsecutiveFailures,
+      env.autoPayoutFailureCooldownMinutes
+    );
+    if (blocked === "destination_unavailable") {
+      throw new ApiError(
+        409,
+        "PAYOUT_DESTINATION_TEMPORARILY_UNAVAILABLE",
+        "Cyzora has paused this destination type. Keep the balance payable and use the explicit failed-payout retry after the provider confirms service is restored."
+      );
+    }
+  }
   // Cyzora validates the destination BEFORE any orders are claimed.
   if (provider === "cyzora") cyzoraPayouts.buildCyzoraDestination(hotel.payment_details as any);
 
@@ -113,7 +129,7 @@ async function initiatePayout(
   const claimed = await model.claimPendingOrdersForPayout(hotelId, reference, adminUserId, provider, limits(), thresholdKes);
   if (!claimed) {
     const bal = await model.getUnpaidBalance(hotelId);
-    if (bal.orderCount > 0 && Number(bal.total) > 0 && Number(bal.total) < thresholdKes) {
+    if (Number(bal.total) > 0 && Number(bal.total) < thresholdKes) {
       throw new ApiError(
         409,
         "BELOW_PAYOUT_THRESHOLD",
@@ -145,9 +161,9 @@ export type AutoPayoutOutcome =
  * model.claimPendingOrdersForPayout's single transaction under the
  * hotel row lock, so concurrent evaluations pay each order at most
  * once. Everything before the claim is a cheap early-exit that moves
- * no money. The payout carries the FULL accumulated balance — all
- * previously unpaid earnings plus the new order — never just the
- * latest order.
+ * no money. The payout carries all previously unpaid earnings plus new
+ * orders. Cyzora's whole-KES transfer amount and fractional carry-out are
+ * recorded separately so no part of the hotel's entitlement is rounded away.
  */
 export async function evaluateScheduledPayout(hotelId: string): Promise<AutoPayoutOutcome> {
   if (!env.autoPayoutsEnabled) return { action: "disabled" };
@@ -168,7 +184,9 @@ async function evaluateBalanceAndInitiate(hotelId: string): Promise<AutoPayoutOu
     const threshold = effectiveThresholdKes();
 
     const bal = await model.getUnpaidBalance(hotelId);
-    if (Number(bal.total) < threshold) return { action: "below_threshold", balance: bal.total, threshold };
+    if (Number(bal.total) <= 0) return { action: "none" };
+    const transferable = calculatePayoutAmounts(bal.total, "0.00", activePayoutProvider()).amountKes;
+    if (Number(transferable) < threshold) return { action: "below_threshold", balance: bal.total, threshold };
 
     const blocked = await model.autoPayoutBlockReason(hotelId, env.autoPayoutMaxConsecutiveFailures, env.autoPayoutFailureCooldownMinutes);
     if (blocked) return { action: "skipped", reason: blocked, balance: bal.total };
@@ -254,6 +272,18 @@ async function sendOnce(
       if (status === "failed") {
         return await applySendResult(payout, status, initiated.payoutId, null, null, null, initiated.failureReason);
       }
+      if (status === "unknown") {
+        if (initiated.feeKes != null) await model.recordConfirmedProviderFee(payout.id, initiated.feeKes);
+        const unknown = await model.recordUnknownOutcome(
+          payout.id,
+          `Cyzora accepted the request with an unrecognised status "${initiated.status}". Reconcile by provider payout ID; no transfer will be re-submitted.`,
+          initiated.payoutId
+        );
+        if (initiated.amountKes != null && Number.isFinite(initiated.amountKes) && initiated.amountKes > 0) {
+          await model.recordConfirmedProviderAmount(payout.id, initiated.amountKes);
+        }
+        return unknown ?? (await model.getPayoutById(payout.id)) ?? payout;
+      }
       if (initiated.amountKes == null || Math.round(initiated.amountKes * 100) !== Math.round(amount * 100)) {
         const reason = initiated.amountKes == null
           ? "Cyzora accepted the request but did not report the destination amount; payout remains unresolved."
@@ -295,7 +325,10 @@ async function sendOnce(
   } catch (err) {
     const classified = classifyProviderSendError(err, "PAYOUT_SEND_FAILED", "Could not send this payout.");
     if (classified.definite) {
-      const row = await model.transitionToFinal(payout.id, "failed", ["unknown"], { failureReason: classified.message });
+      const row = await model.transitionToFinal(payout.id, "failed", ["unknown"], {
+        failureReason: classified.message,
+        failureCode: classified.code,
+      });
       notifyFinal(row);
       return row ?? (await model.getPayoutById(payout.id)) ?? payout;
     }
@@ -454,9 +487,8 @@ export async function applyCyzoraPayoutWebhook(
  * Re-checks an unresolved payout against the provider, under its OWN
  * reference. Used by the admin "Refresh status" action, the Paystack
  * transfer.* webhook and the reconciliation cron. Never creates a new
- * reference; never re-sends unless the provider has no record of the
- * reference AND the grace period has passed (and then only with the
- * same reference/idempotency key, which the provider deduplicates).
+ * reference. Paystack may safely re-send after its lookup confirms no
+ * transfer exists; Cyzora reconciliation is GET-only and never re-sends.
  */
 export async function verifyPayout(payoutId: string): Promise<model.HotelPayoutRow | null> {
   const payout = await model.getPayoutById(payoutId);
@@ -464,24 +496,55 @@ export async function verifyPayout(payoutId: string): Promise<model.HotelPayoutR
   if (payout.status !== "processing" && payout.status !== "unknown") return payout;
 
   if (payout.provider === "cyzora") {
-    // Cyzora has no documented per-payout read: 'processing' payouts are
-    // finalized by signed webhooks. An 'unknown' one is reconciled by
-    // re-POSTing with the SAME Idempotency-Key, which returns the
-    // original payout if it was created (or creates it exactly once).
-    if (payout.status === "processing") {
-      await model.touchReconciled(payout.id);
-      return payout;
+    if (!payout.transfer_code) {
+      const reason =
+        "Cyzora payout ID is missing. Its API documents lookup by payout ID, but not lookup by Mealvest's Idempotency-Key/reference; no automatic transfer retry will be made.";
+      console.error("[hotelPayoutService.verifyPayout] Cyzora payout remains unresolved without provider ID", {
+        payoutId: payout.id,
+        reference: payout.transfer_reference,
+      });
+      return payout.status === "unknown"
+        ? (await model.recordUnknownOutcome(payout.id, reason)) ?? payout
+        : (await model.recordReconciliationNote(payout.id, reason)) ?? payout;
     }
-    if (!graceElapsed(payout)) return payout;
-    const hotel = await model.getHotelPaymentDetails(payout.hotel_id);
-    let destination: cyzoraPayouts.CyzoraDestination;
+
+    let verified: cyzoraPayouts.CyzoraPayoutResult;
     try {
-      destination = cyzoraPayouts.buildCyzoraDestination((hotel?.payment_details ?? {}) as any);
+      verified = await cyzoraPayouts.getPayoutById(payout.transfer_code);
     } catch (err) {
-      return (await model.recordUnknownOutcome(payout.id, `Cannot reconcile: ${(err as Error).message}`)) ?? payout;
+      await model.recordReconciliationNote(payout.id, `Cyzora read-only payout lookup failed: ${(err as Error).message}`);
+      throw err;
     }
-    await model.recordResendAttempt(payout.id);
-    return sendOnce(payout, { recipientCode: null, destination });
+    const status = cyzoraPayouts.mapCyzoraPayoutStatus(verified.status);
+    if (status === "successful" || status === "failed") {
+      return (await applyCyzoraPayoutWebhook(
+        status === "successful" ? "payout.paid" : "payout.failed",
+        verified.payoutId,
+        {
+          amountKes: verified.amountKes,
+          feeKes: verified.feeKes,
+          failureReason: verified.failureReason,
+        }
+      )) ?? (await model.getPayoutById(payout.id));
+    }
+    if (verified.feeKes != null) await model.recordConfirmedProviderFee(payout.id, verified.feeKes);
+    if (verified.amountKes != null) await model.recordConfirmedProviderAmount(payout.id, verified.amountKes);
+    if (status === "unknown") {
+      const reason = `Cyzora lookup returned unrecognised status "${verified.status}". The payout remains unresolved.`;
+      return payout.status === "unknown"
+        ? (await model.recordUnknownOutcome(payout.id, reason, verified.payoutId)) ?? (await model.getPayoutById(payout.id)) ?? payout
+        : (await model.recordReconciliationNote(payout.id, reason)) ?? (await model.getPayoutById(payout.id)) ?? payout;
+    }
+    if (payout.status === "unknown") {
+      return (await model.recordSendAccepted(payout.id, {
+        status: "processing",
+        transferCode: verified.payoutId,
+        providerFeeAmount: verified.feeKes,
+        providerPayoutAmount: verified.amountKes,
+      })) ?? (await model.getPayoutById(payout.id)) ?? payout;
+    }
+    await model.touchReconciled(payout.id);
+    return (await model.getPayoutById(payout.id)) ?? payout;
   }
 
   // Paystack

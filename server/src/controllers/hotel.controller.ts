@@ -245,6 +245,7 @@ export async function getHotelPayouts(req: AuthedRequest, res: Response, next: N
       ),
       pool.query(
         `SELECT id, gross_amount, payout_fee_amount, amount, status, transfer_reference AS reference,
+                fractional_carry_in, fractional_carry_out,
                 (initiated_by_admin_id IS NULL) AS automated, created_at, updated_at
          FROM hotel_payouts WHERE hotel_id = $1 ORDER BY created_at DESC LIMIT 50`,
         [hotelId]
@@ -260,12 +261,15 @@ export async function getHotelPayouts(req: AuthedRequest, res: Response, next: N
         ? "payout_in_progress"
         : blockReason === "failure_cooldown"
         ? "failed_recently"
+        : blockReason === "destination_unavailable"
+        ? "destination_unavailable"
         : "needs_support";
     res.json({
       summary: {
         pending_amount: unpaid.total,
         pending_gross_amount: unpaid.gross,
         pending_payout_fee_amount: unpaid.payoutFee,
+        pending_fractional_carry_amount: unpaid.fractionalCarry,
         pending_order_count: String(unpaid.orderCount),
         ...totals.rows[0],
         auto_enabled: env.autoPayoutsEnabled,

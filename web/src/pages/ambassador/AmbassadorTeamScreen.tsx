@@ -1,20 +1,14 @@
 import React, { useEffect, useState, useCallback } from "react";
 import {
-  Users2,
   UserPlus,
-  Shield,
-  Award,
   Phone,
   Mail,
-  CheckCircle,
-  XCircle,
-  ChevronDown,
   X,
-  Briefcase,
   Layers,
 } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { useAmbassador } from "../../components/ambassador/AmbassadorShell";
+import { AmbassadorLoadError } from "../../components/ambassador/AmbassadorLoadError";
 import {
   fetchTeamData,
   addTeamMember,
@@ -30,6 +24,7 @@ export default function AmbassadorTeamScreen() {
 
   const [loading, setLoading] = useState(true);
   const [teamData, setTeamData] = useState<TeamManagementData | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   // Add Member Modal
   const [showAddModal, setShowAddModal] = useState(false);
@@ -45,10 +40,11 @@ export default function AmbassadorTeamScreen() {
     if (!currentUniversity) return;
     try {
       setLoading(true);
+      setLoadError(null);
       const res = await fetchTeamData(authFetch, currentUniversity.id);
       setTeamData(res);
     } catch (e) {
-      console.error(e);
+      setLoadError(e instanceof Error ? e.message : "Could not load team data.");
     } finally {
       setLoading(false);
     }
@@ -113,7 +109,15 @@ export default function AmbassadorTeamScreen() {
     );
   }
 
-  if (!teamData) return null;
+  if (loadError || !teamData) {
+    return (
+      <AmbassadorLoadError
+        message={loadError ?? "No team data is available."}
+        onRetry={loadTeam}
+        loading={loading}
+      />
+    );
+  }
 
   const { ambassador, departments, allMembers } = teamData;
 
@@ -174,9 +178,9 @@ export default function AmbassadorTeamScreen() {
                   ) : (
                     dept.members.map((m) => (
                       <div key={m.id} style={styles.orgMemberChip}>
-                        <div style={styles.miniAvatar}>{m.fullName[0]}</div>
+                        <div style={styles.miniAvatar}>{(m.fullName || "Unnamed member")[0].toUpperCase()}</div>
                         <div style={styles.chipInfo}>
-                          <span style={styles.chipName}>{m.fullName}</span>
+                          <span style={styles.chipName}>{m.fullName || "Unnamed member"}</span>
                           <span style={styles.chipRole}>{m.roleTitle}</span>
                         </div>
                       </div>
@@ -203,10 +207,10 @@ export default function AmbassadorTeamScreen() {
             >
               <div style={styles.memberCardTop}>
                 <div style={styles.memberAvatar}>
-                  {member.fullName[0].toUpperCase()}
+                  {(member.fullName || "Unnamed member")[0].toUpperCase()}
                 </div>
                 <div style={styles.memberMainInfo}>
-                  <h3 style={styles.memberName}>{member.fullName}</h3>
+                  <h3 style={styles.memberName}>{member.fullName || "Unnamed member"}</h3>
                   <span style={styles.memberRoleBadge}>{member.roleTitle}</span>
                   <span style={styles.memberDeptName}>{member.department.replace(/_/g, " ").toUpperCase()}</span>
                 </div>

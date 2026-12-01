@@ -18,7 +18,6 @@ import {
   ChevronRight,
   LogOut,
   GraduationCap,
-  Shield,
 } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { useWindowSize } from "../../hooks/useWindowSize";
@@ -64,11 +63,12 @@ export function AmbassadorSidebar({
 
   if (isMobile) {
     return (
-      <div style={styles.mobileNav}>
-        {NAV_ITEMS.slice(0, 5).map(({ to, label, icon: Icon }) => (
+      <nav aria-label="Ambassador navigation" style={styles.mobileNav}>
+        {NAV_ITEMS.map(({ to, label, icon: Icon }) => (
           <NavLink
             key={to}
             to={to}
+            aria-label={label}
             style={({ isActive }) => ({
               ...styles.mobileNavItem,
               color: isActive ? "#059669" : "#6B7280",
@@ -79,7 +79,7 @@ export function AmbassadorSidebar({
             <span style={styles.mobileNavLabel}>{label.split(" ")[0]}</span>
           </NavLink>
         ))}
-      </div>
+      </nav>
     );
   }
 
@@ -435,12 +435,15 @@ const styles: Record<string, React.CSSProperties> = {
     backgroundColor: "#FFFFFF",
     borderTop: "1px solid #E5E7EB",
     display: "flex",
-    justifyContent: "space-around",
+    justifyContent: "flex-start",
     alignItems: "center",
     zIndex: 90,
+    overflowX: "auto",
+    padding: "0 6px",
   },
   mobileNavItem: {
     display: "flex",
+    flex: "0 0 64px",
     flexDirection: "column",
     alignItems: "center",
     justifyContent: "center",

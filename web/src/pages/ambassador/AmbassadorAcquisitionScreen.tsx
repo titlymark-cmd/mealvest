@@ -1,16 +1,7 @@
 import React, { useEffect, useState, useCallback } from "react";
-import {
-  UserPlus,
-  Users,
-  CheckCircle2,
-  TrendingUp,
-  Award,
-  Search,
-  Filter,
-  Calendar,
-} from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { useAmbassador } from "../../components/ambassador/AmbassadorShell";
+import { AmbassadorLoadError } from "../../components/ambassador/AmbassadorLoadError";
 import {
   fetchAmbassadorAnalytics,
   AmbassadorAnalyticsData,
@@ -23,18 +14,20 @@ export default function AmbassadorAcquisitionScreen() {
 
   const [loading, setLoading] = useState(true);
   const [analytics, setAnalytics] = useState<AmbassadorAnalyticsData | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   const loadData = useCallback(async () => {
     if (!currentUniversity) return;
     try {
       setLoading(true);
+      setLoadError(null);
       const res = await fetchAmbassadorAnalytics(authFetch, {
         universityId: currentUniversity.id,
         range: "30d",
       });
       setAnalytics(res);
     } catch (e) {
-      console.error(e);
+      setLoadError(e instanceof Error ? e.message : "Could not load student acquisition data.");
     } finally {
       setLoading(false);
     }
@@ -53,7 +46,15 @@ export default function AmbassadorAcquisitionScreen() {
     );
   }
 
-  if (!analytics) return null;
+  if (loadError || !analytics) {
+    return (
+      <AmbassadorLoadError
+        message={loadError ?? "No student acquisition data is available."}
+        onRetry={loadData}
+        loading={loading}
+      />
+    );
+  }
 
   const { studentAnalytics } = analytics;
 

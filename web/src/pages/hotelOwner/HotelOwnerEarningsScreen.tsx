@@ -28,6 +28,10 @@ import {
 } from "../../services/hotelStaffApi";
 import { formatPayoutTime12, payoutScheduleLabel } from "../../utils/payoutMode";
 
+function exactKes(amount: string | number | null | undefined): string {
+  return `KSh ${Number(amount ?? 0).toLocaleString("en-KE", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+}
+
 export default function HotelOwnerEarningsScreen() {
   const { authFetch } = useAuth();
   const [dash, setDash] = useState<HotelDashboard | null>(null);
@@ -96,10 +100,12 @@ export default function HotelOwnerEarningsScreen() {
         <div style={{ display: "flex", flexWrap: "wrap", gap: 16, justifyContent: "space-between", alignItems: "flex-end" }}>
           <div style={{ minWidth: 0 }}>
             <span className="hd-eyebrow">Awaiting payout</span>
-            <div style={{ fontSize: "clamp(28px, 8vw, 40px)", fontWeight: 800, lineHeight: 1.1, fontVariantNumeric: "tabular-nums", marginTop: 4 }}>{whole(pendingAmount)}</div>
+            <div style={{ fontSize: "clamp(28px, 8vw, 40px)", fontWeight: 800, lineHeight: 1.1, fontVariantNumeric: "tabular-nums", marginTop: 4 }}>{exactKes(pendingAmount)}</div>
             <p className="hd-sub">
               {Number(summary.pending_order_count) > 0
-                ? `Gross ${whole(summary.pending_gross_amount)} - payout fee ${whole(summary.pending_payout_fee_amount)} = net ${whole(pendingAmount)} from ${Number(summary.pending_order_count)} redeemed meal${Number(summary.pending_order_count) === 1 ? "" : "s"}.`
+                ? `Gross ${exactKes(summary.pending_gross_amount)} - payout fee ${exactKes(summary.pending_payout_fee_amount)} + carried fraction ${exactKes(summary.pending_fractional_carry_amount)} = net ${exactKes(pendingAmount)} from ${Number(summary.pending_order_count)} redeemed meal${Number(summary.pending_order_count) === 1 ? "" : "s"}.`
+                : Number(summary.pending_fractional_carry_amount) > 0
+                ? `Fractional carry ${exactKes(summary.pending_fractional_carry_amount)} remains payable and will accumulate with future earnings.`
                 : "Everything redeemed so far has been included in a payout."}
             </p>
           </div>
@@ -152,7 +158,7 @@ export default function HotelOwnerEarningsScreen() {
                   <div className="hd-row" key={p.id}>
                     <div className="hd-row-main">
                       <span className="hd-row-title">
-                        {whole(p.amount)}
+                        {exactKes(p.amount)}
                         {p.automated && <span className="hd-row-meta" style={{ display: "inline", marginLeft: 8 }}>Daily payout</span>}
                       </span>
                       <span className="hd-row-meta">
@@ -160,7 +166,10 @@ export default function HotelOwnerEarningsScreen() {
                       </span>
                       {p.gross_amount !== null && p.payout_fee_amount !== null && (
                         <span className="hd-row-meta">
-                          Gross {whole(p.gross_amount)} · fee {whole(p.payout_fee_amount)} · net {whole(p.amount)}
+                          Gross {exactKes(p.gross_amount)} · fee {exactKes(p.payout_fee_amount)}
+                          {Number(p.fractional_carry_in) > 0 ? ` · carry in ${exactKes(p.fractional_carry_in)}` : ""}
+                          {Number(p.fractional_carry_out) > 0 ? ` · carry out ${exactKes(p.fractional_carry_out)}` : ""}
+                          {` · paid ${exactKes(p.amount)}`}
                         </span>
                       )}
                       {p.status === "failed" && <span className="hd-row-meta" style={{ color: "#b83420", fontWeight: 600 }}>This payout didn't go through. Contact MEALVEST support with the reference.</span>}
@@ -201,6 +210,7 @@ export default function HotelOwnerEarningsScreen() {
 const HOLD_MESSAGE: Record<string, string> = {
   payout_in_progress: "A payout is still being confirmed. Your next automatic payout starts once it settles.",
   failed_recently: "Your next scheduled daily run will retry the failed payout.",
+  destination_unavailable: "Cyzora has paused this settlement destination. Your balance remains payable; an administrator can retry after Cyzora restores service.",
   needs_support: "Automatic payouts are paused after repeated failures. Please contact MEALVEST support.",
 };
 

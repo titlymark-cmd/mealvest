@@ -22,14 +22,16 @@ import { evaluateScheduledPayout, AutoPayoutOutcome } from "./hotelPayoutService
  *      unreserved for the next payout;
  *   3. records the outcome. Below the KSh threshold nothing is reserved:
  *      the earnings stay unpaid and carry forward, and the hotel stays in
- *      daily mode.
+ *      daily mode. Cyzora's fractional KES remainder is carried on the
+ *      successful payout row for the next eligible balance.
  *
  * Money safety does NOT rest on the date: the date key only bounds how
  * often the scheduler re-evaluates. Duplicate payment is prevented by the
  * order claim + the one-unsent-payout-per-hotel index + the existing
  * reference/Idempotency-Key + reconciliation of unknown outcomes, none of
- * which are modified here. A hotel with an unresolved ('unknown'/'pending'
- * /'review'/'approved') payout is skipped (retried later), never re-sent.
+ * which are modified here. A hotel with an unresolved payout is skipped
+ * unless it is a Paystack processing payout with only distinct, cent-precise
+ * new earnings. Cyzora and carry-consuming payouts wait for reconciliation.
  *
  * One hotel's failure never stops the others.
  */

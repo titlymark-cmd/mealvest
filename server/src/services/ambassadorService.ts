@@ -955,18 +955,31 @@ export async function getHotelDepartmentData(universityId: string) {
     rating: string;
   }>(
     `SELECT h.id, h.name, h.location, h.contact_phone, h.contact_email, h.status, h.payout_method,
-            COUNT(DISTINCT mi.id) AS menu_count,
-            COUNT(DISTINCT o.id) AS orders_count,
-            COALESCE(SUM(o.amount), 0) AS gmv,
-            COALESCE(SUM(o.commission_amount), 0) AS commission,
-            COALESCE(AVG(hr.rating), 4.5) AS rating
+            menus.menu_count,
+            order_stats.orders_count,
+            order_stats.gmv,
+            order_stats.commission,
+            COALESCE(review_stats.rating, 4.5)::text AS rating
        FROM hotels h
-       LEFT JOIN menu_items mi ON mi.hotel_id = h.id AND mi.is_available = true
-       LEFT JOIN orders o ON o.hotel_id = h.id
-       LEFT JOIN hotel_reviews hr ON hr.hotel_id = h.id
+       LEFT JOIN LATERAL (
+         SELECT COUNT(*)::text AS menu_count
+           FROM menu_items mi
+          WHERE mi.hotel_id = h.id AND mi.available = true
+       ) menus ON true
+       LEFT JOIN LATERAL (
+         SELECT COUNT(*)::text AS orders_count,
+                COALESCE(SUM(o.amount), 0)::text AS gmv,
+                COALESCE(SUM(o.commission_amount), 0)::text AS commission
+           FROM orders o
+          WHERE o.hotel_id = h.id
+       ) order_stats ON true
+       LEFT JOIN LATERAL (
+         SELECT AVG(hr.rating) AS rating
+           FROM hotel_reviews hr
+          WHERE hr.hotel_id = h.id
+       ) review_stats ON true
       WHERE h.university_id = $1
-      GROUP BY h.id
-      ORDER BY orders_count DESC`,
+      ORDER BY order_stats.orders_count::bigint DESC`,
     [universityId]
   );
 
@@ -1417,53 +1430,54 @@ export async function getTeamManagementData(universityId: string) {
   );
 
   const ambassador = ambassadorRes.rows[0] || null;
+  const allMembers = membersRes.rows.map((m) => ({
+    id: m.id,
+    userId: m.user_id,
+    department: m.department,
+    fullName: m.full_name,
+    email: m.email,
+    phone: m.phone_number,
+    photoUrl: m.photo_url,
+    roleTitle: m.role_title,
+    responsibilities: m.responsibilities,
+    status: m.status,
+    performanceScore: parseFloat(m.performance_score),
+    studentsAcquired: m.students_acquired,
+    campaignsHandled: m.campaigns_handled,
+    permissions: m.permissions,
+  }));
 
   const departments = [
     {
       id: "leadership",
       name: "Leadership",
       leader: ambassador ? { fullName: ambassador.full_name, roleTitle: "University Ambassador (Team Leader)" } : null,
-      members: membersRes.rows.filter((m) => m.department === "leadership"),
+      members: allMembers.filter((m) => m.department === "leadership"),
     },
     {
       id: "marketing",
       name: "Digital Marketing",
       description: "Student acquisition, social campaigns, publicity & class rep outreach",
-      members: membersRes.rows.filter((m) => m.department === "marketing"),
+      members: allMembers.filter((m) => m.department === "marketing"),
     },
     {
       id: "hotels",
       name: "Hotel Partnerships",
       description: "Hotel recruitment, onboarding, relationship management & compliance",
-      members: membersRes.rows.filter((m) => m.department === "hotels"),
+      members: allMembers.filter((m) => m.department === "hotels"),
     },
     {
       id: "customer_care",
       name: "Customer Care",
       description: "Student support, complaints resolution, satisfaction & issue escalation",
-      members: membersRes.rows.filter((m) => m.department === "customer_care"),
+      members: allMembers.filter((m) => m.department === "customer_care"),
     },
   ];
 
   return {
     ambassador,
     departments,
-    allMembers: membersRes.rows.map((m) => ({
-      id: m.id,
-      userId: m.user_id,
-      department: m.department,
-      fullName: m.full_name,
-      email: m.email,
-      phone: m.phone_number,
-      photoUrl: m.photo_url,
-      roleTitle: m.role_title,
-      responsibilities: m.responsibilities,
-      status: m.status,
-      performanceScore: parseFloat(m.performance_score),
-      studentsAcquired: m.students_acquired,
-      campaignsHandled: m.campaigns_handled,
-      permissions: m.permissions,
-    })),
+    allMembers,
   };
 }
 

@@ -2,19 +2,14 @@ import React, { useEffect, useState, useCallback } from "react";
 import {
   Megaphone,
   Plus,
-  Users,
-  Eye,
-  MousePointer,
   Award,
   Calendar,
-  DollarSign,
-  TrendingUp,
   X,
   FileCheck,
-  Share2,
 } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { useAmbassador } from "../../components/ambassador/AmbassadorShell";
+import { AmbassadorLoadError } from "../../components/ambassador/AmbassadorLoadError";
 import {
   fetchMarketingData,
   createMarketingCampaign,
@@ -30,6 +25,7 @@ export default function AmbassadorMarketingScreen() {
 
   const [loading, setLoading] = useState(true);
   const [data, setData] = useState<MarketingDepartmentData | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   // Campaign Creation Modal
   const [showCreateModal, setShowCreateModal] = useState(false);
@@ -54,10 +50,11 @@ export default function AmbassadorMarketingScreen() {
     if (!currentUniversity) return;
     try {
       setLoading(true);
+      setLoadError(null);
       const res = await fetchMarketingData(authFetch, currentUniversity.id);
       setData(res);
     } catch (e) {
-      console.error(e);
+      setLoadError(e instanceof Error ? e.message : "Could not load marketing data.");
     } finally {
       setLoading(false);
     }
@@ -124,7 +121,15 @@ export default function AmbassadorMarketingScreen() {
     );
   }
 
-  if (!data) return null;
+  if (loadError || !data) {
+    return (
+      <AmbassadorLoadError
+        message={loadError ?? "No marketing data is available."}
+        onRetry={loadMarketing}
+        loading={loading}
+      />
+    );
+  }
 
   const { kpis, campaigns, marketersLeaderboard } = data;
 
@@ -361,6 +366,26 @@ export default function AmbassadorMarketingScreen() {
                   placeholder="e.g. Reach 1,000 students and acquire 200 signups"
                   value={newObjective}
                   onChange={(e) => setNewObjective(e.target.value)}
+                  style={styles.input}
+                />
+              </div>
+
+              <div style={styles.fieldGroup}>
+                <label style={styles.label}>Description</label>
+                <textarea
+                  rows={3}
+                  value={newDescription}
+                  onChange={(e) => setNewDescription(e.target.value)}
+                  style={{ ...styles.input, resize: "vertical" }}
+                />
+              </div>
+
+              <div style={styles.fieldGroup}>
+                <label style={styles.label}>Target Audience</label>
+                <input
+                  type="text"
+                  value={newTargetAudience}
+                  onChange={(e) => setNewTargetAudience(e.target.value)}
                   style={styles.input}
                 />
               </div>

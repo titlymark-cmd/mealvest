@@ -216,6 +216,7 @@ describe("Cyzora payout destinations", () => {
     assert.equal(mapCyzoraPayoutStatus("processing"), "processing");
     assert.equal(mapCyzoraPayoutStatus("paid"), "successful");
     assert.equal(mapCyzoraPayoutStatus("failed"), "failed");
+    assert.equal(mapCyzoraPayoutStatus("unrecognised"), "unknown");
   });
   test("fractional KSh is rejected rather than rounding down the hotel's entitlement", async () => {
     await assert.rejects(

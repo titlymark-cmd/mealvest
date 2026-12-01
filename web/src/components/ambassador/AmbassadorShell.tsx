@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useEffect, useState, useCallback } from "react";
 import { Link } from "react-router-dom";
 import { AmbassadorSidebar } from "./AmbassadorSidebar";
+import { AmbassadorLoadError } from "./AmbassadorLoadError";
 import { NotificationBell } from "../notifications/NotificationBell";
 import { useAuth } from "../../context/AuthContext";
 import { useWindowSize } from "../../hooks/useWindowSize";
@@ -37,6 +38,7 @@ export function AmbassadorShell({ children }: { children: React.ReactNode }) {
   const isMobile = width < 900;
 
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [scope, setScope] = useState<AmbassadorScope | null>(null);
   const [universities, setUniversities] = useState<UniversityItem[]>([]);
   const [currentUniversity, setCurrentUniversity] = useState<UniversityItem | null>(null);
@@ -44,6 +46,7 @@ export function AmbassadorShell({ children }: { children: React.ReactNode }) {
   const loadData = useCallback(async (selectedId?: string) => {
     try {
       setLoading(true);
+      setLoadError(null);
       const res = await fetchAmbassadorMe(authFetch, selectedId);
       setScope(res.scope);
       setUniversities(res.universities);
@@ -52,7 +55,9 @@ export function AmbassadorShell({ children }: { children: React.ReactNode }) {
         setCurrentUniversity(matching);
       }
     } catch (err) {
-      console.error("[ambassador] failed to load scope:", err);
+      const message = err instanceof Error ? err.message : "Could not load your university access.";
+      console.error("[ambassador] failed to load scope:", message);
+      setLoadError(message);
     } finally {
       setLoading(false);
     }
@@ -63,8 +68,7 @@ export function AmbassadorShell({ children }: { children: React.ReactNode }) {
   }, [loadData]);
 
   const handleSelectUniversity = (uni: UniversityItem) => {
-    setCurrentUniversity(uni);
-    loadData(uni.id);
+    void loadData(uni.id);
   };
 
   const contextValue: AmbassadorContextValue = {
@@ -83,6 +87,10 @@ export function AmbassadorShell({ children }: { children: React.ReactNode }) {
         <span style={styles.loadingText}>Loading University Command Centre...</span>
       </div>
     );
+  }
+
+  if (!scope && loadError) {
+    return <AmbassadorLoadError message={loadError} onRetry={() => loadData()} loading={loading} />;
   }
 
   const isCentralAdmin = user?.role === "mealvest_admin";

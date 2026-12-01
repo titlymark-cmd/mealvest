@@ -12,10 +12,8 @@ import {
   TrendingDown,
   Sparkles,
   ArrowRight,
-  Calendar,
   Activity,
   CheckCircle,
-  HelpCircle,
   Award,
 } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";

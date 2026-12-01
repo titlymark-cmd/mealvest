@@ -5,12 +5,11 @@ import {
   Calendar,
   Send,
   CheckCircle,
-  Plus,
   Printer,
-  Sparkles,
 } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { useAmbassador } from "../../components/ambassador/AmbassadorShell";
+import { AmbassadorLoadError } from "../../components/ambassador/AmbassadorLoadError";
 import {
   fetchReports,
   generateReport,
@@ -57,6 +56,7 @@ export default function AmbassadorReportsScreen() {
 
   const [loading, setLoading] = useState(true);
   const [reports, setReports] = useState<UniversityReport[]>([]);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   // Generator State
   const [selectedType, setSelectedType] = useState("monthly_performance");
@@ -70,10 +70,11 @@ export default function AmbassadorReportsScreen() {
     if (!currentUniversity) return;
     try {
       setLoading(true);
+      setLoadError(null);
       const res = await fetchReports(authFetch, currentUniversity.id);
       setReports(res);
     } catch (e) {
-      console.error(e);
+      setLoadError(e instanceof Error ? e.message : "Could not load reports.");
     } finally {
       setLoading(false);
     }
@@ -82,6 +83,18 @@ export default function AmbassadorReportsScreen() {
   useEffect(() => {
     loadReportsList();
   }, [loadReportsList]);
+
+  if (loading && reports.length === 0) {
+    return (
+      <div style={styles.loadingContainer}>
+        <Spinner size="large" color="#059669" />
+      </div>
+    );
+  }
+
+  if (loadError) {
+    return <AmbassadorLoadError message={loadError} onRetry={loadReportsList} loading={loading} />;
+  }
 
   const handleGenerate = async (e: React.FormEvent) => {
     e.preventDefault();

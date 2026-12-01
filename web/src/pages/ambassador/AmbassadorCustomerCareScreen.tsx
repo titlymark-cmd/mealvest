@@ -1,21 +1,15 @@
 import React, { useEffect, useState, useCallback } from "react";
 import {
-  Headphones,
   Search,
-  Filter,
   Plus,
-  AlertTriangle,
-  Clock,
-  CheckCircle2,
   Send,
-  Lock,
-  ArrowUpRight,
   X,
   MessageSquare,
   ShieldAlert,
 } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { useAmbassador } from "../../components/ambassador/AmbassadorShell";
+import { AmbassadorLoadError } from "../../components/ambassador/AmbassadorLoadError";
 import {
   fetchCustomerCareData,
   fetchTicketDetails,
@@ -44,6 +38,7 @@ export default function AmbassadorCustomerCareScreen() {
 
   const [loading, setLoading] = useState(true);
   const [data, setData] = useState<CustomerCareDepartmentData | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   // Filters
   const [search, setSearch] = useState("");
@@ -61,6 +56,7 @@ export default function AmbassadorCustomerCareScreen() {
     created_at: string;
   }>>([]);
   const [drawerLoading, setDrawerLoading] = useState(false);
+  const [drawerError, setDrawerError] = useState<string | null>(null);
   const [replyText, setReplyText] = useState("");
   const [isInternalNote, setIsInternalNote] = useState(false);
 
@@ -77,6 +73,7 @@ export default function AmbassadorCustomerCareScreen() {
     if (!currentUniversity) return;
     try {
       setLoading(true);
+      setLoadError(null);
       const res = await fetchCustomerCareData(authFetch, {
         universityId: currentUniversity.id,
         search: search || undefined,
@@ -85,7 +82,7 @@ export default function AmbassadorCustomerCareScreen() {
       });
       setData(res);
     } catch (e) {
-      console.error(e);
+      setLoadError(e instanceof Error ? e.message : "Could not load customer care data.");
     } finally {
       setLoading(false);
     }
@@ -97,12 +94,14 @@ export default function AmbassadorCustomerCareScreen() {
 
   const openTicketDrawer = async (ticket: SupportTicket) => {
     setActiveTicket(ticket);
+    setTicketMessages([]);
+    setDrawerError(null);
     try {
       setDrawerLoading(true);
       const res = await fetchTicketDetails(authFetch, ticket.id, currentUniversity?.id);
       setTicketMessages(res.messages);
     } catch (e) {
-      console.error(e);
+      setDrawerError(e instanceof Error ? e.message : "Could not load this ticket's conversation.");
     } finally {
       setDrawerLoading(false);
     }
@@ -198,7 +197,15 @@ export default function AmbassadorCustomerCareScreen() {
     );
   }
 
-  if (!data) return null;
+  if (loadError || !data) {
+    return (
+      <AmbassadorLoadError
+        message={loadError ?? "No customer care data is available."}
+        onRetry={loadData}
+        loading={loading}
+      />
+    );
+  }
 
   const { kpis, tickets } = data;
 
@@ -433,6 +440,10 @@ export default function AmbassadorCustomerCareScreen() {
               <div style={styles.threadMessages}>
                 {drawerLoading ? (
                   <Spinner size="small" color="#059669" />
+                ) : drawerError ? (
+                  <div role="alert" style={styles.emptyMessages}>
+                    {drawerError}
+                  </div>
                 ) : ticketMessages.length === 0 ? (
                   <div style={styles.emptyMessages}>No messages logged yet. Post an update below.</div>
                 ) : (

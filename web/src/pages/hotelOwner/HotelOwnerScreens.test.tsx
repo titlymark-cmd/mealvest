@@ -142,7 +142,7 @@ describe("Earnings screen", () => {
         });
       return json(200, { orders: [] });
     });
-    expect(await screen.findByText("KSh 1,200")).toBeInTheDocument();
+    expect(await screen.findByText("KSh 1,200.00")).toBeInTheDocument();
     expect(screen.getByText("Paid")).toBeInTheDocument();
     expect(screen.getByText("Failed")).toBeInTheDocument();
     expect(screen.getByText("Processing")).toBeInTheDocument(); // 'approved' is not 'paid' yet
@@ -175,9 +175,18 @@ describe("Earnings screen", () => {
     expect(screen.queryByText("Paid")).not.toBeInTheDocument();
   });
 
+  it("shows a carried fractional balance exactly instead of rounding it to zero", async () => {
+    mount(
+      <HotelOwnerEarningsScreen />,
+      earningsMock({ pending_amount: "0.18", pending_fractional_carry_amount: "0.18", pending_order_count: "0" })
+    );
+    expect(await screen.findByText("KSh 0.18")).toBeInTheDocument();
+    expect(screen.getByText(/Fractional carry KSh 0\.18 remains payable/)).toBeInTheDocument();
+  });
+
   it("makes no automatic-payout promise when the feature is switched off", async () => {
     mount(<HotelOwnerEarningsScreen />, earningsMock({ auto_enabled: false }));
-    await screen.findByText("KSh 15");
+    await screen.findByText("KSh 15.00");
     expect(screen.queryByText(/sent automatically/)).not.toBeInTheDocument();
   });
 

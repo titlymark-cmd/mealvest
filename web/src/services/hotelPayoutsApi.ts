@@ -14,6 +14,7 @@ export interface HotelPendingBalance {
   pending_gross_amount: string;
   pending_payout_fee_amount: string;
   pending_amount: string;
+  pending_fractional_carry_amount?: string;
   pending_order_count: string;
   /** Decided server-side for the ACTIVE payout provider (Paystack vs Cyzora automate different settlement methods). */
   payout_supported?: boolean;
@@ -41,6 +42,8 @@ export interface HotelPayout {
   gross_amount: string | null;
   payout_fee_amount: string | null;
   amount: string;
+  fractional_carry_in?: string;
+  fractional_carry_out?: string;
   /**
    * review/approved: held for an admin decision (over a limit) — not sent.
    * unknown: a send was attempted but its outcome isn't confirmed yet —
@@ -59,6 +62,7 @@ export interface HotelPayout {
   provider_payout_amount_status: "unknown" | "confirmed";
   mealvest_net_amount: string | null;
   failure_reason: string | null;
+  failure_code?: string | null;
   /** Created by the daily scheduler (no initiating admin). */
   automated?: boolean;
   /** Unconfirmed outcome, failed recently, or stuck in processing past the stale window. */

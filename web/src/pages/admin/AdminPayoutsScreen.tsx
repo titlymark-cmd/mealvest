@@ -35,8 +35,10 @@ const BLOCKED_REASON: Record<string, string> = {
   payout_review: "a payout is awaiting approval",
   payout_approved: "a payout is approved and about to send",
   payout_unknown: "a previous payout's outcome is unconfirmed",
+  payout_processing: "a Cyzora payout is awaiting confirmation",
   failure_cooldown: "waiting after a recent failure",
   repeated_failures: "paused after repeated failures — retry manually",
+  destination_unavailable: "Cyzora has paused this settlement destination — retry only after it is restored",
 };
 
 type Filter = "all" | "attention" | "inprogress" | "successful" | "failed";
@@ -358,18 +360,19 @@ export default function AdminPayoutsScreen() {
                   {!h.below_threshold && h.auto_payout_blocked_reason && ` — automatic payout paused: ${BLOCKED_REASON[h.auto_payout_blocked_reason] ?? h.auto_payout_blocked_reason}`}
                   {!supported && " — settlement method is not enabled for automatic daily payout; update it with support"}
                   {Number.isFinite(gross) && Number.isFinite(fee) && gross > 0 && fee >= 0 ? ` · Gross KSh ${gross.toLocaleString()} · Fee KSh ${fee.toLocaleString()}` : ""}
+                  {Number(h.pending_fractional_carry_amount ?? 0) > 0 ? ` · Fractional carry KSh ${Number(h.pending_fractional_carry_amount).toFixed(2)}` : ""}
                 </span>
               </div>
               <span style={styles.amount}>KSh {pendingAmount.toLocaleString()}</span>
               <button
                 type="button"
                 onClick={() => handleManualPayout(h.hotel_id)}
-                disabled={h.below_threshold || !supported || actingOn === h.hotel_id}
+                disabled={h.below_threshold || !supported || h.auto_payout_blocked_reason === "destination_unavailable" || actingOn === h.hotel_id}
                 aria-label="Pay out"
                 style={{
                   ...styles.payBtn,
-                  opacity: h.below_threshold || !supported || actingOn === h.hotel_id ? 0.55 : 1,
-                  cursor: h.below_threshold || !supported || actingOn === h.hotel_id ? "not-allowed" : "pointer",
+                  opacity: h.below_threshold || !supported || h.auto_payout_blocked_reason === "destination_unavailable" || actingOn === h.hotel_id ? 0.55 : 1,
+                  cursor: h.below_threshold || !supported || h.auto_payout_blocked_reason === "destination_unavailable" || actingOn === h.hotel_id ? "not-allowed" : "pointer",
                 }}
               >
                 <Wallet size={14} color="#fff" />
@@ -417,6 +420,8 @@ export default function AdminPayoutsScreen() {
               </span>
               <div style={styles.breakdownGrid}>
                 <span>Hotel payout: KES {formatKes(Number(p.amount))}</span>
+                {Number(p.fractional_carry_in ?? 0) > 0 && <span>Fractional carry in: KES {formatKes(Number(p.fractional_carry_in))}</span>}
+                {Number(p.fractional_carry_out ?? 0) > 0 && <span>Fractional carry out: KES {formatKes(Number(p.fractional_carry_out))}</span>}
                 <span>Mealvest commission: KES {formatKes(Number(p.payout_fee_amount ?? 0))}</span>
                 <span>
                   {providerFeeLabel}:{" "}

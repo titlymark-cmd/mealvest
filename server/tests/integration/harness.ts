@@ -153,7 +153,8 @@ export class MockCyzora {
   payoutReferences: string[] = [];
   feeCents = 2137;
   nextPayoutError: { status: number; error: string } | null = null;
-  nextPayoutMode: "normal" | "omit_fee" | "mismatch_amount" | "error_after_create" = "normal";
+  nextPayoutLookupError: { status: number; error: string } | null = null;
+  nextPayoutMode: "normal" | "omit_fee" | "mismatch_amount" | "error_after_create" | "unknown_status" = "normal";
   counter = 0;
 
   async start(): Promise<void> {
@@ -176,6 +177,7 @@ export class MockCyzora {
     this.payoutReferences = [];
     this.feeCents = 2137;
     this.nextPayoutError = null;
+    this.nextPayoutLookupError = null;
     this.nextPayoutMode = "normal";
     this.counter = 0;
   }
@@ -197,9 +199,20 @@ export class MockCyzora {
     if (req.headers["x-api-key"] !== "sk_test_local_cyzora") {
       return this.json(res, 401, { error: "Invalid test key" });
     }
-    if (req.method !== "POST" || url.pathname !== "/api/v1/payouts") {
-      return this.json(res, 404, { error: "Unknown mock route" });
+    const payoutMatch = url.pathname.match(/^\/api\/v1\/payouts\/([^/]+)$/);
+    if (req.method === "GET" && payoutMatch) {
+      if (this.nextPayoutLookupError) {
+        const error = this.nextPayoutLookupError;
+        this.nextPayoutLookupError = null;
+        return this.json(res, error.status, { error: error.error });
+      }
+      const requestedId = decodeURIComponent(payoutMatch[1]);
+      const payout = [...this.payouts.values()].find((item) => item.id === requestedId);
+      return payout
+        ? this.json(res, 200, { id: payout.id, amount: payout.amount, fee: payout.fee, status: payout.status })
+        : this.json(res, 404, { error: "Payout not found" });
     }
+    if (req.method !== "POST" || url.pathname !== "/api/v1/payouts") return this.json(res, 404, { error: "Unknown mock route" });
 
     const reference = String(req.headers["idempotency-key"] || "");
     this.payoutReferences.push(reference);
@@ -217,7 +230,7 @@ export class MockCyzora {
       id: `cyzora-${++this.counter}`,
       amount: mode === "mismatch_amount" ? Number(body.amount) - 100 : Number(body.amount),
       fee: this.feeCents,
-      status: "processing",
+      status: mode === "unknown_status" ? "queued" : "processing",
       reference,
     };
     if (!existing) this.payouts.set(reference, payout);

@@ -3,14 +3,11 @@ import {
   Bell,
   Plus,
   Pin,
-  AlertCircle,
-  Clock,
-  Send,
   X,
-  Megaphone,
 } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { useAmbassador } from "../../components/ambassador/AmbassadorShell";
+import { AmbassadorLoadError } from "../../components/ambassador/AmbassadorLoadError";
 import {
   fetchAnnouncements,
   createAnnouncement,
@@ -24,6 +21,7 @@ export default function AmbassadorAnnouncementsScreen() {
 
   const [loading, setLoading] = useState(true);
   const [announcements, setAnnouncements] = useState<UniversityAnnouncement[]>([]);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   // Create Modal
   const [showModal, setShowModal] = useState(false);
@@ -39,10 +37,11 @@ export default function AmbassadorAnnouncementsScreen() {
     if (!currentUniversity) return;
     try {
       setLoading(true);
+      setLoadError(null);
       const res = await fetchAnnouncements(authFetch, currentUniversity.id);
       setAnnouncements(res);
     } catch (e) {
-      console.error(e);
+      setLoadError(e instanceof Error ? e.message : "Could not load announcements.");
     } finally {
       setLoading(false);
     }
@@ -85,6 +84,10 @@ export default function AmbassadorAnnouncementsScreen() {
         <span style={{ fontSize: 14, color: "#4B5563" }}>Loading communication centre...</span>
       </div>
     );
+  }
+
+  if (loadError) {
+    return <AmbassadorLoadError message={loadError} onRetry={loadAnnouncements} loading={loading} />;
   }
 
   return (
@@ -185,6 +188,19 @@ export default function AmbassadorAnnouncementsScreen() {
                   onChange={(e) => setTitle(e.target.value)}
                   style={styles.input}
                 />
+              </div>
+
+              <div style={styles.fieldGroup}>
+                <label style={styles.label}>Audience</label>
+                <select
+                  value={targetType}
+                  onChange={(e) => setTargetType(e.target.value as "university" | "team" | "operational")}
+                  style={styles.select}
+                >
+                  <option value="university">University-wide</option>
+                  <option value="team">Team notice</option>
+                  <option value="operational">Operational notice</option>
+                </select>
               </div>
 
               <div style={styles.fieldRow}>

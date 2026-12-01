@@ -468,6 +468,103 @@ describe("Daily Payout", { skip }, () => {
 });
 
 describe("Cyzora payout accounting and recovery", { skip }, () => {
+  test("fractional entitlements accumulate across whole-KES payouts without changing the order split", async () => {
+    cyzora.reset();
+    setPayoutProvider("cyzora");
+    const admin = await makeUser("mealvest_admin");
+    const student = await makeUser();
+    const hotelId = await makeHotel();
+    await earnSplit(student.id, hotelId, 193.84); // 174.46 hotel entitlement
+    await earnSplit(student.id, hotelId, 139.69); // 125.72 hotel entitlement
+
+    const first = await m.payout.triggerPayout(hotelId, admin.id);
+    assert.equal(first.status, "processing");
+    assert.equal(Number(first.amount), 300);
+    assert.equal(Number(first.gross_amount), 333.53);
+    assert.equal(Number(first.payout_fee_amount), 33.35);
+    assert.equal(Number(first.fractional_carry_in), 0);
+    assert.equal(Number(first.fractional_carry_out), 0.18);
+    assert.equal(cyzora.requests.find((r: any) => r.method === "POST" && r.path === "/api/v1/payouts")?.body.amount, 30000);
+
+    const firstReference = [...cyzora.payouts.keys()][0];
+    cyzora.payouts.get(firstReference)!.status = "paid";
+    assert.equal((await m.payout.verifyPayout(first.id)).status, "successful");
+    assert.equal((await m.model.getUnpaidBalance(hotelId)).total, "0.18");
+
+    await earnSplit(student.id, hotelId, 139.69);
+    const second = await m.payout.triggerPayout(hotelId, admin.id);
+    assert.equal(Number(second.amount), 125);
+    assert.equal(Number(second.fractional_carry_in), 0.18);
+    assert.equal(Number(second.fractional_carry_out), 0.9);
+    assert.equal(cyzora.requests.filter((r: any) => r.method === "POST" && r.path === "/api/v1/payouts")[1].body.amount, 12500);
+  });
+
+  test("KES 30 minimum is respected and sub-minimum fractional earnings stay payable", async () => {
+    cyzora.reset();
+    setPayoutProvider("cyzora");
+    const admin = await makeUser("mealvest_admin");
+    const student = await makeUser();
+    const hotelId = await makeHotel();
+    const originalThreshold = m.env.env.autoPayoutThresholdKes;
+    m.env.env.autoPayoutThresholdKes = 30;
+    try {
+      await earnSplit(student.id, hotelId, 33.32); // 29.99 net
+      await assert.rejects(m.payout.triggerPayout(hotelId, admin.id), (error: any) => error.code === "BELOW_PAYOUT_THRESHOLD");
+      assert.equal((await m.model.getUnpaidBalance(hotelId)).total, "29.99");
+      assert.equal(cyzora.count("POST", "/api/v1/payouts"), 0);
+
+      await earnSplit(student.id, hotelId, 0.02); // brings entitlement to 30.01
+      const payout = await m.payout.triggerPayout(hotelId, admin.id);
+      assert.equal(Number(payout.amount), 30);
+      assert.equal(Number(payout.fractional_carry_out), 0.01);
+      assert.equal(cyzora.count("POST", "/api/v1/payouts"), 1);
+    } finally {
+      m.env.env.autoPayoutThresholdKes = originalThreshold;
+    }
+  });
+
+  test("unsupported configured destinations stay payable and are not submitted", async () => {
+    cyzora.reset();
+    setPayoutProvider("cyzora");
+    const student = await makeUser();
+    const hotelId = await makeHotel();
+    await q("UPDATE hotels SET payment_method='bank', payment_details=$2 WHERE id=$1", [
+      hotelId,
+      JSON.stringify({ method: "bank", bankName: "Unmapped bank", accountNumber: "123456" }),
+    ]);
+    await earnSplit(student.id, hotelId, 100);
+
+    await assert.rejects(m.payout.triggerPayout(hotelId, student.id), (error: any) => error.code === "PAYOUT_METHOD_NOT_SUPPORTED");
+    assert.equal((await m.model.getUnpaidBalance(hotelId)).total, "90.00");
+    assert.equal((await payoutsOf(hotelId)).length, 0);
+    assert.equal(cyzora.count("POST", "/api/v1/payouts"), 0);
+  });
+
+  test("failed fractional payout restores the exact entitlement and an explicit retry does not duplicate it", async () => {
+    cyzora.reset();
+    setPayoutProvider("cyzora");
+    const admin = await makeUser("mealvest_admin");
+    const student = await makeUser();
+    const hotelId = await makeHotel();
+    await earnSplit(student.id, hotelId, 33.89); // 30.50 hotel entitlement
+    cyzora.nextPayoutError = { status: 400, error: "Insufficient wallet funds" };
+
+    const failed = await m.payout.triggerPayout(hotelId, admin.id);
+    assert.equal(failed.status, "failed");
+    assert.equal((await m.model.getUnpaidBalance(hotelId)).total, "30.50");
+
+    const retry = await m.payout.retryFailedPayout(failed.id, admin.id);
+    assert.equal(retry.status, "processing");
+    assert.equal(Number(retry.amount), 30);
+    assert.equal(Number(retry.fractional_carry_out), 0.5);
+    assert.equal(cyzora.count("POST", "/api/v1/payouts"), 2);
+    await assert.rejects(
+      m.payout.retryFailedPayout(failed.id, admin.id),
+      (error: any) => error.code === "PAYOUT_ALREADY_PENDING"
+    );
+    assert.equal(cyzora.count("POST", "/api/v1/payouts"), 2);
+  });
+
   test("submits and records the full hotel amount while an over-commission actual fee becomes negative Mealvest net", async () => {
     cyzora.reset();
     setPayoutProvider("cyzora");
@@ -484,6 +581,7 @@ describe("Cyzora payout accounting and recovery", { skip }, () => {
     assert.equal(response.status, 201, JSON.stringify(response.data));
     const payout = response.data.payout;
     assert.equal(payout.status, "processing");
+    assert.notEqual(payout.status, "failed");
     assert.equal(Number(payout.amount), 90);
 
     const request = cyzora.requests.find((item) => item.method === "POST" && item.path === "/api/v1/payouts");
@@ -645,7 +743,7 @@ describe("Cyzora payout accounting and recovery", { skip }, () => {
     assert.equal(cyzora.count("POST", "/api/v1/payouts"), 2);
   });
 
-  test("a 5xx outcome remains unknown and reconciliation reuses the same idempotency reference", async () => {
+  test("a 5xx outcome without a stored provider ID stays unknown and is never automatically re-submitted", async () => {
     cyzora.reset();
     cyzora.nextPayoutMode = "error_after_create";
     setPayoutProvider("cyzora");
@@ -665,11 +763,90 @@ describe("Cyzora payout accounting and recovery", { skip }, () => {
     await q("UPDATE hotel_payouts SET submitted_at = now() - interval '6 minutes' WHERE id=$1", [payout.id]);
 
     const reconciled = await m.payout.verifyPayout(payout.id);
-    assert.equal(reconciled.status, "processing");
+    assert.equal(reconciled.status, "unknown");
     assert.equal(cyzora.payouts.size, 1);
-    assert.equal(cyzora.count("POST", "/api/v1/payouts"), 2);
-    assert.equal(cyzora.payoutReferences.length, 2);
+    assert.equal(cyzora.count("POST", "/api/v1/payouts"), 1);
+    assert.equal(cyzora.payoutReferences.length, 1);
     assert.ok(cyzora.payoutReferences[0]);
-    assert.equal(cyzora.payoutReferences[0], cyzora.payoutReferences[1]);
+    assert.match(reconciled.failure_reason, /lookup by mealvest's idempotency-key\/reference/i);
+  });
+
+  test("read-only reconciliation resolves paid by provider ID, is repeat-safe, and does not resubmit", async () => {
+    cyzora.reset();
+    setPayoutProvider("cyzora");
+    const admin = await makeUser("mealvest_admin");
+    const student = await makeUser();
+    const hotelId = await makeHotel();
+    await earnSplit(student.id, hotelId, 100);
+    const payout = await m.payout.triggerPayout(hotelId, admin.id);
+    const reference = [...cyzora.payouts.keys()][0];
+    cyzora.payouts.get(reference)!.status = "paid";
+
+    const [first, second] = await Promise.all([m.payout.verifyPayout(payout.id), m.payout.verifyPayout(payout.id)]);
+    assert.equal(first.status, "successful");
+    assert.equal(second.status, "successful");
+    assert.equal(cyzora.count("GET", `/api/v1/payouts/${cyzora.payouts.get(reference)!.id}`), 2);
+    assert.equal(cyzora.count("POST", "/api/v1/payouts"), 1);
+  });
+
+  test("provider lookup failure preserves the in-flight payout for a later safe lookup", async () => {
+    cyzora.reset();
+    setPayoutProvider("cyzora");
+    const admin = await makeUser("mealvest_admin");
+    const student = await makeUser();
+    const hotelId = await makeHotel();
+    await earnSplit(student.id, hotelId, 100);
+    const payout = await m.payout.triggerPayout(hotelId, admin.id);
+    cyzora.nextPayoutLookupError = { status: 503, error: "lookup temporarily unavailable" };
+
+    await assert.rejects(m.payout.verifyPayout(payout.id));
+    const afterFailure = await m.model.getPayoutById(payout.id);
+    assert.equal(afterFailure.status, "processing");
+    assert.match(afterFailure.failure_reason, /lookup failed/i);
+    assert.equal(cyzora.count("POST", "/api/v1/payouts"), 1);
+  });
+
+  test("an unknown provider status with a stored ID resolves through GET without a new transfer", async () => {
+    cyzora.reset();
+    cyzora.nextPayoutMode = "unknown_status";
+    setPayoutProvider("cyzora");
+    const admin = await makeUser("mealvest_admin");
+    const student = await makeUser();
+    const hotelId = await makeHotel();
+    await earnSplit(student.id, hotelId, 100);
+    const payout = await m.payout.triggerPayout(hotelId, admin.id);
+    assert.equal(payout.status, "unknown");
+    assert.ok(payout.transfer_code);
+    cyzora.payouts.get([...cyzora.payouts.keys()][0])!.status = "paid";
+
+    assert.equal((await m.payout.verifyPayout(payout.id)).status, "successful");
+    assert.equal(cyzora.count("POST", "/api/v1/payouts"), 1);
+    assert.equal(cyzora.count("GET", `/api/v1/payouts/${payout.transfer_code}`), 1);
+  });
+
+  test("a Cyzora destination 503 is surfaced, preserves entitlement, and blocks automatic resubmission", async () => {
+    cyzora.reset();
+    setPayoutProvider("cyzora");
+    const admin = await makeUser("mealvest_admin");
+    const student = await makeUser();
+    const hotelId = await makeHotel();
+    await earnSplit(student.id, hotelId, 100);
+    cyzora.nextPayoutError = {
+      status: 503,
+      error: "Payouts to till, paybill and bank destinations are paused for now. Kindly use B2C.",
+    };
+
+    const failed = await m.payout.triggerPayout(hotelId, admin.id);
+    assert.equal(failed.status, "failed");
+    assert.equal(failed.failure_code, "CYZORA_DESTINATION_TEMPORARILY_UNAVAILABLE");
+    assert.equal((await m.model.getUnpaidBalance(hotelId)).total, "90.00");
+    assert.equal(await m.model.autoPayoutBlockReason(hotelId, 3, 60), "destination_unavailable");
+    assert.equal((await m.payout.evaluateScheduledPayout(hotelId)).action, "skipped");
+    assert.equal(cyzora.count("POST", "/api/v1/payouts"), 1);
+    await assert.rejects(m.payout.triggerPayout(hotelId, admin.id), (error: any) => error.code === "PAYOUT_DESTINATION_TEMPORARILY_UNAVAILABLE");
+
+    const retried = await m.payout.retryFailedPayout(failed.id, admin.id);
+    assert.equal(retried.status, "processing");
+    assert.equal(cyzora.count("POST", "/api/v1/payouts"), 2);
   });
 });
