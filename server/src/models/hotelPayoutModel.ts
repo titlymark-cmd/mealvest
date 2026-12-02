@@ -601,7 +601,8 @@ export async function getUnpaidBalance(hotelId: string): Promise<UnpaidBalance> 
            ), 0)
          END AS amount
        ) carry
-      WHERE hotel_id = $1 AND redeemed = true AND payout_id IS NULL`,
+      WHERE hotel_id = $1 AND redeemed = true AND payout_id IS NULL
+      GROUP BY carry.amount`,
     [hotelId]
   );
   return {
