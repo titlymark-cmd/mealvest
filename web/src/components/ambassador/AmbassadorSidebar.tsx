@@ -18,11 +18,15 @@ import {
   ChevronRight,
   LogOut,
   GraduationCap,
+  MoreHorizontal,
+  X,
 } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { useWindowSize } from "../../hooks/useWindowSize";
 import { UniversityItem } from "../../services/ambassadorApi";
 import logo from "../../assets/mealvest-logo.png";
+import { COLORS, FONTS, RADIUS, NEU } from "../../styles/theme";
+import { SIDEBAR_WIDTH, SIDEBAR_MOBILE_BREAKPOINT } from "../layout/sidebarConfig";
 
 export interface AmbassadorSidebarProps {
   currentUniversity?: UniversityItem | null;
@@ -47,6 +51,15 @@ const NAV_ITEMS = [
   { to: "/ambassador/settings", label: "Settings", icon: Settings },
 ];
 
+const NAV_GROUPS = [
+  { label: "Workspace", items: NAV_ITEMS.slice(0, 3) },
+  { label: "Partnerships", items: NAV_ITEMS.slice(3, 7) },
+  { label: "Operations", items: NAV_ITEMS.slice(7, 11) },
+  { label: "Account", items: NAV_ITEMS.slice(11) },
+];
+
+const MOBILE_PRIMARY = [NAV_ITEMS[0], NAV_ITEMS[1], NAV_ITEMS[2], NAV_ITEMS[4]];
+
 export function AmbassadorSidebar({
   currentUniversity,
   universities = [],
@@ -55,31 +68,75 @@ export function AmbassadorSidebar({
 }: AmbassadorSidebarProps) {
   const { user, logout } = useAuth();
   const { width } = useWindowSize();
-  const isMobile = width < 900;
+  const isMobile = width < SIDEBAR_MOBILE_BREAKPOINT;
   const [collapsed, setCollapsed] = useState(false);
   const [showSelector, setShowSelector] = useState(false);
+  const [showMobileMenu, setShowMobileMenu] = useState(false);
 
-  const sidebarWidth = collapsed ? 76 : 260;
+  const sidebarWidth = collapsed ? 76 : SIDEBAR_WIDTH;
 
   if (isMobile) {
     return (
-      <nav aria-label="Ambassador navigation" style={styles.mobileNav}>
-        {NAV_ITEMS.map(({ to, label, icon: Icon }) => (
-          <NavLink
-            key={to}
-            to={to}
-            aria-label={label}
-            style={({ isActive }) => ({
-              ...styles.mobileNavItem,
-              color: isActive ? "#059669" : "#6B7280",
-              fontWeight: isActive ? 600 : 500,
-            })}
+      <>
+        <nav aria-label="Ambassador navigation" style={styles.mobileNav}>
+          {MOBILE_PRIMARY.map(({ to, label, icon: Icon }) => (
+            <NavLink
+              key={to}
+              to={to}
+              aria-label={label}
+              style={({ isActive }) => ({
+                ...styles.mobileNavItem,
+                ...(isActive ? styles.mobileNavItemActive : null),
+              })}
+            >
+              <Icon size={19} color={COLORS.textOnDark} />
+              <span style={styles.mobileNavLabel}>
+                {label === "University Analytics" ? "Analytics" : label === "Student Acquisition" ? "Students" : label === "Hotel Partnerships" ? "Hotels" : label}
+              </span>
+            </NavLink>
+          ))}
+          <button
+            type="button"
+            onClick={() => setShowMobileMenu(true)}
+            style={styles.mobileMoreButton}
+            aria-label="Open more navigation"
           >
-            <Icon size={20} />
-            <span style={styles.mobileNavLabel}>{label.split(" ")[0]}</span>
-          </NavLink>
-        ))}
-      </nav>
+            <MoreHorizontal size={20} color={COLORS.textOnDark} />
+            <span style={styles.mobileNavLabel}>More</span>
+          </button>
+        </nav>
+        {showMobileMenu && (
+          <div role="dialog" aria-modal="true" aria-label="All ambassador sections" style={styles.mobileMenuBackdrop}>
+            <div style={styles.mobileMenu}>
+              <div style={styles.mobileMenuHeader}>
+                <span style={styles.mobileMenuTitle}>Ambassador menu</span>
+                <button type="button" onClick={() => setShowMobileMenu(false)} style={styles.mobileClose} aria-label="Close menu">
+                  <X size={20} />
+                </button>
+              </div>
+              {NAV_GROUPS.map((group) => (
+                <div key={group.label} style={styles.mobileMenuGroup}>
+                  <span style={styles.mobileMenuGroupLabel}>{group.label}</span>
+                  {group.items.map(({ to, label, icon: Icon }) => (
+                    <NavLink
+                      key={to}
+                      to={to}
+                      onClick={() => setShowMobileMenu(false)}
+                      style={({ isActive }) => ({
+                        ...styles.mobileMenuLink,
+                        ...(isActive ? styles.mobileMenuLinkActive : null),
+                      })}
+                    >
+                      <Icon size={18} />
+                      <span>{label}</span>
+                    </NavLink>
+                  ))}
+                </div>
+              ))}
+            </div>
+          </div>
+      )}
+      </>
     );
   }
 
@@ -157,27 +214,27 @@ export function AmbassadorSidebar({
 
       {/* Navigation List */}
       <nav style={styles.navScroll}>
-        <div style={styles.navGroup}>
-          {NAV_ITEMS.map(({ to, label, icon: Icon }) => (
-            <NavLink
-              key={to}
-              to={to}
-              style={({ isActive }) => ({
-                ...styles.navItem,
-                backgroundColor: isActive ? "#ECFDF5" : "transparent",
-                color: isActive ? "#047857" : "#4B5563",
-                fontWeight: isActive ? 600 : 500,
-                borderLeft: isActive ? "3px solid #10B981" : "3px solid transparent",
-                justifyContent: collapsed ? "center" : "flex-start",
-                paddingLeft: collapsed ? 0 : 16,
-              })}
-              title={collapsed ? label : undefined}
-            >
-              <Icon size={19} style={{ flexShrink: 0 }} />
-              {!collapsed && <span style={styles.navLabel}>{label}</span>}
-            </NavLink>
-          ))}
-        </div>
+        {NAV_GROUPS.map((group) => (
+          <div key={group.label} style={styles.navGroup}>
+            {!collapsed && <span style={styles.navGroupLabel}>{group.label}</span>}
+            {group.items.map(({ to, label, icon: Icon }) => (
+              <NavLink
+                key={to}
+                to={to}
+                style={({ isActive }) => ({
+                  ...styles.navItem,
+                  ...(isActive ? styles.navItemActive : null),
+                  justifyContent: collapsed ? "center" : "flex-start",
+                  paddingLeft: collapsed ? 0 : 12,
+                })}
+                title={collapsed ? label : undefined}
+              >
+                <Icon size={18} style={{ flexShrink: 0 }} />
+                {!collapsed && <span style={styles.navLabel}>{label}</span>}
+              </NavLink>
+            ))}
+          </div>
+        ))}
       </nav>
 
       {/* User Footer */}
@@ -217,19 +274,19 @@ const styles: Record<string, React.CSSProperties> = {
     top: 0,
     left: 0,
     height: "100vh",
-    backgroundColor: "#FFFFFF",
-    borderRight: "1px solid #E5E7EB",
+    backgroundColor: COLORS.bgDeep,
+    borderRight: "1px solid var(--mv-hairline)",
     zIndex: 50,
     display: "flex",
     flexDirection: "column",
-    boxShadow: "0 1px 3px rgba(0,0,0,0.05)",
+    boxShadow: "8px 0 24px rgba(0,0,0,0.35)",
   },
   header: {
     display: "flex",
     alignItems: "center",
     justifyContent: "space-between",
     padding: "16px",
-    borderBottom: "1px solid #F3F4F6",
+    borderBottom: "1px solid var(--mv-hairline)",
   },
   brandRow: {
     display: "flex",
@@ -250,17 +307,17 @@ const styles: Record<string, React.CSSProperties> = {
   brandTitle: {
     fontSize: 15,
     fontWeight: 800,
-    color: "#111827",
+    color: COLORS.textOnDark,
     letterSpacing: "0.05em",
   },
   brandTag: {
     fontSize: 11,
-    color: "#059669",
+    color: COLORS.accent,
     fontWeight: 600,
   },
   collapseBtn: {
-    background: "#F9FAFB",
-    border: "1px solid #E5E7EB",
+    background: NEU.surfaceDark,
+    border: "1px solid var(--mv-hairline)",
     borderRadius: 6,
     width: 26,
     height: 26,
@@ -268,28 +325,29 @@ const styles: Record<string, React.CSSProperties> = {
     alignItems: "center",
     justifyContent: "center",
     cursor: "pointer",
-    color: "#6B7280",
+    color: COLORS.textOnDark,
   },
   uniSelectorContainer: {
     position: "relative",
     padding: "12px 14px",
-    borderBottom: "1px solid #F3F4F6",
-    backgroundColor: "#F9FAFB",
+    borderBottom: "1px solid var(--mv-hairline)",
+    backgroundColor: "rgba(29,21,17,0.35)",
   },
   uniSelectorLabel: {
     fontSize: 10,
     fontWeight: 700,
     textTransform: "uppercase",
     letterSpacing: "0.06em",
-    color: "#6B7280",
+    color: COLORS.textOnDarkMuted,
     marginBottom: 4,
   },
   uniSelectorBox: {
     display: "flex",
     alignItems: "center",
     gap: 8,
-    backgroundColor: "#FFFFFF",
-    border: "1px solid #D1D5DB",
+    backgroundColor: NEU.surfaceDark,
+    boxShadow: NEU.darkInset,
+    border: "1px solid var(--mv-hairline)",
     padding: "8px 10px",
     borderRadius: 8,
     cursor: "pointer",
@@ -297,7 +355,7 @@ const styles: Record<string, React.CSSProperties> = {
   uniNameText: {
     fontSize: 13,
     fontWeight: 600,
-    color: "#1F2937",
+    color: COLORS.textOnDark,
     overflow: "hidden",
     textOverflow: "ellipsis",
     whiteSpace: "nowrap",
@@ -351,6 +409,15 @@ const styles: Record<string, React.CSSProperties> = {
     display: "flex",
     flexDirection: "column",
     gap: 2,
+    marginBottom: 10,
+  },
+  navGroupLabel: {
+    padding: "4px 16px 6px",
+    color: COLORS.textOnDarkMuted,
+    fontSize: 9,
+    fontWeight: 800,
+    letterSpacing: "0.12em",
+    textTransform: "uppercase",
   },
   navItem: {
     display: "flex",
@@ -359,7 +426,14 @@ const styles: Record<string, React.CSSProperties> = {
     height: 40,
     textDecoration: "none",
     fontSize: 13,
+    color: COLORS.textOnDark,
+    borderRadius: RADIUS.sm,
     transition: "background-color 0.15s ease",
+  },
+  navItemActive: {
+    backgroundColor: COLORS.bg,
+    boxShadow: "var(--neu-dark-pressed)",
+    color: COLORS.textOnDark,
   },
   navLabel: {
     whiteSpace: "nowrap",
@@ -368,8 +442,8 @@ const styles: Record<string, React.CSSProperties> = {
   },
   footer: {
     padding: 12,
-    borderTop: "1px solid #F3F4F6",
-    backgroundColor: "#FAFAFA",
+    borderTop: "1px solid var(--mv-hairline)",
+    backgroundColor: COLORS.bgDeep,
     display: "flex",
     flexDirection: "column",
     gap: 8,
@@ -383,7 +457,7 @@ const styles: Record<string, React.CSSProperties> = {
     width: 32,
     height: 32,
     borderRadius: 16,
-    backgroundColor: "#10B981",
+    backgroundColor: COLORS.primary,
     color: "#FFFFFF",
     display: "flex",
     alignItems: "center",
@@ -399,14 +473,14 @@ const styles: Record<string, React.CSSProperties> = {
   userName: {
     fontSize: 13,
     fontWeight: 600,
-    color: "#111827",
+    color: COLORS.textOnDark,
     whiteSpace: "nowrap",
     textOverflow: "ellipsis",
     overflow: "hidden",
   },
   userRole: {
     fontSize: 11,
-    color: "#6B7280",
+    color: COLORS.textOnDarkMuted,
     whiteSpace: "nowrap",
   },
   logoutBtn: {
@@ -431,27 +505,114 @@ const styles: Record<string, React.CSSProperties> = {
     bottom: 0,
     left: 0,
     right: 0,
-    height: 60,
-    backgroundColor: "#FFFFFF",
-    borderTop: "1px solid #E5E7EB",
+    height: "calc(68px + var(--safe-bottom))",
+    paddingBottom: "var(--safe-bottom)",
+    backgroundColor: NEU.surfaceDark,
+    borderTop: "1px solid var(--mv-hairline)",
+    boxShadow: "0 -12px 28px rgba(0,0,0,0.38)",
     display: "flex",
-    justifyContent: "flex-start",
+    justifyContent: "space-evenly",
     alignItems: "center",
     zIndex: 90,
-    overflowX: "auto",
-    padding: "0 6px",
+    overflow: "hidden",
+    padding: "6px",
   },
   mobileNavItem: {
     display: "flex",
-    flex: "0 0 64px",
+    flex: "1 1 0",
+    minWidth: 0,
+    maxWidth: 82,
     flexDirection: "column",
     alignItems: "center",
     justifyContent: "center",
     gap: 2,
     textDecoration: "none",
     fontSize: 10,
+    borderRadius: 12,
+  },
+  mobileNavItemActive: {
+    backgroundColor: COLORS.bg,
+    boxShadow: "var(--neu-dark-pressed)",
+  },
+  mobileMoreButton: {
+    flex: "1 1 0",
+    minWidth: 0,
+    maxWidth: 82,
+    height: 56,
+    display: "flex",
+    flexDirection: "column",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 2,
+    color: COLORS.textOnDark,
   },
   mobileNavLabel: {
     fontSize: 10,
+  },
+  mobileMenuBackdrop: {
+    position: "fixed",
+    inset: 0,
+    zIndex: 140,
+    backgroundColor: "rgba(29,21,17,0.72)",
+    display: "flex",
+    alignItems: "flex-end",
+  },
+  mobileMenu: {
+    width: "100%",
+    maxHeight: "82vh",
+    overflowY: "auto",
+    padding: "18px 16px calc(20px + var(--safe-bottom))",
+    backgroundColor: COLORS.bgDeep,
+    borderTop: "1px solid var(--mv-hairline)",
+    borderRadius: "24px 24px 0 0",
+    boxShadow: "0 -18px 40px rgba(0,0,0,0.5)",
+  },
+  mobileMenuHeader: {
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginBottom: 12,
+  },
+  mobileMenuTitle: {
+    color: COLORS.textOnDark,
+    fontFamily: FONTS.displaySemibold,
+    fontSize: 16,
+  },
+  mobileClose: {
+    width: 40,
+    height: 40,
+    borderRadius: RADIUS.sm,
+    backgroundColor: COLORS.bg,
+    color: COLORS.textOnDark,
+    boxShadow: NEU.darkRaisedSm,
+  },
+  mobileMenuGroup: {
+    display: "flex",
+    flexDirection: "column",
+    gap: 4,
+    marginTop: 10,
+  },
+  mobileMenuGroupLabel: {
+    color: COLORS.textOnDarkMuted,
+    fontSize: 10,
+    fontWeight: 800,
+    letterSpacing: "0.12em",
+    textTransform: "uppercase",
+    padding: "4px 8px",
+  },
+  mobileMenuLink: {
+    minHeight: 48,
+    display: "flex",
+    alignItems: "center",
+    gap: 12,
+    padding: "10px 12px",
+    borderRadius: RADIUS.sm,
+    color: COLORS.textOnDark,
+    fontSize: 13,
+    fontWeight: 600,
+  },
+  mobileMenuLinkActive: {
+    backgroundColor: COLORS.bg,
+    boxShadow: "var(--neu-dark-pressed)",
   },
 };
