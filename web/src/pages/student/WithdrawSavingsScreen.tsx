@@ -170,14 +170,24 @@ export default function WithdrawSavingsScreen() {
           <span className="sv-medal" data-tone="ok" aria-hidden="true">
             <Check size={46} strokeWidth={3} />
           </span>
-          <h1 className="sv-title" style={{ fontSize: 24 }}>Withdrawal requested</h1>
+          <h1 className="sv-title" style={{ fontSize: 24 }}>
+            {result.status === "completed"
+              ? "Withdrawal completed"
+              : result.status === "failed"
+                ? "Withdrawal unsuccessful"
+                : "Withdrawal requested — processing"}
+          </h1>
           <div className="sv-receipt-rows" style={{ width: "100%", maxWidth: 380 }}>
             <Line label="Savings withdrawn" value={ksh(result.gross_savings)} />
             <Line label={`MEALVEST fee (${result.platform_fee_percent}%)`} value={`− ${ksh(result.platform_fee_amount)}`} />
             <Line label="You receive" value={ksh(result.student_amount)} strong />
           </div>
           <p className="sv-lede" style={{ margin: 0 }}>
-            MEALVEST sends this to {phone.trim()} by M-Pesa. You'll get a notification once it has gone out, and you can track it under Payments &amp; savings.
+            {result.status === "completed"
+              ? `MEALVEST sent ${ksh(result.student_amount)} to ${phone.trim()} by M-Pesa.`
+              : result.status === "failed"
+                ? "The payout was not sent. Your plan balance remains protected and an administrator can retry this payout."
+                : `MEALVEST is processing ${ksh(result.student_amount)} to ${phone.trim()}. Your balance remains reserved until the payout is confirmed.`}
           </p>
           <button type="button" onClick={() => navigate("/student/home", { replace: true })} className="sv-link">
             Back to my dashboard

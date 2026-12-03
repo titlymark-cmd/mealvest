@@ -142,6 +142,7 @@ export interface VerifyTransferResult {
   status: "success" | "failed" | "pending";
   transferCode: string;
   failureReason: string | null;
+  amountKes: number | null;
 }
 
 function mapTransferStatus(status: string): VerifyTransferResult["status"] {
@@ -159,6 +160,7 @@ export async function verifyTransfer(transferCodeOrId: string): Promise<VerifyTr
       status: mapTransferStatus(data.status),
       transferCode: data.transfer_code,
       failureReason: data.status !== "success" ? data.status : null,
+      amountKes: Number.isSafeInteger(data.amount) && data.amount >= 0 ? data.amount / 100 : null,
     };
   } catch (err) {
     if (axios.isAxiosError(err) && err.response?.status === 404) {
@@ -185,6 +187,7 @@ export async function verifyTransferByReference(reference: string): Promise<Veri
       status: mapTransferStatus(data.status),
       transferCode: data.transfer_code,
       failureReason: data.status !== "success" ? data.status : null,
+      amountKes: Number.isSafeInteger(data.amount) && data.amount >= 0 ? data.amount / 100 : null,
     };
   } catch (err) {
     if (err instanceof ApiError) throw err;

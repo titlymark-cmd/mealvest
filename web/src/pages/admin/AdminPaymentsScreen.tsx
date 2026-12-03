@@ -10,6 +10,8 @@ import {
   fetchWithdrawals,
   fetchTransactions,
   updateWithdrawalStatus,
+  retryStudentWithdrawal,
+  refreshStudentWithdrawal,
   DailyLedger,
   AdminWithdrawal,
   AdminTransaction,
@@ -175,6 +177,20 @@ export default function AdminPaymentsScreen() {
     }
   };
 
+  const retryOrRefresh = async (w: AdminWithdrawal) => {
+    setActingOn(w.id);
+    setError(null);
+    try {
+      if (w.status === "failed") await retryStudentWithdrawal(authFetch, w.id);
+      else if (w.status === "processing") await refreshStudentWithdrawal(authFetch, w.id);
+      await loadWithdrawals(withdrawalView);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not process this withdrawal.");
+    } finally {
+      setActingOn(null);
+    }
+  };
+
   if (loading) {
     return (
       <div style={styles.center}>
@@ -247,19 +263,29 @@ export default function AdminPaymentsScreen() {
                   Savings {formatKsh(w.gross_savings)} − MEALVEST fee {Number(w.platform_fee_percent ?? 0)}% ({formatKsh(w.platform_fee_amount ?? 0)})
                   {w.payout_reference ? ` · ref ${w.payout_reference}` : ""}
                   {w.admin_note ? ` · ${w.admin_note}` : ""}
+                  {w.failure_reason ? ` · ${w.failure_reason}` : ""}
                 </span>
+                {typeof w.submission_attempts === "number" && w.submission_attempts > 0 && (
+                  <span style={styles.withdrawalMeta}>
+                    {w.submission_attempts} payout {w.submission_attempts === 1 ? "attempt" : "attempts"}
+                    {w.provider ? ` · ${w.provider}` : ""}
+                    {w.provider_transaction_id ? ` · provider ref ${w.provider_transaction_id}` : ""}
+                  </span>
+                )}
                 {(w.status === "pending" || w.status === "processing" || w.status === "failed") && (
                   <div style={styles.actionRow}>
-                    {w.status === "pending" && (
-                      <button className="mv-action" onClick={() => act(w, "processing")} disabled={actingOn === w.id} style={styles.actionBtn}>
-                        <span style={styles.actionText}>Mark sending</span>
+                    {w.status === "failed" && (
+                      <button className="mv-action" onClick={() => retryOrRefresh(w)} disabled={actingOn === w.id} style={{ ...styles.actionBtn, backgroundColor: COLORS.primary }}>
+                        <span style={styles.actionText}>Retry payout</span>
                       </button>
                     )}
-                    <button className="mv-action" onClick={() => act(w, "completed")} disabled={actingOn === w.id} style={{ ...styles.actionBtn, backgroundColor: COLORS.success }}>
-                      <span style={styles.actionText}>Paid out ✓</span>
-                    </button>
+                    {w.status === "processing" && (
+                      <button className="mv-action" onClick={() => retryOrRefresh(w)} disabled={actingOn === w.id} style={styles.actionBtn}>
+                        <span style={styles.actionText}>Refresh status</span>
+                      </button>
+                    )}
                     <button onClick={() => act(w, "rejected")} disabled={actingOn === w.id} style={styles.actionBtnGhost}>
-                      <span style={{ ...styles.actionText, color: COLORS.danger }}>Decline</span>
+                      <span style={{ ...styles.actionText, color: COLORS.danger }}>Restore &amp; decline</span>
                     </button>
                   </div>
                 )}

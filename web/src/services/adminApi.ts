@@ -328,6 +328,22 @@ export interface AdminWithdrawal {
   payout_reference?: string | null;
   admin_note?: string | null;
   processed_at?: string | null;
+  provider?: string | null;
+  provider_transaction_id?: string | null;
+  provider_fee_amount?: string | null;
+  provider_payout_amount?: string | null;
+  failure_code?: string | null;
+  failure_reason?: string | null;
+  submission_attempts?: number;
+  attempts?: Array<{
+    attempt_number: number;
+    reference: string;
+    provider: string;
+    provider_transaction_id?: string | null;
+    status: string;
+    failure_reason?: string | null;
+    created_at: string;
+  }>;
   status: string;
   created_at: string;
   student_email: string;
@@ -487,6 +503,18 @@ export async function updateWithdrawalStatus(
     body: JSON.stringify(input),
   });
   const data = await parseOrError<{ withdrawal: AdminWithdrawal }>(res, "Could not update this withdrawal.");
+  return data.withdrawal;
+}
+
+export async function retryStudentWithdrawal(authFetch: AuthFetch, withdrawalId: string): Promise<AdminWithdrawal> {
+  const res = await authFetch(`/api/admin/withdrawals/${withdrawalId}/retry`, { method: "POST" });
+  const data = await parseOrError<{ withdrawal: AdminWithdrawal }>(res, "Could not retry this withdrawal.");
+  return data.withdrawal;
+}
+
+export async function refreshStudentWithdrawal(authFetch: AuthFetch, withdrawalId: string): Promise<AdminWithdrawal> {
+  const res = await authFetch(`/api/admin/withdrawals/${withdrawalId}/refresh`, { method: "POST" });
+  const data = await parseOrError<{ withdrawal: AdminWithdrawal }>(res, "Could not refresh this withdrawal.");
   return data.withdrawal;
 }
 

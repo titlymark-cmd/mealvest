@@ -96,7 +96,9 @@ export interface WithdrawalResult {
   platform_fee_percent: number;
   platform_fee_amount: number;
   student_amount: number;
-  status: string;
+  status: "pending" | "processing" | "completed" | "failed" | "rejected";
+  payout_reference?: string | null;
+  provider?: string | null;
 }
 
 /**

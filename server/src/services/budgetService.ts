@@ -3,6 +3,8 @@ import { ApiError } from "../middleware/errorHandler";
 import * as notificationEvents from "./notificationEvents";
 import { businessDate, dateOnly, daysBetweenDates, addDays } from "../lib/businessTime";
 import { toCents, centsToStr, centsToNumber } from "../lib/money";
+import { STUDENT_WITHDRAWAL_FEE_PERCENT, computeStudentWithdrawalSplit } from "../lib/studentWithdrawal";
+import * as studentPayoutService from "./studentPayoutService";
 
 export interface BudgetRow {
   id: string;
@@ -588,20 +590,18 @@ export async function applyBoostInTx(client: DbClient, budgetId: string, amount:
  * are enforced here, inside the row lock, regardless of what the UI
  * showed — getWithdrawalStatus is only a convenience mirror of this.
  */
-export const DEFAULT_WITHDRAWAL_FEE_PERCENT = 10;
+export const DEFAULT_WITHDRAWAL_FEE_PERCENT = STUDENT_WITHDRAWAL_FEE_PERCENT;
 
 export async function getWithdrawalFeePercent(client: Pick<import("pg").Pool, "query"> = pool): Promise<number> {
-  const result = await client.query("SELECT value FROM platform_settings WHERE key = 'savings_withdrawal_fee_percent'");
-  const parsed = Number(result.rows[0]?.value);
-  if (!Number.isFinite(parsed) || parsed < 0 || parsed > 100) return DEFAULT_WITHDRAWAL_FEE_PERCENT;
-  return parsed;
+  // Student withdrawals are a fixed 5% product rule, not a configurable hotel payout fee.
+  return DEFAULT_WITHDRAWAL_FEE_PERCENT;
 }
 
 /** Cent-precise split; the fee is rounded to the cent and the student gets the exact remainder, so the two always sum to gross. */
 export function computeWithdrawalSplit(grossSavings: number, feePercent: number): { feeAmount: number; studentAmount: number } {
-  const gross = Math.round(grossSavings * 100) / 100;
-  const feeAmount = Math.round(gross * (feePercent / 100) * 100) / 100;
-  const studentAmount = Math.round((gross - feeAmount) * 100) / 100;
+  const cents = computeStudentWithdrawalSplit(toCents(grossSavings));
+  const feeAmount = centsToNumber(cents.feeCents);
+  const studentAmount = centsToNumber(cents.netCents);
   return { feeAmount, studentAmount };
 }
 
@@ -617,6 +617,8 @@ export async function withdrawSavings(params: {
   student_amount: number;
   hotel_incentive_amount: number;
   status: string;
+  payout_reference: string | null;
+  provider: string | null;
 }> {
   const client = await pool.connect();
   try {
@@ -705,15 +707,18 @@ export async function withdrawSavings(params: {
     );
 
     await client.query("COMMIT");
-
+    const withdrawalId = withdrawal.rows[0].id;
+    const payout = await studentPayoutService.submitWithdrawal(withdrawalId);
     return {
-      withdrawalId: withdrawal.rows[0].id,
+      withdrawalId,
       gross_savings: grossSavings,
       platform_fee_percent: feePercent,
       platform_fee_amount: feeAmount,
       student_amount: studentAmount,
       hotel_incentive_amount: hotelIncentiveAmount,
-      status: "pending",
+      status: payout?.status ?? "processing",
+      payout_reference: payout?.payout_reference ?? null,
+      provider: payout?.provider ?? null,
     };
   } catch (err) {
     await client.query("ROLLBACK").catch(() => {});
