@@ -5,6 +5,7 @@ import LandingPage from "../pages/public/LandingPage";
 import PublicHotelsPage from "../pages/public/PublicHotelsPage";
 import PublicHotelDetailPage from "../pages/public/PublicHotelDetailPage";
 import VotingPage from "../pages/public/VotingPage";
+import HelpSupportScreen from "../pages/public/HelpSupportScreen";
 import { ForgotPasswordScreen } from "../pages/ForgotPasswordScreen";
 import { ResetPasswordScreen } from "../pages/ResetPasswordScreen";
 import { VerifyEmailScreen } from "../pages/VerifyEmailScreen";
@@ -30,6 +31,7 @@ export function UnauthenticatedRoutes() {
       <Route path="/hotels" element={<PublicHotelsPage />} />
       <Route path="/vote" element={<VotingPage />} />
       <Route path="/hotels/:hotelId" element={<PublicHotelDetailPage />} />
+      <Route path="/help" element={<HelpSupportScreen />} />
       <Route path="/welcome" element={<Navigate to="/" replace />} />
       <Route path="/forgot-password" element={<ForgotPasswordScreen />} />
       <Route path="/verify-email" element={<VerifyEmailScreen />} />

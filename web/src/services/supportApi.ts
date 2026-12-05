@@ -99,7 +99,7 @@ export async function rateTicket(authFetch: AuthFetch, id: string, rating: numbe
 }
 
 // ---------------------------------------------------------------------------
-// Admin
+// Admin + support agent (one endpoint, both roles see the same queue)
 // ---------------------------------------------------------------------------
 
 export interface AdminSupportTicket extends SupportTicketSummary {
@@ -127,22 +127,22 @@ export async function adminListTickets(
   const q = new URLSearchParams();
   if (filters.status) q.set("status", filters.status);
   if (filters.search) q.set("search", filters.search);
-  const res = await authFetch(`/api/admin/support/tickets${q.toString() ? `?${q}` : ""}`);
+  const res = await authFetch(`/api/support-desk/tickets${q.toString() ? `?${q}` : ""}`);
   return parseOrError(res, "Could not load support tickets.");
 }
 
 export async function adminGetTicket(authFetch: AuthFetch, id: string): Promise<{ ticket: AdminSupportTicketDetail; messages: SupportMessage[] }> {
-  const res = await authFetch(`/api/admin/support/tickets/${encodeURIComponent(id)}`);
+  const res = await authFetch(`/api/support-desk/tickets/${encodeURIComponent(id)}`);
   return parseOrError(res, "Could not load this ticket.");
 }
 
 export async function adminReply(authFetch: AuthFetch, id: string, message: string, isInternalNote: boolean): Promise<void> {
-  const res = await authFetch(`/api/admin/support/tickets/${encodeURIComponent(id)}/messages`, json({ message, isInternalNote }));
+  const res = await authFetch(`/api/support-desk/tickets/${encodeURIComponent(id)}/messages`, json({ message, isInternalNote }));
   await parseOrError(res, "Could not send the reply.");
 }
 
 export async function adminUpdateTicket(authFetch: AuthFetch, id: string, input: { status?: SupportStatus; priority?: string }): Promise<void> {
-  const res = await authFetch(`/api/admin/support/tickets/${encodeURIComponent(id)}`, {
+  const res = await authFetch(`/api/support-desk/tickets/${encodeURIComponent(id)}`, {
     method: "PATCH",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(input),

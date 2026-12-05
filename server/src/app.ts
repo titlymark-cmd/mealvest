@@ -22,6 +22,7 @@ import { notificationsRouter } from "./routes/notifications.routes";
 import { cronRouter } from "./routes/cron.routes";
 import { ambassadorRouter } from "./routes/ambassador.routes";
 import { supportRouter } from "./routes/support.routes";
+import { supportDeskRouter } from "./routes/supportDesk.routes";
 
 export function createApp() {
   logIntegrationStatusOnce();
@@ -93,6 +94,7 @@ export function createApp() {
   app.use("/api/cron", cronRouter);
   app.use("/api/ambassador", ambassadorRouter);
   app.use("/api/support", supportRouter);
+  app.use("/api/support-desk", supportDeskRouter);
 
   app.use(notFoundHandler);
   app.use(errorHandler);

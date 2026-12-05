@@ -29,6 +29,7 @@ const VALID_ROLES: ReadonlySet<string> = new Set([
   "mealvest_admin",
   "university_ambassador",
   "team_member",
+  "support_agent",
 ]);
 
 export function signAccessToken(payload: AccessTokenPayload): string {
