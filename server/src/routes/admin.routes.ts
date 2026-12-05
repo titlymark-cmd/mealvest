@@ -32,6 +32,7 @@ import {
   refreshStudentWithdrawal,
 } from "../controllers/admin.controller";
 import { updateCustomerCarePhone } from "../controllers/settings.controller";
+import { adminGetTicket, adminListTickets, adminReply, adminUpdateTicket } from "../controllers/support.controller";
 import {
   listAnnouncements,
   createAnnouncement,
@@ -88,6 +89,10 @@ adminRouter.post("/withdrawals/:withdrawalId/retry", financialActionRateLimiter,
 adminRouter.post("/withdrawals/:withdrawalId/refresh", financialActionRateLimiter, refreshStudentWithdrawal);
 adminRouter.get("/transactions", listTransactions);
 adminRouter.patch("/settings/customer-care", updateCustomerCarePhone);
+adminRouter.get("/support/tickets", adminListTickets);
+adminRouter.get("/support/tickets/:id", adminGetTicket);
+adminRouter.post("/support/tickets/:id/messages", adminReply);
+adminRouter.patch("/support/tickets/:id", adminUpdateTicket);
 adminRouter.get("/announcements", listAnnouncements);
 adminRouter.post("/announcements", createAnnouncement);
 adminRouter.patch("/announcements/:id", updateAnnouncement);

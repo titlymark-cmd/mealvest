@@ -13,6 +13,7 @@ import AdminPaymentsScreen from "../pages/admin/AdminPaymentsScreen";
 import AdminNotificationsScreen from "../pages/admin/AdminNotificationsScreen";
 import AdminPayoutsScreen from "../pages/admin/AdminPayoutsScreen";
 import AdminSecurityScreen from "../pages/admin/AdminSecurityScreen";
+import AdminSupportScreen from "../pages/admin/AdminSupportScreen";
 import { VerificationBanner } from "../components/account/VerificationBanner";
 import { VerifyEmailScreen } from "../pages/VerifyEmailScreen";
 import { Link } from "react-router-dom";
@@ -71,6 +72,7 @@ export function AdminRoutes() {
       <Route path="/admin/payments" element={<AdminShell><AdminPaymentsScreen /></AdminShell>} />
       <Route path="/admin/notifications" element={<AdminShell><AdminNotificationsScreen /></AdminShell>} />
       <Route path="/admin/payouts" element={<AdminShell><AdminPayoutsScreen /></AdminShell>} />
+      <Route path="/admin/support" element={<AdminShell><AdminSupportScreen /></AdminShell>} />
       <Route path="/admin/security" element={<AdminShell><AdminSecurityScreen /></AdminShell>} />
       <Route path="/verify-email" element={<VerifyEmailScreen />} />
       <Route path="*" element={<Navigate to="/admin/home" replace />} />

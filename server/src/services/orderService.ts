@@ -84,7 +84,12 @@ export async function createOrder(params: {
   idempotencyKey?: string;
 }) {
   if (params.idempotencyKey) {
-    const existing = await pool.query("SELECT * FROM orders WHERE idempotency_key = $1", [params.idempotencyKey]);
+    // Keys are scoped per student (migration 060), so another user's key can
+    // never collide with or reveal this one.
+    const existing = await pool.query("SELECT * FROM orders WHERE user_id = $1 AND idempotency_key = $2", [
+      params.userId,
+      params.idempotencyKey,
+    ]);
     if (existing.rows.length > 0) {
       const order = existing.rows[0];
       if (order.user_id !== params.userId) {
@@ -99,7 +104,7 @@ export async function createOrder(params: {
   const result = await pool.query(
     `INSERT INTO orders (user_id, hotel_id, items, amount, status, idempotency_key)
      VALUES ($1, $2, $3, $4, 'pending_payment', $5)
-     ON CONFLICT (idempotency_key) WHERE idempotency_key IS NOT NULL
+     ON CONFLICT (user_id, idempotency_key) WHERE idempotency_key IS NOT NULL
      DO UPDATE SET idempotency_key = orders.idempotency_key
      RETURNING *`,
     [params.userId, params.hotelId, JSON.stringify(pricedLines), amount, params.idempotencyKey ?? null]

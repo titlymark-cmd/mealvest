@@ -20,6 +20,21 @@ function requireEnv(name: string): string {
 }
 
 /**
+ * Signing secrets must be long enough that a captured token can't be
+ * cracked offline (security review). Enforced in production only, so local
+ * and test setups with short throwaway values keep working.
+ * Generate one with: node -e "console.log(require('crypto').randomBytes(48).toString('base64'))"
+ */
+const MIN_SECRET_LENGTH = 32;
+function requireStrongSecret(name: string): string {
+  const value = requireEnv(name);
+  if (process.env.NODE_ENV === "production" && value.trim().length < MIN_SECRET_LENGTH) {
+    throw new Error(`${name} must be at least ${MIN_SECRET_LENGTH} characters in production.`);
+  }
+  return value;
+}
+
+/**
  * APP_BASE_URL is the ONLY source for links the server puts in emails
  * and redirect URLs (M5/L4). Must be an absolute http(s) origin; https
  * is required in production (http only for localhost). Required in
@@ -69,12 +84,12 @@ export const env = {
   nodeEnv: process.env.NODE_ENV || "development",
   port: Number(process.env.PORT) || 4000,
   databaseUrl: requireEnv("DATABASE_URL"),
-  jwtAccessSecret: requireEnv("JWT_ACCESS_SECRET"),
+  jwtAccessSecret: requireStrongSecret("JWT_ACCESS_SECRET"),
   // Was previously read lazily via process.env directly inside
   // lib/qr.ts — meaning a missing value wouldn't be caught until the
   // first QR generate/redeem call, in production, mid-order. Fail
   // fast at boot instead, same as the two secrets above.
-  qrSigningSecret: requireEnv("QR_SIGNING_SECRET"),
+  qrSigningSecret: requireStrongSecret("QR_SIGNING_SECRET"),
   allowedOrigins: (process.env.ALLOWED_ORIGINS || "")
     .split(",")
     .map((s) => s.trim())

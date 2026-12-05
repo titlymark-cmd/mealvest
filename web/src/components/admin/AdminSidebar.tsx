@@ -1,6 +1,6 @@
 import React from "react";
 import { NavLink } from "react-router-dom";
-import { TrendingUp, Building2, Users, ShoppingBag, CreditCard, LogOut, BarChart3, Megaphone, Wallet, UtensilsCrossed } from "lucide-react";
+import { TrendingUp, Building2, Users, ShoppingBag, CreditCard, LogOut, BarChart3, Megaphone, Wallet, UtensilsCrossed, LifeBuoy } from "lucide-react";
 import { COLORS, FONTS, RADIUS } from "../../styles/theme";
 import { useAuth } from "../../context/AuthContext";
 import { useWindowSize } from "../../hooks/useWindowSize";
@@ -16,6 +16,7 @@ const NAV_ITEMS = [
   { to: "/admin/orders", label: "Orders", icon: ShoppingBag },
   { to: "/admin/payments", label: "Payments", icon: CreditCard },
   { to: "/admin/payouts", label: "Payouts", icon: Wallet },
+  { to: "/admin/support", label: "Support", icon: LifeBuoy },
   { to: "/admin/notifications", label: "Notifications", icon: Megaphone },
 ];
 

@@ -14,6 +14,9 @@ import WithdrawSavingsScreen from "../pages/student/WithdrawSavingsScreen";
 import StudentPaymentsScreen from "../pages/student/StudentPaymentsScreen";
 import StudentStatementsScreen from "../pages/student/StudentStatementsScreen";
 import StudentNotificationsScreen from "../pages/student/StudentNotificationsScreen";
+import StudentSupportScreen from "../pages/student/StudentSupportScreen";
+import StudentNewTicketScreen from "../pages/student/StudentNewTicketScreen";
+import StudentSupportTicketScreen from "../pages/student/StudentSupportTicketScreen";
 import { StudentTopBar, StudentBottomNav } from "../components/student/StudentNav";
 import { ComingSoonBadge } from "../components/ComingSoonBadge";
 import { useAuth } from "../context/AuthContext";
@@ -106,6 +109,9 @@ export function StudentRoutes() {
       <Route path="/student/payments" element={<StudentDashboardShell><StudentPaymentsScreen /></StudentDashboardShell>} />
       <Route path="/student/payments/statements" element={<StudentDashboardShell><StudentStatementsScreen /></StudentDashboardShell>} />
       <Route path="/student/notifications" element={<StudentDashboardShell><StudentNotificationsScreen /></StudentDashboardShell>} />
+      <Route path="/student/support" element={<StudentDashboardShell><StudentSupportScreen /></StudentDashboardShell>} />
+      <Route path="/student/support/new" element={<StudentDashboardShell><StudentNewTicketScreen /></StudentDashboardShell>} />
+      <Route path="/student/support/:ticketId" element={<StudentDashboardShell><StudentSupportTicketScreen /></StudentDashboardShell>} />
       <Route path="/payment/callback" element={<PaymentCallbackScreen />} />
       <Route path="/verify-email" element={<VerifyEmailScreen />} />
       <Route path="*" element={<Navigate to="/student" replace />} />
