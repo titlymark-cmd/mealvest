@@ -1,7 +1,15 @@
 import { Request, Response, NextFunction } from "express";
 import { pool } from "../config/db";
 import { sendSMS, isSmsConfigured } from "../services/smsService";
-import { randomInt } from "crypto";
+import { randomInt, timingSafeEqual } from "crypto";
+
+/** Wrong codes allowed per OTP before it is burned (security review: no limit before). */
+const OTP_MAX_ATTEMPTS = 5;
+/** OTPs per phone per hour, on top of the per-IP limiter, so one number cannot be SMS-bombed from many IPs. */
+const OTP_MAX_PER_PHONE_PER_HOUR = 3;
+/** Vote avatars are resized client-side to about 320px JPEG; anything bigger is not from our page. */
+const MAX_PROFILE_PICTURE_CHARS = 200_000;
+const DATA_URL_RE = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/;
 
 /** Request an OTP for voting. */
 export async function requestVoteOtp(req: Request, res: Response, next: NextFunction) {
@@ -17,7 +25,18 @@ export async function requestVoteOtp(req: Request, res: Response, next: NextFunc
       return;
     }
 
-    const code = randomInt(100000, 999999).toString();
+    const recent = await pool.query<{ n: string; last: string | null }>(
+      `SELECT COUNT(*)::text AS n, MAX(created_at)::text AS last
+         FROM vote_otps WHERE phone = $1 AND created_at > now() - interval '1 hour'`,
+      [phone]
+    );
+    const last = recent.rows[0].last ? new Date(recent.rows[0].last).getTime() : 0;
+    if (Number(recent.rows[0].n) >= OTP_MAX_PER_PHONE_PER_HOUR || Date.now() - last < 60_000) {
+      res.status(429).json({ error: { code: "TOO_MANY_CODES", message: "A code was sent recently. Please wait before asking again." } });
+      return;
+    }
+
+    const code = randomInt(100000, 1000000).toString();
     const expiresAt = new Date(Date.now() + 5 * 60 * 1000);
 
     await pool.query(
@@ -69,22 +88,51 @@ export async function castVote(req: Request, res: Response, next: NextFunction) 
       return;
     }
 
+    if (
+      profilePicture != null &&
+      (typeof profilePicture !== "string" || profilePicture.length > MAX_PROFILE_PICTURE_CHARS || !DATA_URL_RE.test(profilePicture))
+    ) {
+      res.status(400).json({ error: { code: "INVALID_PHOTO", message: "Please choose a smaller JPEG, PNG or WebP photo." } });
+      return;
+    }
+    if (voterName.trim().length > 100 || email.length > 254 || phone.length > 20) {
+      res.status(400).json({ error: { code: "INPUT_TOO_LONG", message: "One of the fields is too long." } });
+      return;
+    }
+
     const normalizedPhone = phone.trim();
     const normalizedEmail = email.trim().toLowerCase();
 
     // Optional OTP proof: only enforced when a code is sent along.
     if (code) {
-      const otpResult = await pool.query(
-        `SELECT id FROM vote_otps
-         WHERE phone = $1 AND code = $2 AND used = false AND expires_at > now()
+      // Only the newest live code counts, and it burns after OTP_MAX_ATTEMPTS
+      // wrong guesses, so the 6-digit space cannot be brute-forced.
+      const otpResult = await pool.query<{ id: string; code: string; attempts: number }>(
+        `SELECT id, code, attempts FROM vote_otps
+         WHERE phone = $1 AND used = false AND expires_at > now()
          ORDER BY created_at DESC LIMIT 1`,
-        [normalizedPhone, code]
+        [normalizedPhone]
       );
-      if (otpResult.rows.length === 0) {
+      const otp = otpResult.rows[0];
+      const given = Buffer.from(String(code));
+      const ok =
+        otp &&
+        otp.attempts < OTP_MAX_ATTEMPTS &&
+        given.length === Buffer.byteLength(otp.code) &&
+        timingSafeEqual(given, Buffer.from(otp.code));
+      if (!ok) {
+        if (otp) {
+          await pool.query(
+            `UPDATE vote_otps SET attempts = attempts + 1,
+                    used = (attempts + 1 >= $2)
+              WHERE id = $1`,
+            [otp.id, OTP_MAX_ATTEMPTS]
+          );
+        }
         res.status(400).json({ error: { code: "INVALID_OTP", message: "Invalid or expired OTP." } });
         return;
       }
-      await pool.query(`UPDATE vote_otps SET used = true WHERE id = $1`, [otpResult.rows[0].id]);
+      await pool.query(`UPDATE vote_otps SET used = true WHERE id = $1`, [otp.id]);
     }
 
     // Check hotel exists

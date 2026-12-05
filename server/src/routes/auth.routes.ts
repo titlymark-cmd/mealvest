@@ -19,7 +19,17 @@ import {
   requestPhoneVerification,
   confirmPhoneVerification,
 } from "../controllers/auth.controller";
-import { authRateLimiter, accountRateLimiter, refreshRateLimiter, verificationRateLimiter } from "../middleware/rateLimit";
+import {
+  accountRateLimiter,
+  accountResetRateLimiter,
+  googleRateLimiter,
+  loginRateLimiter,
+  passwordResetRateLimiter,
+  pinRateLimiter,
+  refreshRateLimiter,
+  registerRateLimiter,
+  verificationRateLimiter,
+} from "../middleware/rateLimit";
 import { requireVerifiedEmailForSensitiveOps } from "../middleware/verification";
 import { requireAuth } from "../middleware/auth";
 
@@ -29,16 +39,16 @@ export const authRouter = Router();
 // self-registration path for admins anywhere in the API. Admin
 // accounts are created only via scripts/seedAdmin.js against the DB
 // directly (see README "Creating an admin account").
-authRouter.post("/register/student", authRateLimiter, registerStudent);
-authRouter.post("/register/hotel", authRateLimiter, registerHotel);
-authRouter.post("/login", authRateLimiter, accountRateLimiter, login);
+authRouter.post("/register/student", registerRateLimiter, registerStudent);
+authRouter.post("/register/hotel", registerRateLimiter, registerHotel);
+authRouter.post("/login", loginRateLimiter, accountRateLimiter, login);
 // Step 2 of login — mandatory PIN second factor. No requireAuth (see
 // verifyLoginPin/setLoginPin doc comments); rate-limited the same way
 // step 1 is, on top of the per-account PIN lockout underneath.
-authRouter.post("/login/verify-pin", authRateLimiter, verifyLoginPin);
-authRouter.post("/login/set-pin", authRateLimiter, setLoginPin);
-authRouter.post("/google", authRateLimiter, googleLogin);
-authRouter.post("/google/link", requireAuth, requireVerifiedEmailForSensitiveOps, authRateLimiter, linkGoogle);
+authRouter.post("/login/verify-pin", pinRateLimiter, verifyLoginPin);
+authRouter.post("/login/set-pin", pinRateLimiter, setLoginPin);
+authRouter.post("/google", googleRateLimiter, googleLogin);
+authRouter.post("/google/link", requireAuth, requireVerifiedEmailForSensitiveOps, googleRateLimiter, linkGoogle);
 authRouter.post("/refresh", refreshRateLimiter, refresh);
 authRouter.post("/logout", refreshRateLimiter, logout);
 
@@ -47,15 +57,15 @@ authRouter.post("/logout", refreshRateLimiter, logout);
 // controller doc comment) but shares the login/register rate limiter
 // as defense-in-depth on top of the per-account timed lockout that
 // authService.verifyPinAndRefresh already enforces.
-authRouter.post("/pin", requireAuth, authRateLimiter, setPin);
-authRouter.post("/pin/verify", authRateLimiter, verifyPin);
+authRouter.post("/pin", requireAuth, pinRateLimiter, setPin);
+authRouter.post("/pin/verify", pinRateLimiter, verifyPin);
 
 // No requireAuth on either — by definition, a caller here doesn't
 // (or can't) hold a valid session. Rate-limited the same as login,
 // since /forgot-password is the same "attacker fishes for valid
 // accounts" surface login itself is.
-authRouter.post("/forgot-password", authRateLimiter, accountRateLimiter, forgotPassword);
-authRouter.post("/reset-password", authRateLimiter, resetPassword);
+authRouter.post("/forgot-password", passwordResetRateLimiter, accountResetRateLimiter, forgotPassword);
+authRouter.post("/reset-password", passwordResetRateLimiter, resetPassword);
 
 // Email / phone verification — every endpoint rate limited (fail-closed).
 // Read-only status (authenticated) — deliberately NOT under verificationRateLimiter, so loading a screen can

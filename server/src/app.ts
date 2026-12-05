@@ -21,6 +21,7 @@ import { announcementsRouter } from "./routes/announcements.routes";
 import { notificationsRouter } from "./routes/notifications.routes";
 import { cronRouter } from "./routes/cron.routes";
 import { ambassadorRouter } from "./routes/ambassador.routes";
+import { supportRouter } from "./routes/support.routes";
 
 export function createApp() {
   logIntegrationStatusOnce();
@@ -71,7 +72,9 @@ export function createApp() {
   // the signature check would fail for every legitimate webhook.
   app.use("/api/webhooks", webhooksRouter);
 
-  app.use(express.json({ limit: "10mb" }));
+  // 1 MB (was 10 MB, security review): the largest JSON bodies are small
+  // resized avatar/logo data URLs; real file uploads go through multer.
+  app.use(express.json({ limit: "1mb" }));
   app.use(requestLogger);
 
   app.use("/api/health", healthRouter);
@@ -89,6 +92,7 @@ export function createApp() {
   app.use("/api/notifications", notificationsRouter);
   app.use("/api/cron", cronRouter);
   app.use("/api/ambassador", ambassadorRouter);
+  app.use("/api/support", supportRouter);
 
   app.use(notFoundHandler);
   app.use(errorHandler);

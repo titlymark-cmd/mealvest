@@ -489,14 +489,15 @@ export async function releaseReservationInTx(client: DbClient, budgetId: string,
  * first then the budget (the global order→budget rule), one short transaction
  * per order, so it never deadlocks with a concurrent scan/pay.
  */
-export async function releaseExpiredReservations(): Promise<{ released: number }> {
+export async function releaseExpiredReservations(userId?: string): Promise<{ released: number }> {
   const ttlMinutes = Number(process.env.ORDER_HOLD_TTL_MINUTES) || 30;
   const candidates = await pool.query<{ id: string }>(
     `SELECT id FROM orders
      WHERE status IN ('paid', 'ready') AND budget_id IS NOT NULL
        AND reserved_at IS NOT NULL AND reserved_at < now() - ($1 || ' minutes')::interval
+       AND ($2::uuid IS NULL OR user_id = $2::uuid)
      LIMIT 500`,
-    [String(ttlMinutes)]
+    [String(ttlMinutes), userId ?? null]
   );
 
   let released = 0;
@@ -618,6 +619,10 @@ export async function withdrawSavings(params: {
   hotel_incentive_amount: number;
   status: string;
 }> {
+  // Free this student's stale meal-pass holds first (the cron sweep only runs
+  // daily), so an old abandoned pass doesn't block the withdrawal below.
+  await releaseExpiredReservations(params.userId);
+
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
@@ -629,6 +634,17 @@ export async function withdrawSavings(params: {
     const budget = budgetResult.rows[0];
     if (!budget) {
       throw new ApiError(404, "BUDGET_NOT_FOUND", "You don't have an active meal plan to withdraw from.");
+    }
+
+    // Security review: money held by an unscanned meal pass is still owed to
+    // a hotel. Withdrawing it and then getting the pass scanned meant a free
+    // meal paid for by MealVest. Refuse while any hold is live.
+    if (Number(budget.reserved_amount) > 0) {
+      throw new ApiError(
+        409,
+        "MEAL_PASS_OPEN",
+        "You have a meal pass waiting to be scanned. Use it or cancel it before withdrawing."
+      );
     }
 
     const endDateResult = await client.query("SELECT (end_date <= $2::date) AS ended FROM budgets WHERE id = $1", [

@@ -149,31 +149,49 @@ export function makeLimiter(params: {
   });
 }
 
-/** Login, registration, PIN verification, Google sign-in, password reset (per IP). */
-export const authRateLimiter = makeLimiter({
-  name: "auth",
-  windowMs: 15 * 60 * 1000,
-  limit: 10,
-  critical: true,
-  message: "Too many attempts. Please try again later.",
-});
+/**
+ * Per-IP limits for credential endpoints, one bucket per action
+ * (security review). These used to share ONE 10-per-15-minutes bucket, so on
+ * a campus network where hundreds of students share an IP a few logins
+ * locked everyone out, and registration traffic ate the login budget.
+ * Per-ACCOUNT protection comes from accountRateLimiter and the PIN lockout.
+ */
+function authLimiter(name: string, limit: number, windowMinutes = 15) {
+  return makeLimiter({
+    name: `auth-${name}`,
+    windowMs: windowMinutes * 60 * 1000,
+    limit,
+    critical: true,
+    message: "Too many attempts. Please try again later.",
+  });
+}
+export const loginRateLimiter = authLimiter("login", 60);
+export const pinRateLimiter = authLimiter("pin", 60);
+export const registerRateLimiter = authLimiter("register", 20, 60);
+export const googleRateLimiter = authLimiter("google", 60);
+export const passwordResetRateLimiter = authLimiter("reset", 20);
 
 /**
  * Per-ACCOUNT limit for credential endpoints, keyed by a hash of the
  * submitted identifier — stops a distributed attack (many IPs) against
  * one account. Applied in addition to the per-IP limiter.
  */
-export const accountRateLimiter = makeLimiter({
-  name: "account",
-  windowMs: 60 * 60 * 1000,
-  limit: 20,
-  critical: true,
-  message: "Too many attempts for this account. Please try again later.",
-  keyGenerator: (req) => {
-    const raw = String((req.body && (req.body.identifier ?? req.body.email)) || "").trim().toLowerCase();
-    return raw ? `id:${hashKey(raw)}` : `ip:${ipKey(req)}`;
-  },
-});
+function accountLimiter(name: string, limit: number) {
+  return makeLimiter({
+    name: `account-${name}`,
+    windowMs: 60 * 60 * 1000,
+    limit,
+    critical: true,
+    message: "Too many attempts for this account. Please try again later.",
+    keyGenerator: (req) => {
+      const raw = String((req.body && (req.body.identifier ?? req.body.email)) || "").trim().toLowerCase();
+      return raw ? `id:${hashKey(raw)}` : `ip:${ipKey(req)}`;
+    },
+  });
+}
+/** Separate buckets so 20 forgot-password requests can't lock a victim out of logging in. */
+export const accountRateLimiter = accountLimiter("login", 20);
+export const accountResetRateLimiter = accountLimiter("reset", 10);
 
 /** Refresh-token rotation — previously unlimited. Generous: several tabs refresh often. */
 export const refreshRateLimiter = makeLimiter({
@@ -230,5 +248,54 @@ export const adminNotificationRateLimiter = makeLimiter({
   limit: 10,
   critical: true,
   message: "Too many broadcast requests. Please wait before sending another.",
+  keyGenerator: userOrIpKey,
+});
+
+/**
+ * Self-service support: new tickets and replies. Keyed by the authenticated
+ * user. Not critical (a Redis blip should not stop someone asking for help),
+ * so it falls back to a per-instance memory counter.
+ */
+export const supportActionRateLimiter = makeLimiter({
+  name: "support",
+  windowMs: 15 * 60 * 1000,
+  limit: 15,
+  critical: false,
+  message: "You've sent a lot of messages in a short time. Please wait a few minutes and try again.",
+  keyGenerator: userOrIpKey,
+});
+
+/**
+ * Public voting (security review): every OTP request sends a paid SMS and
+ * votes are anonymous, so both are throttled per IP. The OTP limiter is
+ * critical (fails closed) because each call costs money.
+ */
+export const voteOtpRateLimiter = makeLimiter({
+  name: "vote-otp",
+  windowMs: 60 * 60 * 1000,
+  limit: 5,
+  critical: true,
+  message: "Too many code requests. Please try again later.",
+});
+
+export const voteCastRateLimiter = makeLimiter({
+  name: "vote-cast",
+  windowMs: 15 * 60 * 1000,
+  limit: 10,
+  critical: false,
+  message: "Too many votes from this network. Please try again later.",
+});
+
+/**
+ * Payment verification polls the provider with the server's own key, so an
+ * unthrottled loop could burn MEALVEST's provider quota (security review).
+ * The app polls at most 15 times per payment; this leaves plenty of room.
+ */
+export const paymentVerifyRateLimiter = makeLimiter({
+  name: "pay-verify",
+  windowMs: 5 * 60 * 1000,
+  limit: 60,
+  critical: false,
+  message: "Too many payment checks. Please wait a moment.",
   keyGenerator: userOrIpKey,
 });

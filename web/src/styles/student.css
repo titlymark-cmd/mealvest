@@ -1946,3 +1946,163 @@ a.sv-row:active {
     font-size: clamp(34px, 10vw, 44px) !important;
   }
 }
+
+/* ---------- Help & support (StudentSupport*Screen) ----------
+   Same tokens as the profile form and notifications list; no new
+   colours. Bubbles: the student's own messages sit on the raised
+   surface with a tomato edge, support replies on the inset espresso
+   well, so the two speakers differ by more than colour alone (side +
+   label). */
+.sv-field textarea,
+.sv-field select {
+  width: 100%;
+  min-height: 48px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--mv-espresso);
+  border: 1px solid transparent;
+  color: var(--mv-cream);
+  font: inherit;
+  font-size: 15px;
+}
+.sv-field textarea {
+  min-height: 140px;
+  line-height: 1.5;
+  resize: vertical;
+}
+.sv-field select {
+  appearance: none;
+  background-image: linear-gradient(45deg, transparent 50%, var(--sv-muted) 50%), linear-gradient(135deg, var(--sv-muted) 50%, transparent 50%);
+  background-position: calc(100% - 20px) 50%, calc(100% - 15px) 50%;
+  background-size: 5px 5px, 5px 5px;
+  background-repeat: no-repeat;
+  padding-right: 40px;
+}
+.sv-field select option {
+  background: var(--mv-surface-dark);
+  color: var(--mv-cream);
+}
+.sv-field-foot {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+.sv-counter {
+  font-size: 11.5px;
+  color: var(--sv-faint);
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+}
+.sv-counter[data-over="true"] {
+  color: var(--sv-bad);
+  font-weight: 600;
+}
+.sv-callout {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 12px 16px;
+  border-top: 1px solid var(--mv-hairline);
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--sv-muted);
+}
+.sv-callout svg {
+  flex-shrink: 0;
+  margin-top: 1px;
+  color: var(--mv-amber);
+}
+
+.sv-thread {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.sv-bubble {
+  max-width: min(560px, 88%);
+  padding: 12px 16px;
+  border-radius: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 14.5px;
+  line-height: 1.5;
+  color: var(--mv-cream);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.sv-bubble[data-from="me"] {
+  align-self: flex-end;
+  border-bottom-right-radius: 6px;
+  background: var(--mv-surface-dark-2);
+  box-shadow: var(--neu-dark-raised-sm);
+  border: 1px solid var(--mv-hairline);
+  border-right: 3px solid var(--mv-tomato);
+}
+.sv-bubble[data-from="support"] {
+  align-self: flex-start;
+  border-bottom-left-radius: 6px;
+  background: var(--mv-espresso);
+  box-shadow: var(--neu-dark-inset);
+  border-left: 3px solid var(--mv-amber);
+}
+.sv-bubble-meta {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--sv-faint);
+  white-space: normal;
+}
+.sv-composer {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px 16px;
+}
+.sv-composer textarea {
+  width: 100%;
+  min-height: 88px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--mv-espresso);
+  border: 1px solid transparent;
+  color: var(--mv-cream);
+  font: inherit;
+  font-size: 15px;
+  line-height: 1.5;
+  resize: vertical;
+}
+.sv-composer-actions {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.sv-stars {
+  display: flex;
+  gap: 6px;
+}
+.sv-stars button {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--sv-faint);
+}
+.sv-stars button[data-on="true"] {
+  color: var(--mv-amber);
+}
+.sv-stars button[data-on="true"] svg {
+  fill: currentColor;
+}
+.sv-inline-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--mv-orange);
+}

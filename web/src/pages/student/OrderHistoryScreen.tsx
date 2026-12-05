@@ -11,6 +11,7 @@ import {
   Ban,
   Undo2,
   Receipt,
+  LifeBuoy,
   ChevronRight,
   Info,
   Utensils,
@@ -300,6 +301,10 @@ export default function OrderHistoryScreen() {
                         <Info size={16} aria-hidden />
                         <span>{noteFor(o)}</span>
                       </div>
+                      <button type="button" className="sv-inline-link" style={{ alignSelf: "flex-start" }} onClick={() => navigate(`/student/support/new?order=${o.id}&from=/student/orders`)}>
+                        <LifeBuoy size={14} aria-hidden />
+                        Report a problem with this order
+                      </button>
                       {(o.status === "paid" || o.status === "ready") && o.qr_token && (
                         <PrimaryButton
                           type="button"
@@ -354,6 +359,10 @@ export default function OrderHistoryScreen() {
                                 {formatDay(o.created_at)} · Ref {orderRef(o)}
                                 {o.status === "redeemed" && o.redeemed_at ? ` · Redeemed ${formatDateTime(o.redeemed_at)}` : ""}
                               </span>
+                              <button type="button" className="sv-inline-link" style={{ alignSelf: "flex-start" }} onClick={() => navigate(`/student/support/new?order=${o.id}&from=/student/orders`)}>
+                                <LifeBuoy size={14} aria-hidden />
+                                Report a problem
+                              </button>
                             </div>
                             <div className="sv-row-end">
                               <span className="sv-amount" style={refunded ? { color: "var(--sv-muted)", textDecoration: "line-through", textDecorationThickness: 1 } : undefined}>

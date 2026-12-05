@@ -255,3 +255,56 @@ export function hotelPayoutStatusChanged(hotelId: string, status: "successful" |
     { ownerOnly: true }
   );
 }
+
+// ---------------------------------------------------------------------------
+// SUPPORT
+// ---------------------------------------------------------------------------
+
+/** Support (admin or ambassador desk) replied to a user's ticket. In-app and push only; never paid SMS. */
+export function supportReplied(userId: string, ticketId: string, ticketNumber: string, messageId: string): void {
+  send({
+    userId,
+    type: "support_reply",
+    title: `Reply on ticket ${ticketNumber}`,
+    body: "MEALVEST support replied to your request. Tap to read it.",
+    deepLink: `/student/support/${ticketId}`,
+    category: "announcements",
+    dedupeKey: `support_reply:${messageId}`,
+    allowSms: false,
+  });
+}
+
+/** A ticket was marked resolved by support. */
+export function supportResolved(userId: string, ticketId: string, ticketNumber: string): void {
+  send({
+    userId,
+    type: "support_resolved",
+    title: `Ticket ${ticketNumber} resolved`,
+    body: "Support marked your request as resolved. If it isn't fixed, reply and we'll reopen it.",
+    deepLink: `/student/support/${ticketId}`,
+    category: "announcements",
+    dedupeKey: `support_resolved:${ticketId}:${Date.now()}`,
+    allowSms: false,
+  });
+}
+
+/** Tell every admin a new self-service ticket is waiting. */
+export function supportTicketCreated(ticketId: string, ticketNumber: string, subject: string): void {
+  runInBackground("notify-support-admins", async () => {
+    const admins = await pool.query<{ id: string }>(
+      "SELECT id FROM users WHERE role = 'mealvest_admin' AND account_status = 'active'"
+    );
+    for (const a of admins.rows) {
+      await notify({
+        userId: a.id,
+        type: "support_ticket_created",
+        title: `New support ticket ${ticketNumber}`,
+        body: subject.length > 90 ? `${subject.slice(0, 87)}...` : subject,
+        deepLink: `/admin/support?ticket=${ticketId}`,
+        category: "announcements",
+        dedupeKey: `support_created:${ticketId}`,
+        allowSms: false,
+      });
+    }
+  });
+}

@@ -290,8 +290,11 @@ export default function WithdrawSavingsScreen() {
                   <label className="sv-fieldlabel" htmlFor="wd-phone">M-Pesa number to receive the money</label>
                   <div className="sv-input">
                     <Smartphone size={18} aria-hidden />
-                    <input id="wd-phone" type="tel" inputMode="tel" autoComplete="tel" placeholder="07XX XXX XXX" value={phone} onChange={(e) => setPhone(e.target.value)} />
+                    <input id="wd-phone" type="tel" inputMode="tel" autoComplete="tel" placeholder="07XX XXX XXX" value={phone} onChange={(e) => setPhone(e.target.value)} aria-describedby="wd-phone-help" />
                   </div>
+                  <p id="wd-phone-help" className="sv-field-help" style={{ margin: "8px 0 0 6px" }}>
+                    Must be your phone or alternate number from your profile.
+                  </p>
                 </section>
 
                 <button type="button" role="checkbox" aria-checked={acceptFee} className="sv-check" onClick={() => setAcceptFee((v) => !v)}>

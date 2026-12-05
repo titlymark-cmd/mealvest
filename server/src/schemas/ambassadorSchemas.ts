@@ -107,6 +107,7 @@ export const createTicketSchema = z.object({
     "refund_or_transaction",
     "account_issues",
     "general_inquiries",
+    "bug_report",
   ]),
   priority: z.enum(["low", "medium", "high", "urgent"]).default("medium"),
   description: z.string().trim().min(5).max(3000),
