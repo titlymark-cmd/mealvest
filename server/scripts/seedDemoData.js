@@ -83,8 +83,10 @@ async function main() {
         const result = await client.query(
           `INSERT INTO hotels
              (name, location, contact_phone, contact_email, payout_method, payout_account, status,
-              latitude, longitude, address, helpline, opening_hours, services, description)
-           VALUES ($1, $2, $3, $4, $5, $6, 'active', $7, $8, $9, $10, $11, $12, $13)
+              latitude, longitude, address, helpline, opening_hours, services, description,
+              payout_mode, payout_time)
+           VALUES ($1, $2, $3, $4, $5, $6, 'active', $7, $8, $9, $10, $11, $12, $13,
+              'daily', TIME '18:00')
            RETURNING id`,
           [
             hotel.name,
