@@ -28,6 +28,8 @@ import {
   getRevenueAnalytics,
   listTransactions,
   updateWithdrawalStatus,
+  retryStudentWithdrawal,
+  refreshStudentWithdrawal,
 } from "../controllers/admin.controller";
 import { updateCustomerCarePhone } from "../controllers/settings.controller";
 import { adminGetTicket, adminListTickets, adminReply, adminUpdateTicket } from "../controllers/support.controller";
@@ -83,6 +85,8 @@ adminRouter.patch("/hotels/:hotelId/payment-verification/verify", financialActio
 adminRouter.get("/orders", listAllOrders);
 adminRouter.get("/withdrawals", listWithdrawals);
 adminRouter.patch("/withdrawals/:withdrawalId", financialActionRateLimiter, updateWithdrawalStatus);
+adminRouter.post("/withdrawals/:withdrawalId/retry", financialActionRateLimiter, retryStudentWithdrawal);
+adminRouter.post("/withdrawals/:withdrawalId/refresh", financialActionRateLimiter, refreshStudentWithdrawal);
 adminRouter.get("/transactions", listTransactions);
 adminRouter.patch("/settings/customer-care", updateCustomerCarePhone);
 adminRouter.get("/support/tickets", adminListTickets);

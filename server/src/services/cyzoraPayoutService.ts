@@ -205,9 +205,10 @@ export async function createPayout(params: {
   reference: string;
   destination: CyzoraDestination;
   description?: string;
+  allowFractionalCents?: boolean;
 }): Promise<CyzoraPayoutResult> {
   const amountCents = kesToCents(params.amount);
-  if (amountCents % 100 !== 0) {
+  if (!params.allowFractionalCents && amountCents % 100 !== 0) {
     throw new ApiError(400, "PAYOUT_AMOUNT_NOT_WHOLE_KES", "Cyzora payouts must be in whole Kenyan shillings; fractional entitlement must be carried forward.");
   }
   if (amountCents < CYZORA_PAYOUT_MIN_CENTS) {

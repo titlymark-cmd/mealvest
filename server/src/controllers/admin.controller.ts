@@ -4,6 +4,7 @@ import { AuthedRequest } from "../middleware/auth";
 import { pool } from "../config/db";
 import * as notificationEvents from "../services/notificationEvents";
 import * as budgetService from "../services/budgetService";
+import * as studentPayoutService from "../services/studentPayoutService";
 import { ApiError } from "../middleware/errorHandler";
 import { hashPassword } from "../lib/password";
 import { normalizeKenyanPhone } from "../lib/phone";
@@ -477,7 +478,12 @@ export async function listWithdrawals(req: AuthedRequest, res: Response, next: N
 
     const where = conditions.length ? `WHERE ${conditions.join(" AND ")}` : "";
     const result = await pool.query(
-      `SELECT w.*, u.email AS student_email, s.full_name AS student_name, h.name AS hotel_name
+      `SELECT w.*, u.email AS student_email, s.full_name AS student_name, h.name AS hotel_name,
+              COALESCE((
+                SELECT json_agg(a ORDER BY a.attempt_number DESC)
+                FROM savings_withdrawal_attempts a
+                WHERE a.withdrawal_id = w.id
+              ), '[]'::json) AS attempts
        FROM savings_withdrawals w
        JOIN users u ON u.id = w.user_id
        LEFT JOIN students s ON s.user_id = w.user_id
@@ -1093,6 +1099,26 @@ export async function listTransactions(req: AuthedRequest, res: Response, next: 
   }
 }
 
+/** POST /api/admin/withdrawals/:withdrawalId/retry */
+export async function retryStudentWithdrawal(req: AuthedRequest, res: Response, next: NextFunction) {
+  try {
+    const withdrawal = await studentPayoutService.retryFailedWithdrawal(req.params.withdrawalId, req.user!.id);
+    res.status(201).json({ withdrawal });
+  } catch (err) {
+    next(err);
+  }
+}
+
+/** POST /api/admin/withdrawals/:withdrawalId/refresh */
+export async function refreshStudentWithdrawal(req: AuthedRequest, res: Response, next: NextFunction) {
+  try {
+    const withdrawal = await studentPayoutService.refreshWithdrawal(req.params.withdrawalId);
+    res.json({ withdrawal });
+  } catch (err) {
+    next(err);
+  }
+}
+
 /**
  * PATCH /api/admin/withdrawals/:withdrawalId
  *   { status: 'processing' | 'completed' | 'failed' | 'rejected', payoutReference?, note? }
@@ -1120,6 +1146,11 @@ export async function updateWithdrawalStatus(req: AuthedRequest, res: Response, 
     }
 
     if (status === "rejected") {
+      const current = await pool.query("SELECT status, provider FROM savings_withdrawals WHERE id = $1", [req.params.withdrawalId]);
+      if (current.rows.length === 0) throw new ApiError(404, "WITHDRAWAL_NOT_FOUND", "No matching withdrawal found.");
+      if (current.rows[0].provider && current.rows[0].status !== "failed") {
+        throw new ApiError(409, "WITHDRAWAL_OUTCOME_UNRESOLVED", "Only a confirmed failed provider payout can be declined and restored.");
+      }
       const w = (await budgetService.rejectWithdrawalAndRestore({
         withdrawalId: req.params.withdrawalId,
         adminUserId: req.user!.id,
@@ -1128,6 +1159,12 @@ export async function updateWithdrawalStatus(req: AuthedRequest, res: Response, 
       notificationEvents.savingsWithdrawalStatusChanged(w.user_id, "rejected", Number(w.student_amount));
       res.json({ withdrawal: w });
       return;
+    }
+
+    const current = await pool.query("SELECT provider FROM savings_withdrawals WHERE id = $1", [req.params.withdrawalId]);
+    if (current.rows.length === 0) throw new ApiError(404, "WITHDRAWAL_NOT_FOUND", "No matching withdrawal found.");
+    if (current.rows[0].provider) {
+      throw new ApiError(409, "PROVIDER_PAYOUT_MANAGED", "Provider-managed withdrawals must be retried or reconciled using the payout actions.");
     }
 
     const result = await pool.query(

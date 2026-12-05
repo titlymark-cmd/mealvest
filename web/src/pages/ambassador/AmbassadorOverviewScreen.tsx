@@ -24,6 +24,7 @@ import {
   KpiCardData,
 } from "../../services/ambassadorApi";
 import { Spinner } from "../../components/Spinner";
+import { COLORS, RADIUS, NEU } from "../../styles/theme";
 
 const RANGE_TABS = [
   { id: "today", label: "Today" },
@@ -413,6 +414,8 @@ export default function AmbassadorOverviewScreen() {
 const styles: Record<string, React.CSSProperties> = {
   container: {
     maxWidth: 1280,
+    width: "100%",
+    minWidth: 0,
     margin: "0 auto",
     display: "flex",
     flexDirection: "column",
@@ -453,17 +456,18 @@ const styles: Record<string, React.CSSProperties> = {
   heading: {
     fontSize: 22,
     fontWeight: 800,
-    color: "#111827",
+    color: COLORS.textOnDark,
     margin: 0,
   },
   subheading: {
     fontSize: 13,
-    color: "#6B7280",
+    color: COLORS.textOnDarkMuted,
     margin: "4px 0 0 0",
   },
   rangeTabs: {
     display: "flex",
-    backgroundColor: "#F3F4F6",
+    backgroundColor: NEU.surfaceDark,
+    boxShadow: NEU.darkInset,
     padding: 4,
     borderRadius: 10,
     gap: 4,
@@ -471,20 +475,20 @@ const styles: Record<string, React.CSSProperties> = {
   rangeTab: {
     border: "none",
     padding: "6px 14px",
-    borderRadius: 8,
+    borderRadius: RADIUS.sm,
     fontSize: 12,
     cursor: "pointer",
     transition: "all 0.15s ease",
   },
   scoreBanner: {
-    backgroundColor: "#FFFFFF",
-    borderRadius: 14,
+    backgroundColor: COLORS.card,
+    borderRadius: RADIUS.lg,
+    boxShadow: NEU.creamRaised,
     padding: 24,
-    border: "1px solid #E5E7EB",
+    border: "1px solid var(--mv-hairline)",
     display: "grid",
     gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))",
     gap: 24,
-    boxShadow: "0 1px 3px rgba(0,0,0,0.03)",
   },
   scoreGaugeContainer: {
     display: "flex",

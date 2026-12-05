@@ -12,6 +12,9 @@ import {
 } from "../../services/ambassadorApi";
 import { Spinner } from "../Spinner";
 import { ShieldCheck, GraduationCap, Building2 } from "lucide-react";
+import { COLORS, NEU, RADIUS, LAYOUT } from "../../styles/theme";
+import { SIDEBAR_WIDTH, SIDEBAR_MOBILE_BREAKPOINT } from "../layout/sidebarConfig";
+import "../../styles/ambassador.css";
 
 interface AmbassadorContextValue {
   scope: AmbassadorScope | null;
@@ -35,7 +38,7 @@ export function useAmbassador() {
 export function AmbassadorShell({ children }: { children: React.ReactNode }) {
   const { authFetch, user } = useAuth();
   const { width } = useWindowSize();
-  const isMobile = width < 900;
+  const isMobile = width < SIDEBAR_MOBILE_BREAKPOINT;
 
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -83,8 +86,8 @@ export function AmbassadorShell({ children }: { children: React.ReactNode }) {
   if (loading && !scope) {
     return (
       <div style={styles.loadingContainer}>
-        <Spinner size="large" color="#059669" />
-        <span style={styles.loadingText}>Loading University Command Centre...</span>
+        <Spinner size="large" color={COLORS.primary} />
+        <span style={styles.loadingText}>Loading your ambassador workspace...</span>
       </div>
     );
   }
@@ -97,7 +100,7 @@ export function AmbassadorShell({ children }: { children: React.ReactNode }) {
 
   return (
     <AmbassadorContext.Provider value={contextValue}>
-      <div style={styles.layout}>
+      <div className="ambassador-shell" style={styles.layout}>
         <AmbassadorSidebar
           currentUniversity={currentUniversity}
           universities={universities}
@@ -109,7 +112,7 @@ export function AmbassadorShell({ children }: { children: React.ReactNode }) {
         <header
           style={{
             ...styles.topBar,
-            left: isMobile ? 0 : 260,
+            left: isMobile ? 0 : SIDEBAR_WIDTH,
           }}
         >
           <div style={styles.topBarLeft}>
@@ -155,7 +158,7 @@ export function AmbassadorShell({ children }: { children: React.ReactNode }) {
         <main
           style={{
             ...styles.mainContent,
-            marginLeft: isMobile ? 0 : 260,
+            marginLeft: isMobile ? 0 : SIDEBAR_WIDTH,
             paddingBottom: isMobile ? 80 : 32,
           }}
         >
@@ -170,9 +173,10 @@ const styles: Record<string, React.CSSProperties> = {
   layout: {
     width: "100%",
     height: "100%",
-    minHeight: "100vh",
-    backgroundColor: "#F8FAFC",
-    color: "#111827",
+    minHeight: 0,
+    overflow: "hidden",
+    backgroundColor: COLORS.bg,
+    color: COLORS.textOnDark,
     display: "flex",
     position: "relative",
   },
@@ -183,7 +187,7 @@ const styles: Record<string, React.CSSProperties> = {
     flexDirection: "column",
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: "#FFFFFF",
+    backgroundColor: COLORS.bg,
     gap: 16,
   },
   loadingText: {
@@ -195,15 +199,15 @@ const styles: Record<string, React.CSSProperties> = {
     position: "fixed",
     top: 0,
     right: 0,
-    height: 60,
-    backgroundColor: "rgba(255, 255, 255, 0.95)",
-    backdropFilter: "blur(8px)",
-    borderBottom: "1px solid #E5E7EB",
-    zIndex: 40,
+    height: LAYOUT.topbarHeight,
+    backgroundColor: COLORS.bgDeep,
+    borderBottom: "1px solid var(--mv-hairline)",
+    zIndex: 55,
     display: "flex",
     alignItems: "center",
     justifyContent: "space-between",
-    padding: "0 24px",
+    padding: "0 20px",
+    boxShadow: "0 8px 24px rgba(0,0,0,0.18)",
   },
   topBarLeft: {
     display: "flex",
@@ -214,21 +218,26 @@ const styles: Record<string, React.CSSProperties> = {
     display: "flex",
     alignItems: "center",
     gap: 8,
-    backgroundColor: "#ECFDF5",
+    backgroundColor: COLORS.card,
+    boxShadow: NEU.creamInset,
     padding: "6px 12px",
-    borderRadius: 20,
-    border: "1px solid #A7F3D0",
+    borderRadius: RADIUS.pill,
+    minWidth: 0,
+    maxWidth: "60vw",
   },
   branchName: {
     fontSize: 13,
     fontWeight: 600,
-    color: "#065F46",
+    color: COLORS.text,
+    overflow: "hidden",
+    textOverflow: "ellipsis",
+    whiteSpace: "nowrap",
   },
   deptBadge: {
     fontSize: 11,
     fontWeight: 700,
-    backgroundColor: "#EFF6FF",
-    color: "#1D4ED8",
+    backgroundColor: COLORS.accentSoft,
+    color: COLORS.text,
     padding: "4px 8px",
     borderRadius: 6,
     letterSpacing: "0.04em",
@@ -242,31 +251,34 @@ const styles: Record<string, React.CSSProperties> = {
     display: "flex",
     alignItems: "center",
     gap: 6,
-    backgroundColor: "#1F2937",
-    color: "#FFFFFF",
+    backgroundColor: COLORS.primary,
+    color: COLORS.textOnDark,
     padding: "6px 12px",
-    borderRadius: 8,
+    borderRadius: RADIUS.sm,
     fontSize: 12,
     fontWeight: 600,
     textDecoration: "none",
   },
   iconButton: {
-    width: 36,
-    height: 36,
-    borderRadius: 8,
-    backgroundColor: "#F3F4F6",
+    width: 40,
+    height: 40,
+    borderRadius: RADIUS.sm,
+    backgroundColor: NEU.surfaceDark,
+    boxShadow: NEU.darkRaisedSm,
     display: "flex",
     alignItems: "center",
     justifyContent: "center",
-    border: "1px solid #E5E7EB",
+    border: "1px solid var(--mv-hairline)",
     cursor: "pointer",
     textDecoration: "none",
   },
   mainContent: {
     flex: 1,
-    marginTop: 60,
-    padding: "24px",
+    marginTop: LAYOUT.topbarHeight,
+    padding: "20px",
     overflowY: "auto",
     maxWidth: "100%",
+    minWidth: 0,
+    overflowX: "hidden",
   },
 };

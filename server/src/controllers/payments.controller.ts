@@ -26,6 +26,7 @@ import { getActiveBudget, getWithdrawalFeePercent } from "../services/budgetServ
 import { getPayoutByProviderId, getPayoutByReference } from "../models/hotelPayoutModel";
 import { verifyPayout } from "../services/hotelPayoutService";
 import { pool } from "../config/db";
+import { applyCyzoraWithdrawalWebhook, applyPaystackWithdrawalWebhook } from "../services/studentPayoutService";
 
 /**
  * Which provider NEW payments go through (PAYMENT_PROVIDER_DEFAULT:
@@ -269,6 +270,11 @@ export async function paystackWebhook(req: AuthedRequest, res: Response) {
     const eventType = event?.event as string | undefined;
     if (eventType?.startsWith("transfer.")) {
       const reference = event?.data?.reference;
+      const studentWithdrawal = reference ? await applyPaystackWithdrawalWebhook(reference) : null;
+      if (studentWithdrawal) {
+        res.status(200).send("ok");
+        return;
+      }
       const payout = reference ? await getPayoutByReference(reference) : null;
       if (payout) await verifyPayout(payout.id);
     } else if (eventType?.startsWith("charge.")) {
@@ -568,6 +574,20 @@ export async function cyzoraWebhook(req: Request, res: Response) {
       const ours = await getPayoutByProviderId("cyzora", String(payoutId));
       if (!ours) return webhookResponse(res, 404, { error: "no matching payout yet" });
       await verifyPayout(ours.id);
+      const amountKes = centsToKes(resource?.amount);
+      const feeKes = centsToKes(resource?.fee ?? resource?.fee_amount);
+      const studentApplied = await applyCyzoraWithdrawalWebhook(eventName, String(payoutId), {
+        amountKes: Number.isFinite(amountKes) ? amountKes : null,
+        feeKes: Number.isFinite(feeKes) ? feeKes : null,
+        failureReason: eventName === "payout.failed" ? extractCyzoraPayoutFailureReason(resource) : null,
+      });
+      if (studentApplied) return webhookResponse(res, 200, { received: true });
+      const applied = await applyCyzoraPayoutWebhook(eventName, String(payoutId), {
+        amountKes: Number.isFinite(amountKes) ? amountKes : null,
+        feeKes: Number.isFinite(feeKes) ? feeKes : null,
+        failureReason: eventName === "payout.failed" ? extractCyzoraPayoutFailureReason(resource) : null,
+      });
+      if (!applied) return webhookResponse(res, 404, { error: "no matching payout yet" });
       return webhookResponse(res, 200, { received: true });
     }
 

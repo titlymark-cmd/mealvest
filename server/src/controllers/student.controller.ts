@@ -198,7 +198,9 @@ export async function getWithdrawalStatus(req: AuthedRequest, res: Response, nex
       ),
       pool.query(
         `SELECT id, gross_savings, student_amount, platform_fee_percent, platform_fee_amount, payout_method,
-                payout_destination, status, created_at, processed_at, payout_reference
+                payout_destination, status, created_at, processed_at, payout_reference, provider,
+                provider_transaction_id, provider_fee_amount, provider_payout_amount,
+                failure_reason, submission_attempts
          FROM savings_withdrawals WHERE user_id = $1 ORDER BY created_at DESC LIMIT 1`,
         [req.user!.id]
       ),
@@ -298,7 +300,9 @@ export async function listMyWithdrawals(req: AuthedRequest, res: Response, next:
     const result = await pool.query(
       `SELECT w.id, w.gross_savings, w.student_amount, w.platform_fee_percent, w.platform_fee_amount,
               w.hotel_incentive_amount, w.payout_method, w.payout_destination, w.status, w.created_at,
-              w.processed_at, w.payout_reference, h.name AS hotel_name
+              w.processed_at, w.payout_reference, w.provider, w.provider_transaction_id,
+              w.provider_fee_amount, w.provider_payout_amount, w.failure_code, w.failure_reason,
+              w.submission_attempts, w.submitted_at, w.last_attempt_at, h.name AS hotel_name
        FROM savings_withdrawals w
        LEFT JOIN hotels h ON h.id = w.hotel_id
        WHERE w.user_id = $1
