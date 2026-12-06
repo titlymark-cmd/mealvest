@@ -221,7 +221,7 @@ belongs in the script.
 | Server type check | Pass |
 | Web type check | Pass |
 | Server tests | 166 passed, 0 failed (includes server/tests/supportAgents.test.ts) |
-| Web: full suite | 35 suites, 292 tests passed, 0 failed |
+| Web: full suite | 35 suites, 292 tests passed, 0 failed, in about 3.5 minutes |
 | Web: support agent routing | 5 passed (web/src/routes/supportRouting.test.tsx) |
 | Web: Admin → Support team screen | 6 passed (web/src/pages/admin/AdminSupportAgentsScreen.test.tsx) |
 | Migration 061 applied locally | Yes, role constraint and support_agents table verified |
@@ -307,5 +307,6 @@ by tests but has not been clicked through in a browser.
 | web/src/components/admin/AdminSidebar.tsx, web/src/routes/AdminRoutes.tsx | The Support team screen |
 | server/scripts/seedDemoData.js | Refuses to run in production or against a non-local database, as described in section 6 |
 | web/src/setupTests.ts | 30 s per-test budget and 10 s async timeout, so a slow machine stops reporting false timeouts |
+| web/package.json | @testing-library/user-event 13 -> 14, which removed one React commit per typed character |
 | web/src/pages/hotelOwner/HotelStaffManageScreen.test.tsx | Fills fields with fireEvent.change instead of one React commit per typed character |
 | README.md | Current project overview, conventions and the demo data rule |

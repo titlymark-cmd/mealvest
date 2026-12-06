@@ -62,12 +62,12 @@ describe("Admin support team", () => {
     render(<AdminSupportAgentsScreen />);
     await screen.findByText(/No support agents yet/);
 
-    userEvent.click(screen.getByRole("button", { name: /Add agent/i }));
+    await userEvent.click(screen.getByRole("button", { name: /Add agent/i }));
     fireEvent.change(screen.getByLabelText("Full name"), { target: { value: "Amina Yusuf" } });
     fireEvent.change(screen.getByLabelText("Email"), { target: { value: "amina@mealvest.app" } });
     fireEvent.change(screen.getByLabelText("Phone"), { target: { value: "0712345678" } });
     fireEvent.change(screen.getByLabelText("Temporary password"), { target: { value: "a-long-enough-password" } });
-    userEvent.click(screen.getByRole("button", { name: /Create agent account/i }));
+    await userEvent.click(screen.getByRole("button", { name: /Create agent account/i }));
 
     expect(await screen.findByText(/can now sign in at \/login/)).toBeInTheDocument();
     expect(screen.getByText("Amina Yusuf")).toBeInTheDocument();
@@ -86,12 +86,12 @@ describe("Admin support team", () => {
     render(<AdminSupportAgentsScreen />);
     await screen.findByText(/No support agents yet/);
 
-    userEvent.click(screen.getByRole("button", { name: /Add agent/i }));
+    await userEvent.click(screen.getByRole("button", { name: /Add agent/i }));
     fireEvent.change(screen.getByLabelText("Full name"), { target: { value: "Amina Yusuf" } });
     fireEvent.change(screen.getByLabelText("Email"), { target: { value: "amina@mealvest.app" } });
     fireEvent.change(screen.getByLabelText("Phone"), { target: { value: "0712345678" } });
     fireEvent.change(screen.getByLabelText("Temporary password"), { target: { value: "a-long-enough-password" } });
-    userEvent.click(screen.getByRole("button", { name: /Create agent account/i }));
+    await userEvent.click(screen.getByRole("button", { name: /Create agent account/i }));
 
     expect(await screen.findByText(/already exists/)).toBeInTheDocument();
     expect(screen.queryByText(/can now sign in at \/login/)).toBeNull();
@@ -115,7 +115,7 @@ describe("Admin support team", () => {
     render(<AdminSupportAgentsScreen />);
     await screen.findByText("Amina Yusuf");
 
-    userEvent.click(screen.getByRole("switch", { name: /Disable Amina Yusuf/i }));
+    await userEvent.click(screen.getByRole("switch", { name: /Disable Amina Yusuf/i }));
 
     await waitFor(() => expect(screen.getByText("Disabled")).toBeInTheDocument());
     expect(screen.getByText(/signed out on their next request/)).toBeInTheDocument();

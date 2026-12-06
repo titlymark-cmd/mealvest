@@ -861,8 +861,8 @@ cd web
 CI=true npm test -- --watchAll=false
 ```
 
-`react-scripts` (Create React App 5 / Jest 27) needs two things that are easy to
-delete by accident, because both look like leftovers:
+`react-scripts` (Create React App 5 / Jest 27) needs a few things that are easy to
+delete by accident, because they look like leftovers:
 
 1. **`jest.moduleNameMapper` in `web/package.json`.** React Router v7 ships
    ESM-first with an `exports` map that Jest 27 does not understand.
@@ -879,7 +879,26 @@ delete by accident, because both look like leftovers:
    limits on a slow machine — the run then reports a timeout or a missing element
    that hides the real assertion. 30 s / 10 s keeps a genuine hang visible. Where a
    test only cares about the submitted value, set it with `fireEvent.change`
-   instead of typing it: user-event v13 fires one React commit per character.
+   instead of typing it.
+3. **`@testing-library/user-event` must stay on v14 or newer**, and every call
+   must be awaited — v14 is async throughout, so a bare `userEvent.click(el)` is
+   silently ignored. On a file that uses `jest.useFakeTimers()`, create the user
+   with the fake clock, or every click waits forever:
+
+```ts
+let user: ReturnType<typeof userEvent.setup>;
+beforeEach(() => {
+  jest.useFakeTimers();
+  user = userEvent.setup({ advanceTimers: jest.advanceTimersByTime });
+});
+```
+
+   The v13 → v14 upgrade is also what made the suite fast: 292 tests now run in
+   about 3.5 minutes instead of 10-and-a-half.
+
+If Jest starts failing with `Cannot find module .../node_modules/@babel/runtime/helpers/interopRequireDefault.js`
+after any `npm install` that changes the tree, the module cache is stale. Run
+`CI=true npm test -- --clearCache` once.
 
 Run a single suite while working on it:
 

@@ -1,6 +1,7 @@
 import React from "react";
 import { render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
+import userEvent from "@testing-library/user-event";
 
 // Heavy / network-bound modules are stubbed; the routing + gating logic under test is real.
 jest.mock("../pages/AuthScreen", () => ({ __esModule: true, default: ({ mode }: { mode: string }) => <div data-testid="auth">{mode}</div> }));
@@ -126,10 +127,10 @@ describe("hotels pages", () => {
     expect(screen.getByText("Anne's Cafe")).toBeInTheDocument();
     const box = screen.getByRole("searchbox");
     box.focus();
-    await (await import("@testing-library/user-event")).default.type(box, "juja");
+    await userEvent.type(box, "juja");
     expect(screen.queryByText("Anne's Cafe")).toBeNull();
-    await (await import("@testing-library/user-event")).default.clear(box);
-    await (await import("@testing-library/user-event")).default.type(box, "zzzz");
+    await userEvent.clear(box);
+    await userEvent.type(box, "zzzz");
     expect(await screen.findByText(/no hotels match/i)).toBeInTheDocument();
   });
 
