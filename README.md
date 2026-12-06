@@ -1,199 +1,243 @@
-# MEALVEST — Day 1–2: Architecture, Auth & Sessions
+# MEALVEST
 
-Campus meal subscription and digital food wallet app.
+A campus meal wallet for Kenyan universities. A student funds a meal plan once,
+spends a fixed daily allowance, and redeems meals with a signed QR pass. Hotels
+are paid only when they scan. Unspent money becomes withdrawable savings.
 
-- **Day 1:** project skeleton — Expo app, Express API, PostgreSQL,
-  role scaffolding, health check round trip.
-- **Day 2 (this update):** real authentication — registration,
-  login, JWT access + refresh tokens, working role guards, and the
-  frontend session layer (`AuthContext`, SecureStore, role-based
-  navigation routing).
+The repository is one product in two halves:
 
-See **`TESTING.md`** for a full manual test script (curl commands)
-proving register → login → role-guard-block → refresh → logout.
+- web/ — React 19 PWA built with Create React App, deployed with the API as a
+single Vercel project.
+- server/ — Express 4 + TypeScript API, plain pg, SQL migrations, JWT sessions,
+Paystack and Cyzora payments, and hotel payouts.
+
+## Contents
+
+1. Status
+2. Stack
+3. Project structure
+4. Roles and access
+5. Support
+6. Database and migrations
+7. Running it locally
+8. Tests
+9. Documentation
+10. Working conventions
+
+---
+
+## Status
+
+Current main includes the December 2026 release:
+
+- 19 security fixes across sessions, money flows and access control
+- Student Help & support, with a central ticket queue
+- A public help page at /help
+- A least-privilege support_agent role and an Admin → Support team screen to
+create and disable those logins
+
+The full release note is in docs/releases/2026-12-security-and-support.md.
 
 ## Stack
 
-- **Frontend:** React Native + Expo, TypeScript, React Navigation
-- **Backend:** Node.js + Express, TypeScript
-- **Database:** PostgreSQL, plain SQL migrations (no ORM yet)
-
-### Why Express over Fastify
-Express for Day 1: it's the stack most contributors will already
-know, the middleware ecosystem (helmet, cors, etc.) is the most
-mature, and for a small campus-pilot API the raw throughput
-difference vs. Fastify doesn't matter yet. Nothing here locks us in —
-the route/controller structure would port to Fastify without a
-rewrite if the API's traffic profile ever demanded it.
-
-### Why plain `pg` over Prisma/Drizzle
-Hand-written SQL migrations and a plain `pg` pool for Day 1: the
-schema is small, every table is money-adjacent eventually (budgets,
-orders, payouts), and being able to read the exact SQL that runs is
-worth more right now than an ORM's convenience. Trade-off: more
-boilerplate per query, no generated types. Drizzle (closer to raw SQL
-than Prisma, with real TypeScript types) is the natural next step
-once the schema stabilizes past the pilot — the SQL migration files
-in `/server/migrations` aren't wasted work if we make that move later.
+| Layer | Choice | Why |
+|---|---|---|
+| Frontend | React 19, react-router 7, CRA | Existing app; a Vite migration is planned because react-scripts is deprecated |
+| API | Express 4, zod, TypeScript | Small surface, explicit middleware, easy to audit |
+| Database | PostgreSQL on Supabase, plain pg | Hand-written SQL keeps money queries reviewable; the migrator is idempotent |
+| Money in | Paystack checkout, Cyzora STK and hosted | Provider-verified webhooks, amounts compared to the cent |
+| Money out | Paystack transfers, Cyzora payouts | Daily scheduler, admin trigger, reconciliation |
+| Notifications | In-app rows, FCM web push, Resend email, Africa's Talking SMS | Support replies never use paid SMS |
+| Rate limiting | Redis-backed limiters with per-route buckets | Shared campus Wi-Fi does not lock everyone out |
 
 ## Project structure
 
 ```
 mealvest/
-├── app/                        Expo React Native frontend
-│   ├── App.tsx
-│   ├── app.json
-│   ├── package.json
-│   ├── tsconfig.json
-│   ├── .env.example
-│   └── src/
-│       ├── screens/
-│       │   ├── WelcomeScreen.tsx       ← proves the backend round trip
-│       │   ├── student/StudentHomeScreen.tsx
-│       │   ├── hotelStaff/HotelStaffHomeScreen.tsx
-│       │   ├── hotelOwner/HotelOwnerHomeScreen.tsx
-│       │   └── admin/AdminHomeScreen.tsx
-│       ├── navigation/
-│       │   ├── RootNavigator.tsx       ← mounts Welcome only, for now
-│       │   ├── StudentStack.tsx        ← scaffolded, not yet mounted
-│       │   ├── HotelStaffStack.tsx     ← scaffolded, not yet mounted
-│       │   ├── HotelOwnerStack.tsx     ← scaffolded, not yet mounted
-│       │   └── AdminStack.tsx          ← scaffolded, not yet mounted
-│       ├── services/
-│       │   ├── config.ts               API base URL from env
-│       │   └── api.ts                  fetch wrapper (getHealth)
-│       ├── hooks/
-│       │   └── useHealthCheck.ts
-│       └── components/
-│           └── PlaceholderScreen.tsx
-│
-└── server/                     Node/Express backend
-    ├── src/
-    │   ├── index.ts             entry point
-    │   ├── app.ts               express app assembly
-    │   ├── config/
-    │   │   ├── env.ts           fail-fast env loader
-    │   │   └── db.ts            pg connection pool
-    │   ├── middleware/
-    │   │   ├── auth.ts          requireAuth / requireRole (Day 2 stub)
-    │   │   ├── errorHandler.ts
-    │   │   └── requestLogger.ts
-    │   ├── routes/               health, auth, student, hotel, admin
-    │   ├── controllers/          matching controllers (mostly stubs)
-    │   ├── models/
-    │   │   └── userModel.ts     thin query helpers
-    │   └── types/
-    │       └── roles.ts
-    ├── migrations/                001–007, run in filename order
-    ├── scripts/
-    │   └── migrate.js            migration runner (idempotent)
-    ├── package.json
-    ├── tsconfig.json
-    └── .env.example
+  api/index.ts             serverless wrapper around the Express app
+  server/
+    migrations/            ordered, idempotent SQL (059 to 061 are this release)
+    scripts/               migrate, seed admin, seed ambassador, seed support agent, RLS check
+    src/
+      config/              env validation, database pool
+      controllers/         HTTP handlers
+      lib/                 jwt, password, phone, role paths
+      middleware/          auth, error handling, rate limits
+      models/              user and refresh-token data access
+      routes/              one router per surface (admin, support, supportDesk, ...)
+      schemas/             zod validation
+      services/            business logic for money, support, agents and audit
+    tests/                 unit, integration and end-to-end tests
+  web/src/
+    components/            shared UI, admin, support and student shells
+    context/               AuthContext, session held in memory
+    pages/                 public, student, hotel, admin and ambassador screens
+    routes/                RootGate plus one route table per role
+    services/              API clients
+  docs/                    team documentation, start at docs/README.md
+  DEPLOYMENT.md
+  TESTING.md
 ```
 
-## Database schema (Day 1)
+## Roles and access
 
-One shared `users` table (email, password_hash, role, auth_provider,
-email_verified, account_status) plus a role-specific profile table
-per role:
+There is one login at /login. The role on the account decides the landing
+screen and the API routes. Staff roles cannot self-register.
 
-- `students` — full_name, institution, admission_number
-- `hotels` — the business entity (name, location, payout details)
-- `hotel_staff` — links a user to a hotel with a permission_level
-  (`owner` / `staff`), covering both the `hotel_staff` and
-  `hotel_owner` roles
-- `admins` — platform-level MEALVEST staff
+| Role | Lands on | Scope |
+|---|---|---|
+| student | /student/home | Own plan, orders, savings, QR passes, own tickets |
+| hotel_owner | /hotel-owner/home | Own hotel only |
+| hotel_staff | /hotel-staff/home | Own hotel's operational screens |
+| university_ambassador | /ambassador/overview | Own university's command centre |
+| team_member | /ambassador/overview | Their department only |
+| support_agent | /support/queue | The support queue only |
+| mealvest_admin | /admin/home | Everything |
 
-All tables have UUID primary keys (`gen_random_uuid()`), `created_at`,
-and an auto-maintained `updated_at` (via a shared trigger function).
-See `server/migrations/*.sql` for the full DDL with inline reasoning.
+The full matrix, account provisioning and the change-access procedure are in
+docs/roles-and-access.md.
+
+## Support
+
+Students reach support through Profile → Help & support, or /student/support.
+Every ticket gets an MV- number, and each reply sends an in-app and push
+notification.
+
+Someone who cannot sign in yet can open /help, linked from the site footer. It
+explains the in-app route and warns that support never asks for a PIN or a
+password.
+
+Support agents and admins work from /support/queue, and admins also see the
+queue at /admin/support. New agent logins are created in Admin → Support team
+at /admin/support-agents, or from the command line:
+
+```bash
+cd server
+npm run seed:support-agent -- "Agent Name" agent@mealvest.app 0712345679 "strong-password"
+```
+
+The design notes and the risks the feature was built around are in
+docs/releases/2026-12-security-and-support.md, sections 3 and 5.
+
+## Database and migrations
+
+SQL files live in server/migrations and are applied in filename order.
+schema_migrations records what has run, so re-running is safe. Apply migrations
+before deploying server code; this release needs three of them:
+
+```bash
+cd server
+npm run migrate          # 059 support, 060 hardening, 061 support agents
+npm run check:rls        # verify Row Level Security grants
+```
 
 ## Running it locally
 
-### 1. PostgreSQL
+### 1. Database
 
-Create a local database (adjust to your setup):
+Use a local PostgreSQL instance or a Supabase project, then fill in server/.env:
 
-```bash
-createdb mealvest_dev
-```
+| Variable | Notes |
+|---|---|
+| DATABASE_URL | Full Postgres connection string |
+| JWT_ACCESS_SECRET | At least 32 characters in production |
+| QR_SIGNING_SECRET | At least 32 characters in production |
+| APP_BASE_URL | Required in production, as a full https URL |
+| ALLOWED_ORIGINS | Web origins allowed to call the API |
+
+Copy server/.env.example and fill in what you need. Optional providers for
+email, SMS, push and payments warn at startup and stay disabled when unset.
 
 ### 2. Backend
 
 ```bash
 cd server
-cp .env.example .env
-# edit .env: set DATABASE_URL to match your local Postgres,
-# and generate JWT_ACCESS_SECRET with: openssl rand -hex 32
-
 npm install
-npm run migrate     # applies migrations 001–009 against mealvest_dev
-npm run dev          # starts the API on http://localhost:4000
-```
-
-Confirm it's alive:
-
-```bash
+npm run migrate
+npm run dev              # http://localhost:4000
 curl http://localhost:4000/api/health
-# {"status":"ok","db":"connected","timestamp":"..."}
 ```
 
-### 3. Frontend
-
-In a second terminal:
+### 3. Web
 
 ```bash
-cd app
-cp .env.example .env
-# if testing on a physical device or Android emulator, change
-# EXPO_PUBLIC_API_BASE_URL to your computer's LAN IP instead of localhost
-
+cd web
 npm install
-npm run start
+npm start                # http://localhost:3000
 ```
 
-Press `w` for web, or scan the QR code with Expo Go on your phone.
-The Welcome screen calls `/api/health` on load and shows **"✓
-Connected — DB: connected"** once both sides are talking — that's the
-proof-of-life for Day 1.
+The API base defaults to http://localhost:4000. Override it with
+REACT_APP_API_BASE_URL; an empty value means same-origin /api/... calls.
 
-## What's implemented as of Day 2
+### Staff and demo accounts
 
-- Password hashing with bcrypt (never plaintext, never logged)
-- Registration: `POST /api/auth/register/student`,
-  `POST /api/auth/register/hotel` — both transactional (users +
-  role-profile row created together or not at all)
-- `mealvest_admin` has **no** self-registration route at all — created
-  only via `npm run seed:admin` directly against the DB
-- Login by email OR phone number (`identifier` field), generic
-  "incorrect credentials" error either way (no account enumeration)
-- JWT access tokens (15 min) + opaque, hashed, DB-stored refresh
-  tokens (30 days, rotated on every use, revocable server-side)
-- Real `requireAuth` / `requireRole` middleware — proven with live
-  403s in `TESTING.md`, not just code review
-- Rate limiting on `/api/auth/login`, `/api/auth/register/*`, and
-  `/api/auth/pin/verify`; a separate limiter on payment-initiation and
-  order-creation
-- Frontend `AuthContext`/`useAuth`: session in memory, refresh token
-  in Expo SecureStore (never AsyncStorage), silent refresh on app
-  launch, automatic routing to the correct role stack
-- 4-digit PIN quick-unlock: set during registration (or later via
-  `POST /api/auth/pin`, which re-confirms the current password
-  first), verified via `POST /api/auth/pin/verify` to refresh an
-  existing session without retyping the password. 4 wrong attempts
-  triggers a 15-minute timed lockout on the PIN path only — the
-  account itself stays active and password login keeps working the
-  whole time. See `server/migrations/027_add_pin_auth.sql` and
-  `authService.verifyPinAndRefresh`.
+```bash
+cd server
+npm run seed:admin -- "Admin Name" admin@mealvest.app 0712345678 "strong-password"
+npm run seed:support-agent -- "Agent Name" agent@mealvest.app 0712345679 "strong-password"
+npm run seed:demo        # local development only: demo hotels and menus
+```
 
-## What's still NOT here yet
+The first login uses the password, and the app then asks for a PIN as the
+second factor.
 
-- Biometric / "simulated fingerprint" flows — later polish layer once
-  this session-auth foundation is solid
-- Meal plans, wallet, budget engine, QR/order flow
-- Password reset, email verification, Google OAuth (all noted as
-  future work; `auth_provider`/`email_verified` columns already exist
-  to support them without another migration)
-- Admin approval UI for pending hotel accounts (hotels are created
-  with `status: 'pending_verification'` — nothing reviews them yet)
+Demo data stays in the repository on purpose. server/scripts/seedDemoData.js is
+reviewable code containing invented hotels and menus, and the risk is the
+shared database the team develops against, not the file itself. Adding it to
+.gitignore would not help either: the script is already tracked, so the ignore
+rule has no effect and every clone still receives it. The protection belongs at
+runtime, so the script refuses to run in these cases:
+
+| Situation | Result |
+|---|---|
+| NODE_ENV is production | Exits with status 1 before connecting |
+| DATABASE_URL points anywhere other than localhost, 127.0.0.1 or ::1 | Exits with status 1 and prints the host |
+| DATABASE_URL is missing or unparseable | Exits with status 1 |
+| A genuinely throwaway remote database | Allowed only with the explicit --allow-remote flag |
+
+Nobody can point the demo seeder at the shared Supabase project by accident,
+and the demo rows stay in a scratch local database where they belong.
+
+## Tests
+
+```bash
+cd server
+npm test                 # unit tests, no database needed
+npm run test:integration # needs a live database
+npm run test:e2e
+
+cd web
+npm test -- --watchAll=false
+npx tsc --noEmit
+```
+
+DEPLOYMENT.md covers environments and the deploy order, and TESTING.md holds
+the manual test script with expected results.
+
+## Documentation
+
+| Document | Use it for |
+|---|---|
+| docs/README.md | Documentation index and reading order |
+| docs/releases/2026-12-security-and-support.md | This release: demo script, fixes, deployment, verification |
+| docs/roles-and-access.md | Role matrix, API enforcement, creating and disabling staff |
+| docs/codebase-review.md | Architecture, money model, user journeys, open risks |
+| DEPLOYMENT.md | Environment variables, Vercel, webhooks, migrations |
+| TESTING.md | Test script and expected results |
+
+## Working conventions
+
+Every major change updates the documentation: normally the current release
+note, plus docs/roles-and-access.md when access changes, plus this README when
+setup or features change. The release note is the source of truth for what
+shipped; the README is the source of truth for how to run it.
+
+Migrations come before code. New behaviour must not depend on a table or index
+that ships after it.
+
+Access is enforced in the API, not only by hiding UI.
+
+Money paths stay in integer cents, and every provider event is re-checked with
+the provider before it is trusted.
+
+No secrets, keys or real staff details in documentation, tests or screenshots.

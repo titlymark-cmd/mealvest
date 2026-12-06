@@ -34,6 +34,11 @@ import {
 import { updateCustomerCarePhone } from "../controllers/settings.controller";
 import { adminGetTicket, adminListTickets, adminReply, adminUpdateTicket } from "../controllers/support.controller";
 import {
+  createSupportAgent,
+  listSupportAgents,
+  updateSupportAgent,
+} from "../controllers/supportAgent.controller";
+import {
   listAnnouncements,
   createAnnouncement,
   updateAnnouncement,
@@ -52,7 +57,11 @@ import {
   cancelPayout,
 } from "../controllers/hotelPayouts.controller";
 import { getPaymentVerification, verifyPaymentDetails } from "../controllers/hotelVerification.controller";
-import { adminNotificationRateLimiter, financialActionRateLimiter } from "../middleware/rateLimit";
+import {
+  adminNotificationRateLimiter,
+  financialActionRateLimiter,
+  staffManagementRateLimiter,
+} from "../middleware/rateLimit";
 
 export const adminRouter = Router();
 // Audit runs BEFORE the role guard so denied attempts are recorded too (M8).
@@ -93,6 +102,11 @@ adminRouter.get("/support/tickets", adminListTickets);
 adminRouter.get("/support/tickets/:id", adminGetTicket);
 adminRouter.post("/support/tickets/:id/messages", adminReply);
 adminRouter.patch("/support/tickets/:id", adminUpdateTicket);
+// Support team accounts (role support_agent). Creation is admin-only and
+// audited; the password is the agent's first-login password, not a PIN.
+adminRouter.get("/support-agents", listSupportAgents);
+adminRouter.post("/support-agents", staffManagementRateLimiter, createSupportAgent);
+adminRouter.patch("/support-agents/:agentId", staffManagementRateLimiter, updateSupportAgent);
 adminRouter.get("/announcements", listAnnouncements);
 adminRouter.post("/announcements", createAnnouncement);
 adminRouter.patch("/announcements/:id", updateAnnouncement);

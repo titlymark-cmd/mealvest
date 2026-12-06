@@ -46,6 +46,11 @@ export function SupportRoutes() {
       <Route path="/support/queue" element={<SupportShell><AdminSupportScreen /></SupportShell>} />
       <Route path="/support/security" element={<SupportShell><AdminSecurityScreen /></SupportShell>} />
       <Route path="/support/*" element={<Navigate to="/support/queue" replace />} />
+      {/* Sign-in happens at /login, and RootGate swaps in this table without
+          changing the URL. Without this catch-all the agent lands on a route
+          this table does not own and sees a blank screen, so every other path
+          (including /login) must land on the queue, as the other role tables do. */}
+      <Route path="*" element={<Navigate to="/support/queue" replace />} />
     </Routes>
   );
 }
