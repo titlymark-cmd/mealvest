@@ -221,6 +221,7 @@ belongs in the script.
 | Server type check | Pass |
 | Web type check | Pass |
 | Server tests | 166 passed, 0 failed (includes server/tests/supportAgents.test.ts) |
+| Web: full suite | 35 suites, 292 tests passed, 0 failed |
 | Web: support agent routing | 5 passed (web/src/routes/supportRouting.test.tsx) |
 | Web: Admin → Support team screen | 6 passed (web/src/pages/admin/AdminSupportAgentsScreen.test.tsx) |
 | Migration 061 applied locally | Yes, role constraint and support_agents table verified |
@@ -234,16 +235,9 @@ belongs in the script.
 
 ### Not tested here
 
-The full web suite was run (34 suites, 286 tests) and 26 tests in 10 suites time
-out at the 5 second per-test limit on this machine; none of them is an assertion
-failure, every one is a slow userEvent interaction in the hotel owner, student
-payments, meal boost, reset password and signup suites, and the same tests time
-out with these changes removed. They are unrelated to this release but they hide
-nothing useful until they pass, so run npm test -- --watchAll=false in web/ on a
-faster machine before release. The two suites added here pass on their own.
-
-Database integration tests and migrations against staging were not run. Rate
-limits were not exercised against Redis, and payout re-verification was not
+The full web suite now runs to completion on this machine (35 suites, 292
+tests). Database integration tests and migrations against staging were not run.
+Rate limits were not exercised against Redis, and payout re-verification was not
 exercised against the live Cyzora API. The Admin → Support team screen is covered
 by tests but has not been clicked through in a browser.
 
@@ -312,4 +306,6 @@ by tests but has not been clicked through in a browser.
 | web/src/components/public/PublicFooter.tsx, web/src/styles/public.css | The footer link and help page styles |
 | web/src/components/admin/AdminSidebar.tsx, web/src/routes/AdminRoutes.tsx | The Support team screen |
 | server/scripts/seedDemoData.js | Refuses to run in production or against a non-local database, as described in section 6 |
+| web/src/setupTests.ts | 30 s per-test budget and 10 s async timeout, so a slow machine stops reporting false timeouts |
+| web/src/pages/hotelOwner/HotelStaffManageScreen.test.tsx | Fills fields with fireEvent.change instead of one React commit per typed character |
 | README.md | Current project overview, conventions and the demo data rule |

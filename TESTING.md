@@ -851,3 +851,38 @@ curl -s -w "\n%{http_code}\n" http://localhost:4000/api/admin/overview -H "Autho
 
 Both must return `403`, proving role enforcement happens at the
 backend regardless of what UI (or lack of one) is calling it.
+
+---
+
+## Running the automated web tests
+
+```bash
+cd web
+CI=true npm test -- --watchAll=false
+```
+
+`react-scripts` (Create React App 5 / Jest 27) needs two things that are easy to
+delete by accident, because both look like leftovers:
+
+1. **`jest.moduleNameMapper` in `web/package.json`.** React Router v7 ships
+   ESM-first with an `exports` map that Jest 27 does not understand.
+   `react-router-dom`'s CommonJS build requires `react-router/dom`, which Jest
+   then looks for on disk and cannot find
+   (`Cannot find module 'react-router/dom' from 'node_modules/react-router-dom/dist/index.js'`).
+   The mapper points both specifiers at the CommonJS builds inside
+   `node_modules/react-router/dist/development/`. It affects the test runner
+   only, never the production build.
+2. **`jest.setTimeout(30000)` and `asyncUtilTimeout: 10000` in
+   `web/src/setupTests.ts`.** Jest's default is 5 s per test and Testing Library
+   waits 1 s for an `await findBy*`. A screen test here renders a full page, types
+   into several fields and waits for a mocked request, which regularly passes both
+   limits on a slow machine — the run then reports a timeout or a missing element
+   that hides the real assertion. 30 s / 10 s keeps a genuine hang visible. Where a
+   test only cares about the submitted value, set it with `fireEvent.change`
+   instead of typing it: user-event v13 fires one React commit per character.
+
+Run a single suite while working on it:
+
+```bash
+CI=true npm test -- --watchAll=false src/pages/admin/AdminSupportAgentsScreen.test.tsx
+```
