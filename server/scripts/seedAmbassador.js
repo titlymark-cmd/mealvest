@@ -1,8 +1,5 @@
 /**
  * Seeds a University Ambassador and default department team members for a university.
- *
- * Usage:
- *   node scripts/seedAmbassador.js "Ambassador Name" ambassador@mealvest.app 0712345679 "password123" "Maseno University"
  */
 require("dotenv").config();
 const { Client } = require("pg");
@@ -17,11 +14,16 @@ function normalizePhone(raw) {
 }
 
 async function main() {
-  const [fullName, email, phoneRaw, password, universityName] = process.argv.slice(2);
+  const [fullName, email, phoneRaw, password, pin, universityName] = process.argv.slice(2);
   const targetUni = universityName || "Maseno University";
 
-  if (!fullName || !email || !phoneRaw || !password) {
-    console.error("Usage: node scripts/seedAmbassador.js \"Full Name\" email@example.com 0712345679 password \"University Name\"");
+  if (!fullName || !email || !phoneRaw || !password || !pin) {
+    console.error("Usage: node scripts/seedAmbassador.js \"Full Name\" email@example.com 0712345679 password 4-digit-PIN \"University Name\"");
+    process.exit(1);
+  }
+
+  if (!/^\d{4}$/.test(pin)) {
+    console.error("PIN must be exactly 4 digits.");
     process.exit(1);
   }
 
@@ -43,7 +45,7 @@ async function main() {
     const university = uniRes.rows[0];
 
     const passwordHash = await bcrypt.hash(password, 12);
-    const pinHash = await bcrypt.hash("1234", 12); // default demo PIN
+    const pinHash = await bcrypt.hash(pin, 12);
 
     await client.query("BEGIN");
 
@@ -102,7 +104,7 @@ async function main() {
     }
 
     await client.query("COMMIT");
-    console.log(`✓ Ambassador account created for ${university.name}: ${email} (PIN: 1234)`);
+    console.log(`✓ Ambassador account created for ${university.name}: ${email}`);
   } catch (err) {
     await client.query("ROLLBACK");
     console.error("Failed to seed ambassador:", err);
