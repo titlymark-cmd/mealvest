@@ -4,12 +4,15 @@ A campus meal wallet for Kenyan universities. A student funds a meal plan once,
 spends a fixed daily allowance, and redeems meals with a signed QR pass. Hotels
 are paid only when they scan. Unspent money becomes withdrawable savings.
 
-The repository is one product in two halves:
+## The two halves
 
-- web/ — React 19 PWA built with Create React App, deployed with the API as a
-single Vercel project.
-- server/ — Express 4 + TypeScript API, plain pg, SQL migrations, JWT sessions,
-Paystack and Cyzora payments, and hotel payouts.
+| Part | What it is | How it ships |
+|---|---|---|
+| `web/` | React 19 PWA on Create React App | Deployed with the API as one Vercel project |
+| `server/` | Express 4 + TypeScript API | Same Vercel project, behind `api/index.ts` |
+
+The API uses plain `pg` with hand-written SQL migrations, JWT sessions, Paystack
+and Cyzora payments, and hotel payouts.
 
 ## Contents
 
@@ -28,15 +31,17 @@ Paystack and Cyzora payments, and hotel payouts.
 
 ## Status
 
-Current main includes the December 2026 release:
+Current `main` carries the December 2026 release.
 
-- 19 security fixes across sessions, money flows and access control
-- Student Help & support, with a central ticket queue
-- A public help page at /help
-- A least-privilege support_agent role and an Admin → Support team screen to
-create and disable those logins
+| Shipped | Detail |
+|---|---|
+| Security fixes | 19 across sessions, money flows and access control |
+| Student Help & support | Every ticket gets an `MV-` number plus in-app and push replies |
+| Public help page | `/help`, linked from the site footer |
+| `support_agent` role | Least-privilege login that sees the support queue only |
+| Admin → Support team | `/admin/support-agents`, creates and disables agent logins |
 
-The full release note is in docs/releases/2026-12-security-and-support.md.
+The release note is in `docs/releases/2026-12-security-and-support.md`.
 
 ## Stack
 
@@ -81,7 +86,7 @@ mealvest/
 
 ## Roles and access
 
-There is one login at /login. The role on the account decides the landing
+There is one login at `/login`. The role on the account decides the landing
 screen and the API routes. Staff roles cannot self-register.
 
 | Role | Lands on | Scope |
@@ -95,21 +100,18 @@ screen and the API routes. Staff roles cannot self-register.
 | mealvest_admin | /admin/home | Everything |
 
 The full matrix, account provisioning and the change-access procedure are in
-docs/roles-and-access.md.
+`docs/roles-and-access.md`.
 
 ## Support
 
-Students reach support through Profile → Help & support, or /student/support.
-Every ticket gets an MV- number, and each reply sends an in-app and push
-notification.
+| Who | Entry point | What happens |
+|---|---|---|
+| Signed-in student | Profile → Help & support, or `/student/support` | Opens a ticket; every reply sends an in-app and push notification |
+| Anyone who cannot sign in | `/help`, linked from the site footer | Explains the in-app route and warns that support never asks for a PIN or password |
+| Support agent or admin | `/support/queue` (admins also `/admin/support`) | Works the ticket queue |
+| Admin creating an agent | Admin → Support team, `/admin/support-agents` | Creates or disables agent logins |
 
-Someone who cannot sign in yet can open /help, linked from the site footer. It
-explains the in-app route and warns that support never asks for a PIN or a
-password.
-
-Support agents and admins work from /support/queue, and admins also see the
-queue at /admin/support. New agent logins are created in Admin → Support team
-at /admin/support-agents, or from the command line:
+Agents can also be seeded from the command line:
 
 ```bash
 cd server
@@ -117,25 +119,26 @@ npm run seed:support-agent -- "Agent Name" agent@mealvest.app 0712345679 "strong
 ```
 
 The design notes and the risks the feature was built around are in
-docs/releases/2026-12-security-and-support.md, sections 3 and 5.
+`docs/releases/2026-12-security-and-support.md`, sections 3 and 5.
 
 ## Database and migrations
 
-SQL files live in server/migrations and are applied in filename order.
-schema_migrations records what has run, so re-running is safe. Apply migrations
-before deploying server code; this release needs three of them:
+SQL files live in `server/migrations` and are applied in filename order.
+`schema_migrations` records what has run, so re-running is safe. This release
+needs three migrations.
 
-```bash
-cd server
-npm run migrate          # 059 support, 060 hardening, 061 support agents
-npm run check:rls        # verify Row Level Security grants
-```
+| Step | Command | What it does |
+|---|---|---|
+| 1 | `cd server && npm run migrate` | Applies 059 support, 060 hardening, 061 support agents |
+| 2 | `npm run check:rls` | Verifies Row Level Security grants |
+
+Apply migrations before deploying server code.
 
 ## Running it locally
 
 ### 1. Database
 
-Use a local PostgreSQL instance or a Supabase project, then fill in server/.env:
+Use a local PostgreSQL instance or a Supabase project, then fill in `server/.env`:
 
 | Variable | Notes |
 |---|---|
@@ -145,7 +148,7 @@ Use a local PostgreSQL instance or a Supabase project, then fill in server/.env:
 | APP_BASE_URL | Required in production, as a full https URL |
 | ALLOWED_ORIGINS | Web origins allowed to call the API |
 
-Copy server/.env.example and fill in what you need. Optional providers for
+Copy `server/.env.example` and fill in what you need. Optional providers for
 email, SMS, push and payments warn at startup and stay disabled when unset.
 
 ### 2. Backend
@@ -166,8 +169,8 @@ npm install
 npm start                # http://localhost:3000
 ```
 
-The API base defaults to http://localhost:4000. Override it with
-REACT_APP_API_BASE_URL; an empty value means same-origin /api/... calls.
+The API base defaults to `http://localhost:4000`. Override it with
+`REACT_APP_API_BASE_URL`; an empty value means same-origin `/api/...` calls.
 
 ### Staff and demo accounts
 
@@ -181,38 +184,36 @@ npm run seed:demo        # local development only: demo hotels and menus
 The first login uses the password, and the app then asks for a PIN as the
 second factor.
 
-Demo data stays in the repository on purpose. server/scripts/seedDemoData.js is
-reviewable code containing invented hotels and menus, and the risk is the
-shared database the team develops against, not the file itself. Adding it to
-.gitignore would not help either: the script is already tracked, so the ignore
-rule has no effect and every clone still receives it. The protection belongs at
-runtime, so the script refuses to run in these cases:
+## Demo data and its guard rails
+
+Demo data stays in the repository on purpose. `server/scripts/seedDemoData.js`
+is reviewable code containing invented hotels and menus. The risk is the shared
+database the team develops against, not the file itself, so the protection
+belongs at runtime.
 
 | Situation | Result |
 |---|---|
 | NODE_ENV is production | Exits with status 1 before connecting |
 | DATABASE_URL points anywhere other than localhost, 127.0.0.1 or ::1 | Exits with status 1 and prints the host |
 | DATABASE_URL is missing or unparseable | Exits with status 1 |
-| A genuinely throwaway remote database | Allowed only with the explicit --allow-remote flag |
+| A genuinely throwaway remote database | Allowed only with the explicit `--allow-remote` flag |
 
-Nobody can point the demo seeder at the shared Supabase project by accident,
-and the demo rows stay in a scratch local database where they belong.
+Adding the script to `.gitignore` would not help: it is already tracked, so the
+ignore rule has no effect and every clone still receives it. With the guard
+above, nobody can point the seeder at the shared Supabase project by accident.
 
 ## Tests
 
-```bash
-cd server
-npm test                 # unit tests, no database needed
-npm run test:integration # needs a live database
-npm run test:e2e
+| Suite | Command | Needs a database |
+|---|---|---|
+| Server unit | `cd server && npm test` | No |
+| Server integration | `cd server && npm run test:integration` | Yes |
+| Server end-to-end | `cd server && npm run test:e2e` | Yes |
+| Web | `cd web && npm test -- --watchAll=false` | No |
+| Web types | `cd web && npx tsc --noEmit` | No |
 
-cd web
-npm test -- --watchAll=false
-npx tsc --noEmit
-```
-
-DEPLOYMENT.md covers environments and the deploy order, and TESTING.md holds
-the manual test script with expected results.
+`DEPLOYMENT.md` covers environments and the deploy order. `TESTING.md` holds the
+manual test script with expected results.
 
 ## Documentation
 
@@ -227,17 +228,11 @@ the manual test script with expected results.
 
 ## Working conventions
 
-Every major change updates the documentation: normally the current release
-note, plus docs/roles-and-access.md when access changes, plus this README when
-setup or features change. The release note is the source of truth for what
-shipped; the README is the source of truth for how to run it.
-
-Migrations come before code. New behaviour must not depend on a table or index
-that ships after it.
-
-Access is enforced in the API, not only by hiding UI.
-
-Money paths stay in integer cents, and every provider event is re-checked with
-the provider before it is trusted.
-
-No secrets, keys or real staff details in documentation, tests or screenshots.
+| Rule | In practice |
+|---|---|
+| Document every major change | Current release note, plus `docs/roles-and-access.md` when access changes, plus this README when setup or features change |
+| Release note beats README on history | The release note is the source of truth for what shipped; the README for how to run it |
+| Migrations come before code | New behaviour must not depend on a table or index that ships after it |
+| Access is enforced in the API | Not only by hiding UI |
+| Money stays in integer cents | Every provider event is re-checked with the provider before it is trusted |
+| No secrets in the repo | No keys or real staff details in documentation, tests or screenshots |
