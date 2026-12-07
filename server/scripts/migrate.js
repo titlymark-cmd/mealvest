@@ -16,6 +16,56 @@ const { Client } = require("pg");
 
 const MIGRATIONS_DIR = path.join(__dirname, "..", "migrations");
 
+/**
+ * Filename-order safety (codebase review, finding 10).
+ *
+ * Six historical prefixes ended up on more than one file. They are already
+ * applied in production and on every existing machine, and renaming one would
+ * make it run a second time, so they stay — the exact sets are pinned below so
+ * that a *new* file cannot quietly join one of them.
+ *
+ * What is refused: any duplicate prefix whose file list is not exactly one of
+ * the sets below. Two unapplied files under one number run in alphabetical order
+ * rather than the order they were written, which is how a schema drifts between
+ * machines.
+ */
+const KNOWN_PREFIX_COLLISIONS = {
+  "052": ["052_daily_payouts_and_fee_breakdown.sql", "052_hotel_staff_management.sql", "052_hotel_voting.sql"],
+  "053": ["053_default_menu_catalogue.sql", "053_provider_fee_amount.sql", "053_votes_visibility.sql"],
+  "054": ["054_provider_fee_shortfall.sql", "054_vote_email.sql"],
+  "055": ["055_order_reservations.sql", "055_provider_fee_confirmation.sql"],
+  "056": ["056_fractional_payout_carry.sql", "056_votes_rls.sql"],
+  "059": ["059_student_instant_withdrawals.sql", "059selfServiceSupport.sql"],
+};
+
+/**
+ * Returns every duplicate-number group that is not the exact, already-shipped
+ * set. Empty means the ordering is trustworthy.
+ */
+function findUnlistedCollisions(files, known = KNOWN_PREFIX_COLLISIONS) {
+  const byPrefix = new Map();
+  for (const file of files) {
+    const match = /^(\d+)/.exec(file);
+    if (!match) continue;
+    const prefix = match[1];
+    if (!byPrefix.has(prefix)) byPrefix.set(prefix, []);
+    byPrefix.get(prefix).push(file);
+  }
+
+  const unlisted = [];
+  for (const [prefix, group] of [...byPrefix.entries()].sort(([a], [b]) => a.localeCompare(b))) {
+    if (group.length < 2) continue;
+    const pinned = known[prefix];
+    const sameAsShipped = pinned && pinned.length === group.length && pinned.every((f, i) => f === [...group].sort()[i]);
+    if (!sameAsShipped) unlisted.push({ prefix, files: group });
+  }
+  return unlisted;
+}
+
+function formatCollision({ prefix, files }) {
+  return `  ${prefix}: ${files.join(", ")}`;
+}
+
 async function main() {
   const databaseUrl = process.env.DATABASE_URL;
   if (!databaseUrl) {
@@ -42,6 +92,15 @@ async function main() {
       .readdirSync(MIGRATIONS_DIR)
       .filter((f) => f.endsWith(".sql"))
       .sort();
+
+    const unlisted = findUnlistedCollisions(files);
+    if (unlisted.length > 0) {
+      throw new Error(
+        "Refusing to migrate: two migrations share a number prefix, so their order is not the order they were written in.\n" +
+          unlisted.map(formatCollision).join("\n") +
+          "\nRenumber the newer file to a prefix nothing else uses."
+      );
+    }
 
     let ranCount = 0;
     for (const file of files) {
@@ -71,7 +130,11 @@ async function main() {
   }
 }
 
-main().catch((err) => {
-  console.error(err.message);
-  process.exit(1);
-});
+if (require.main === module) {
+  main().catch((err) => {
+    console.error(err.message);
+    process.exit(1);
+  });
+}
+
+module.exports = { findUnlistedCollisions, KNOWN_PREFIX_COLLISIONS };

@@ -160,6 +160,38 @@ export function mealRedeemed(userId: string, hotelName: string, amount: number):
 }
 
 // ---------------------------------------------------------------------------
+// Expiry of a meal pass that was never collected. Two audiences, because the
+// money and the food are different problems: the student gets their hold back,
+// the hotel learns a prepared meal was never picked up (and is not paid for it).
+// ---------------------------------------------------------------------------
+
+export function mealPassExpired(userId: string, amount: number, orderId: string): void {
+  send({
+    userId,
+    type: "meal_pass_expired",
+    title: "Meal pass expired",
+    body: `Your ${formatKsh(amount)} meal pass was never scanned, so the money is back on your plan.`,
+    deepLink: "/student/home",
+    category: "wallet_alerts",
+    dedupeKey: `meal_pass_expired:${orderId}`,
+  });
+}
+
+export function hotelOrderExpired(hotelId: string, amount: number, orderId: string): void {
+  void notifyHotelStaff(hotelId, ({ userId, isOwner }) => ({
+    userId,
+    type: "hotel_order_expired",
+    title: "Prepared meal not collected",
+    body: isOwner
+      ? `A ${formatKsh(amount)} meal you prepared was never scanned. The pass expired and the money was returned to the student.`
+      : "A prepared meal was never scanned — the pass expired.",
+    deepLink: isOwner ? "/hotel-owner/orders" : "/hotel-staff/orders",
+    category: "payment_updates",
+    dedupeKey: `hotel_order_expired:${orderId}`,
+  }));
+}
+
+// ---------------------------------------------------------------------------
 // HOTEL — notifies the hotel's ACTIVE team (owner + active staff), never the
 // student's own name/identity, per the "do not expose student private
 // information unnecessarily" rule.
