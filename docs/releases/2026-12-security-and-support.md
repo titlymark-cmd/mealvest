@@ -18,16 +18,11 @@
 
 This release does three things.
 
-1. It fixes 19 security issues found in a review of login, money flows and
-   access control. The most serious sat in the University Ambassador command
-   centre, where team members could grant themselves permissions, and in the
-   public voting page, which allowed unlimited SMS sends and unlimited code
-   guessing.
-2. It adds student Help & support: a ticket system inside the app, a central
-   queue for staff, and a customer care desk per university.
-3. It adds a least-privilege support team: a new support_agent role that
-   reaches the ticket queue and nothing else, plus an Admin → Support team
-   screen for creating and disabling those logins.
+| What | Detail |
+|---|---|
+| Fixes 19 security issues | Found in a review of login, money flows and access control. The most serious sat in the University Ambassador command centre, where team members could grant themselves permissions, and in the public voting page, which allowed unlimited SMS sends and unlimited code guessing |
+| Adds student Help & support | A ticket system inside the app, a central queue for staff, and a customer care desk per university |
+| Adds a least-privilege support team | A new `support_agent` role that reaches the ticket queue and nothing else, plus an Admin → Support team screen for creating and disabling those logins |
 
 | Area | Before | After | Main change |
 |---|---|---|---|
@@ -42,19 +37,14 @@ The grades are the team's own judgement, not a certification.
 
 A five minute walkthrough for the team meeting.
 
-1. Open /help from the footer link, without signing in. The page explains the
-   in-app route for support and warns that support never asks for a PIN.
-2. Sign in as a student, open Profile → Help & support, choose Report a problem
-   and create a ticket. It gets an MV- number.
-3. Sign in as a support agent, or as an admin, and open /support/queue. The new
-   ticket is there. Reply to it, add an internal note, change its priority.
-4. Back as the student, the in-app notification arrives. Reply, then mark it
-   fixed and rate the help.
-5. With the support agent session still open, go to /admin/home directly. The
-   API refuses it with a 403, so the screen is blocked rather than merely
-   hidden.
-6. Sign in as admin, open /admin/support-agents, create an agent, then switch
-   that agent off. The disabled agent is refused on their next request.
+| # | What you do | What it proves |
+|---|---|---|
+| 1 | Open /help from the footer link, without signing in | The page explains the in-app route for support and warns that support never asks for a PIN |
+| 2 | Sign in as a student, open Profile → Help & support, choose **Report a problem**, create a ticket | The ticket gets an `MV-` number |
+| 3 | Sign in as a support agent or an admin, open /support/queue, reply, add an internal note, change the priority | The queue is shared and the tools work |
+| 4 | Back as the student: read the notification, reply, mark it fixed, rate the help | Replies reach the student in-app |
+| 5 | With the agent session open, go to /admin/home directly | The API refuses it with a 403, so the screen is blocked rather than merely hidden |
+| 6 | Sign in as admin, open /admin/support-agents, create an agent, then switch it off, then use that agent's session | A disabled agent is refused on their next request |
 
 The demo accounts come from the seed commands in docs/roles-and-access.md. Do
 not put real staff details into a demo.
@@ -159,57 +149,27 @@ content security policy.
 
 ### Order matters
 
-1. Run the migrations first.
-
-   ```bash
-   cd server
-   npm run migrate
-   ```
-
-   This applies 059selfServiceSupport.sql, 060securityHardening.sql and
-   061_supportAgents.sql. The order code depends on the per-student idempotency
-   index from 060, and the support desk and agent accounts need 061.
-
-2. Check the production secrets. JWT_ACCESS_SECRET and QR_SIGNING_SECRET must be
-   at least 32 characters or the server will not start.
-
-   ```bash
-   node -e "console.log(require('crypto').randomBytes(48).toString('base64'))"
-   ```
-
-   Changing JWT_ACCESS_SECRET signs everyone out once. Changing
-   QR_SIGNING_SECRET invalidates open meal passes, so do it at a quiet time.
-
-3. Check Row Level Security.
-
-   ```bash
-   cd server
-   npm run check:rls
-   ```
-
-4. Create the first support account. Admin → Support team does this in the UI,
-   and the command line exists for the very first login.
-
-   ```bash
-   npm run seed:support-agent -- "Agent Name" agent@mealvest.app 0712345679 "strong-password"
-   ```
-
-5. Tell students and ambassadors what changed. Withdrawals now only go to
-   numbers on the student profile, team members now act only within their own
-   department, and Help & support lives under Profile and at /help before
-   signing in.
+| # | Step | Command | Why the order matters |
+|---|---|---|---|
+| 1 | Run the migrations first | `cd server && npm run migrate` | Applies 059selfServiceSupport.sql, 060securityHardening.sql and 061_supportAgents.sql. The order code depends on the per-student idempotency index from 060, and the support desk and agent accounts need 061 |
+| 2 | Check the production secrets | `node -e "console.log(require('crypto').randomBytes(48).toString('base64'))"` | `JWT_ACCESS_SECRET` and `QR_SIGNING_SECRET` must be at least 32 characters or the server will not start. Changing the JWT secret signs everyone out once; changing the QR secret invalidates open meal passes, so do it at a quiet time |
+| 3 | Check Row Level Security | `cd server && npm run check:rls` | Confirms the grants the release relies on |
+| 4 | Create the first support account | `npm run seed:support-agent -- "Agent Name" agent@mealvest.app 0712345679 "strong-password"` | Admin → Support team does this in the UI; the command line exists for the very first login |
+| 5 | Tell students and ambassadors what changed | — | Withdrawals now only go to numbers on the student profile, team members act only within their own department, and Help & support lives under Profile and at /help before signing in |
 
 ### Demo data never reaches the shared database
 
 The team develops against a shared Supabase database, so the demo seeder in
-server/scripts/seedDemoData.js is now guarded at runtime. It exits with status 1
-when NODE_ENV is production, before it connects. It exits with status 1 and
-prints the host when DATABASE_URL points anywhere other than localhost, 127.0.0.1
-or ::1. It exits with status 1 when DATABASE_URL is missing or cannot be parsed.
-A throwaway remote database is still possible, but only with an explicit
---allow-remote flag.
+`server/scripts/seedDemoData.js` is guarded at runtime.
 
-Ignoring the file in .gitignore would not have solved this. The script is
+| Situation | Result |
+|---|---|
+| NODE_ENV is production | Exits 1 before connecting |
+| DATABASE_URL points anywhere other than localhost, 127.0.0.1 or ::1 | Exits 1 and prints the host |
+| DATABASE_URL is missing or cannot be parsed | Exits 1 |
+| A throwaway remote database | Allowed, but only with an explicit `--allow-remote` flag |
+
+Ignoring the file in `.gitignore` would not have solved this. The script is
 already tracked, so the rule has no effect and every clone still receives it. The
 failure mode is running the seeder against the shared database, so the guard
 belongs in the script.
