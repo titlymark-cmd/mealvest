@@ -108,7 +108,7 @@ export function auditAdminMutations(req: AuthedRequest, res: Response, next: Nex
     const entry: AuditEntry = {
       actorUserId: req.user?.id ?? null,
       actorRole: req.user?.role ?? null,
-      action: `admin:${req.method} ${baseUrl}${routePath}`,
+      action: `${req.user?.role === "support_agent" ? "support" : "admin"}:${req.method} ${baseUrl}${routePath}`,
       targetType: targetKey ? targetKey.replace(/Id$/, "") : null,
       targetId: targetKey ? String(params[targetKey]).slice(0, 100) : null,
       outcome: outcomeFor(res.statusCode),

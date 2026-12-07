@@ -1,267 +1,230 @@
-# Mealvest — Vercel + Supabase + Paystack Deployment
+# MEALVEST deployment: Vercel, Supabase, Paystack and Cyzora
 
-Netlify has been removed. This document reflects what's actually
-deployed: a single Vercel project serving both the web-exported Expo
-frontend (static files) and the existing Express backend (wrapped,
-unchanged, as one Vercel serverless function via `api/index.ts`).
+This is what is actually deployed, and what each moving part needs. Netlify has
+been removed; `netlify.toml` and `netlify/` no longer exist.
+
+## Contents
+
+1. What is deployed
+2. Architecture as built
+3. What changed from the earlier Netlify setup
+4. Supabase
+5. Paystack
+6. Google authentication (optional)
+7. Environment variables
+8. Daily hotel payout scheduler
+9. Accessing each dashboard
+10. First real-money test
+11. Access still required
 
 ---
 
-## 1. Architecture, as actually built
+## 1. What is deployed
+
+| Piece | Where it runs | How it gets there |
+|---|---|---|
+| Web app | Same Vercel domain, static files | CRA build of `web/` into `web/build` |
+| API | Same Vercel domain, one serverless function | `api/index.ts` wraps the Express app from `server/src/app.ts` |
+| Database | Supabase Postgres | Plain `pg` over `DATABASE_URL` |
+| Money in | Paystack and Cyzora | Signed webhooks to `/api/webhooks/paystack` and `/api/webhooks/cyzora` |
+| Money out | Paystack transfers and Cyzora payouts | Daily scheduler, admin trigger, reconciliation |
+| Images | Supabase Storage | Its own HTTP API, Hotel image upload only |
+
+Supabase's own Auth and REST products are **not** used. The app has its own JWT
+sessions, and reaches Postgres over a plain `pg` connection like any other
+managed Postgres. Frontend and backend share one origin, so the deployed app has
+no CORS complexity.
+
+## 2. Architecture as built
 
 ```
 Phone / desktop browser
-  → https://<your-project>.vercel.app          (web-exported Expo app, static files)
-  → https://<your-project>.vercel.app/api/...  (rewritten to one Vercel serverless
-                                                  function wrapping the existing Express app)
-  → Supabase Postgres                           (DATABASE_URL, unchanged pg client —
-                                                  Supabase's own Auth product is NOT
-                                                  used; this app has its own JWT auth)
+  → https://<your-project>.vercel.app              web/build (static files)
+  → https://<your-project>.vercel.app/api/...      rewritten to one serverless
+                                                   function wrapping Express
+  → Supabase Postgres                              DATABASE_URL, plain pg client
 Paystack ← webhook → https://<your-project>.vercel.app/api/webhooks/paystack
+Cyzora   ← webhook → https://<your-project>.vercel.app/api/webhooks/cyzora
 ```
 
-Frontend and backend are the same site, same domain — no CORS
-complexity for the deployed app.
+## 3. What changed from the earlier Netlify setup
 
----
+| File | Change | Why |
+|---|---|---|
+| `api/index.ts` | New, replaces `netlify/functions/api.ts` | Exports `createApp()` directly. Vercel's Node runtime calls a plain `(req, res)` handler, and an Express app already is one, so no `serverless-http` adapter or path rewriting is needed |
+| `vercel.json` | New, replaces `netlify.toml` | Build command, output directory, `/api/*` rewrite to the function, SPA fallback, crons, headers |
+| Root `package.json` | `serverless-http` dropped | It was Netlify-specific |
+| `netlify.toml`, `netlify/` | Deleted | Superseded |
 
-## 2. What changed from the earlier Netlify setup
+The Express app in `server/` was not modified to suit either platform.
 
-- **`api/index.ts`** (new, replaces `netlify/functions/api.ts`) —
-  exports `createApp()` from `server/src/app.ts` directly. Vercel's
-  Node.js runtime calls a plain `(req, res)` handler, and an Express
-  app instance already *is* one — so unlike Netlify, no
-  `serverless-http` adapter or path-rewrite workaround is needed. The
-  Express app itself is still completely untouched.
-- **`vercel.json`** (new, replaces `netlify.toml`) — build command,
-  output directory, `/api/*` rewrite to the function, SPA fallback
-  for client-side navigation.
-- **Root `package.json`** — no longer needs `serverless-http`
-  (Netlify-specific); still orchestrates `server/` (installed so the
-  function bundler can resolve its dependencies, and type-checked as
-  a build-time safety net) and `app/` (built to a static web export).
-- **`netlify.toml` and `netlify/` deleted.**
+## 4. Supabase
 
-## 3. Supabase — already provisioned
+The project is region `us-east-1` on Postgres 17 with all 70 migrations applied.
+The schema is live and the tables start empty.
 
-A real Supabase Postgres project already exists for this app
-(created via the Supabase MCP integration, region `us-east-1`,
-Postgres 17) with all 27 migrations applied — the full schema is
-live, currently empty (0 rows). Supabase's own Auth/REST API is not
-used by this app at all; it's purely hosted Postgres reached over a
-plain `pg` connection, exactly like any other managed Postgres.
+| Step | What to do |
+|---|---|
+| 1 | Supabase dashboard → project → Project Settings → Database → Connection string |
+| 2 | Use **Transaction pooler mode, port 6543**, not the direct connection on 5432 |
+| 3 | Set that string as `DATABASE_URL` in Vercel → Project Settings → Environment Variables |
+| 4 | Never commit it, and never paste it into a chat or a ticket |
 
-To get the connection string:
+Why the pooler: Vercel spins up concurrent instances under load, each opening its
+own pool, and the direct connection has a hard limit a burst can exhaust. The
+pooler exists for exactly that pattern.
 
-1. Supabase dashboard → your project → Project Settings → Database →
-   Connection string.
-2. **Use "Transaction" pooler mode (port 6543), not the direct
-   connection (port 5432).** Vercel serverless functions can spin up
-   multiple concurrent instances under load, each potentially opening
-   its own connection pool — Supabase's direct connection has a hard
-   limit a burst of concurrent invocations can exhaust quickly; the
-   pooler is built for exactly this pattern.
-3. Set that connection string as `DATABASE_URL` **directly in
-   Vercel's environment variables** (Project Settings → Environment
-   Variables) — never in a committed file, never pasted into chat.
-   This is the one credential that has to come from you; nothing here
-   can fetch or construct it (Supabase never exposes the database
-   password over its management API, by design).
-4. Migrations are already applied. If you ever add a new migration
-   file locally, run it against this same project with:
-   ```bash
-   cd server
-   DATABASE_URL="<the same pooler connection string>" npm run migrate
-   ```
-   The migration runner's own bookkeeping table
-   (`public.schema_migrations`) was backfilled to match exactly what
-   was actually applied, so this stays idempotent going forward.
+Migrations are already applied. A new migration file is applied against the same
+project with:
 
-## 4. Paystack
-
-1. Dashboard (Test Mode) → Settings → API Keys & Webhooks → copy Test
-   Secret + Public keys.
-2. Set `PAYSTACK_SECRET_KEY` and `PAYSTACK_PUBLIC_KEY` **directly in
-   Vercel's environment variables** — same reasoning as `DATABASE_URL`
-   above. I do not have access to your Paystack account; there's no
-   integration connecting it to this session, so these two values can
-   only come from you, and the most secure way to hand them over is
-   Vercel's dashboard, not this chat.
-3. Once the first deploy is live, set the webhook URL in Paystack to:
-   `https://<your-project>.vercel.app/api/webhooks/paystack`
-4. `env.ts`'s live-key safety check still applies — a `sk_live_...`
-   key is refused unless `NODE_ENV=production`, so confirm that's set
-   in Vercel's environment variables before ever using a live key.
-
-## 5. Google Authentication (optional — can be added later)
-
-Not required for a first Paystack money test (email/password
-registration and login work standalone). When you're ready:
-
-1. Google Cloud Console → APIs & Services → Credentials → create a
-   Web application OAuth client (and iOS/Android clients if the
-   native app needs them).
-2. Add `https://<your-project>.vercel.app` to Authorized JavaScript
-   origins and redirect URIs on the Web client.
-3. Set `GOOGLE_CLIENT_IDS` (server, comma-separated) and the three
-   `EXPO_PUBLIC_GOOGLE_*_CLIENT_ID` values (client-side, baked into
-   the web build) in Vercel's environment variables.
-4. Until these are set, `/api/auth/google` returns a clear
-   `GOOGLE_AUTH_NOT_CONFIGURED` error rather than crashing the
-   server — everything else keeps working.
-
-## 6. Environment variables — where each one lives
-
-**Server-only secrets** (Vercel environment variables — never in
-`app/.env`, never committed):
-```
-DATABASE_URL=<supabase pooler connection string — from you, section 3>
-JWT_ACCESS_SECRET=<generated for you — see note below>
-QR_SIGNING_SECRET=<generated for you — see note below>
-PAYSTACK_SECRET_KEY=<test key for now — from you, section 4>
-PAYSTACK_CALLBACK_URL=<optional — see note below>
-PAYMENT_PROVIDER_DEFAULT=<paystack (default) or cyzora — which provider NEW payments/payouts use>
-CYZORA_SECRET_KEY=<sk_test_ for now — Cyzora dashboard → API Keys; sent as X-API-Key, server-only>
-CYZORA_WEBHOOK_SECRET=<whsec_ — Cyzora dashboard → Webhooks → the endpoint https://<your-project>.vercel.app/api/webhooks/cyzora>
-CYZORA_BASE_URL=https://api.cyzora.co.ke/api/v1
-APP_BASE_URL=https://<your-project>.vercel.app   # hosted-checkout callback/cancel URLs (must be https)
-GOOGLE_CLIENT_IDS=<optional — from you, section 5>
-SUPABASE_URL=https://wsfgwvmxyendrobapvsn.supabase.co
-SUPABASE_SERVICE_ROLE_KEY=<from you — see note below>
-NODE_ENV=production
-ALLOWED_ORIGINS=https://<your-project>.vercel.app
-CRON_SECRET=<long random secret shared by Vercel and any external scheduler>
-AUTO_PAYOUTS_ENABLED=false
+```bash
+cd server
+DATABASE_URL="<the same pooler connection string>" npm run migrate
 ```
 
-`PAYSTACK_CALLBACK_URL` is optional — when unset, the payment-initialize
-endpoints derive it from the incoming request's own protocol/host
-(this app serves frontend and API from one origin, so that's reliable
-for local/preview/production alike). Set it explicitly only if the app
-ever sits behind a proxy/CDN that doesn't forward `X-Forwarded-*`
-headers accurately.
+`schema_migrations` records what has run, so this stays idempotent. The runner
+also refuses to start if two migrations share a number prefix.
 
-`SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` back the hotel/meal
-**image upload** feature only (Supabase Storage's own HTTP API, not
-the JS SDK — everything else in this app still reaches Postgres over
-the plain `pg` connection above, unchanged). `SUPABASE_URL` is public
-info, already filled in above for the project this app uses.
-`SUPABASE_SERVICE_ROLE_KEY` is the one secret I cannot fetch (Supabase
-never exposes it over its management API, same reasoning as
-`DATABASE_URL`): Supabase dashboard → this project → Project Settings
-→ API → `service_role` key → paste it into Vercel's environment
-variables, never into a committed file or into chat. Until this is
-set, hotel image uploads return a clear "not configured" error rather
-than crashing — everything else keeps working, same pattern as an
-unconfigured Paystack/Google key above.
+## 5. Paystack
 
-`JWT_ACCESS_SECRET` and `QR_SIGNING_SECRET` are app-internal secrets
-(not tied to any external account) — I generated these with
-cryptographically secure randomness and set them directly as Vercel
-environment variables. They were never printed in chat and aren't
-stored anywhere in this repo.
+| Step | What to do |
+|---|---|
+| 1 | Dashboard (Test Mode) → Settings → API Keys & Webhooks → copy the test secret and public keys |
+| 2 | Set `PAYSTACK_SECRET_KEY` and `PAYSTACK_PUBLIC_KEY` in Vercel's environment variables |
+| 3 | After the first deploy, set the webhook URL to `https://<your-project>.vercel.app/api/webhooks/paystack` |
+| 4 | Before any live key, confirm `NODE_ENV=production` in Vercel |
 
-**Public/client-safe** (baked into the Expo web build — visible in
-the shipped JS bundle by nature, which is fine, they're not secrets):
+A `sk_live_...` key is refused unless `NODE_ENV=production`, so a live key can
+never be used by accident on a preview deployment.
+
+## 6. Google authentication (optional)
+
+Email and password registration works standalone, so this can wait.
+
+| Step | What to do |
+|---|---|
+| 1 | Google Cloud Console → APIs & Services → Credentials → create a Web application OAuth client |
+| 2 | Add `https://<your-project>.vercel.app` to Authorized JavaScript origins and redirect URIs |
+| 3 | Set `GOOGLE_CLIENT_IDS` (server, comma-separated) and `REACT_APP_GOOGLE_WEB_CLIENT_ID` (web build) |
+| 4 | Until they are set, `/api/auth/google` returns `GOOGLE_AUTH_NOT_CONFIGURED` and everything else keeps working |
+
+## 7. Environment variables
+
+### Server only (Vercel environment variables; never in `server/.env` on a server, never committed)
+
+| Variable | Purpose | Where it comes from |
+|---|---|---|
+| `DATABASE_URL` | Postgres connection | Supabase, section 4 |
+| `JWT_ACCESS_SECRET` | Signs access tokens, at least 32 characters | Generated, app-internal |
+| `QR_SIGNING_SECRET` | Signs QR meal passes, at least 32 characters | Generated, app-internal |
+| `APP_BASE_URL` | Hosted-checkout callback and cancel URLs, must be https | Your domain |
+| `ALLOWED_ORIGINS` | Web origins allowed to call the API | Your domain |
+| `NODE_ENV` | `production` on Vercel | You |
+| `CRON_SECRET` | Long random secret shared with the scheduler | Generated |
+| `PAYSTACK_SECRET_KEY` | Paystack API and webhook verification | Paystack dashboard |
+| `PAYSTACK_CALLBACK_URL` | Optional override for the payment callback URL | Derived from the request when unset |
+| `PAYMENT_PROVIDER_DEFAULT` | `paystack` or `cyzora`, for **new** payments and payouts | You |
+| `CYZORA_SECRET_KEY` | Cyzora API key, sent as `X-API-Key` | Cyzora dashboard → API Keys |
+| `CYZORA_WEBHOOK_SECRET` | `whsec_` for `/api/webhooks/cyzora` | Cyzora dashboard → Webhooks |
+| `CYZORA_BASE_URL` | `https://api.cyzora.co.ke/api/v1` | Fixed |
+| `SUPABASE_URL` | Hosts hotel and meal images | Supabase, public information |
+| `SUPABASE_SERVICE_ROLE_KEY` | Writes to Supabase Storage | Supabase → Project Settings → API → `service_role` |
+| `GOOGLE_CLIENT_IDS` | Optional Google sign-in audience | Google Cloud Console |
+| `AUTO_PAYOUTS_ENABLED` | Master switch for scheduled payouts | You, see section 8 |
+
+### Public and client-safe (baked into the web bundle, not secrets)
+
+| Variable | Notes |
+|---|---|
+| `REACT_APP_API_BASE_URL` | Leave **empty** in production: calls go to same-origin `/api/...` |
+| `REACT_APP_GOOGLE_WEB_CLIENT_ID` | Same client ID as the server audience |
+| `REACT_APP_FIREBASE_*` | Web push configuration |
+| `PAYSTACK_PUBLIC_KEY` | Public by design |
+
+### Never in the client or the repo
+
+`PAYSTACK_SECRET_KEY`, `CYZORA_SECRET_KEY`, `CYZORA_WEBHOOK_SECRET`,
+`DATABASE_URL`, `JWT_ACCESS_SECRET`, `QR_SIGNING_SECRET`,
+`SUPABASE_SERVICE_ROLE_KEY`. An unconfigured optional provider degrades to a
+clear "not configured" error rather than a crash, so a missing key never takes
+the app down.
+
+### Cyzora checklist
+
+| Item | Detail |
+|---|---|
+| API key | Test key first |
+| Webhook endpoint | `https://<your-project>.vercel.app/api/webhooks/cyzora`, with its `whsec_` secret |
+| Allowed redirect domain | Add the frontend domain if the account restricts them |
+| Live payouts | The business must be verified on Cyzora's side |
+| Public key | Not needed anywhere: the server creates hosted-checkout sessions itself |
+
+The full walkthrough is in TESTING.md, "Cyzora integration test checklist".
+
+## 8. Daily hotel payout scheduler
+
+The daily payout scheduler runs through GitHub Actions, not Vercel crons, because
+the current Vercel plan does not cover five schedules. Vercel crons cover only
+`/api/cron/meal-reminders` and `/api/cron/reconcile`.
+
+| Link in the chain | Detail |
+|---|---|
+| Trigger | GitHub Actions |
+| Call | `https://<production-domain>/api/cron/daily-payouts` |
+| Auth | `Authorization: Bearer <CRON_SECRET>` |
+| Handler | `runDailyPayouts()` → shared payout execution service → provider |
+| Window | Hotels are checked after their configured Africa/Nairobi `payout_time` |
+| Minimum | A KES 40 balance carries forward when unmet |
+| Fee | New redemptions use the fixed 10 percent payout fee; provider transfer fees are separate |
+
+`AUTO_PAYOUTS_ENABLED=true` only after the payout provider, its webhook and
+reconciliation have been verified outside production. See
+`server/AUTOMATED_PAYOUTS.md` for the lifecycle and retry safeguards.
+
+## 9. Accessing each dashboard
+
+Every route is gated server-side by `requireAuth` + `requireRole(...)` (see
+`server/src/middleware/auth.ts` and each `*.routes.ts`), so this section is about
+reaching each role, not about building checks.
+
+| Role | How it is created | Starting status |
+|---|---|---|
+| Student | `/api/auth/register/student`, or the sign-up screen | `active` |
+| Hotel owner, self-service | `/api/auth/register/hotel` | `pending_verification` until an admin verifies |
+| Hotel owner, admin-created | `POST /api/admin/hotels` | `active` immediately |
+| Support agent | Admin → Support team, or `npm run seed:support-agent` | `active` |
+| University ambassador | `npm run seed:ambassador` | `active` |
+| Admin (`mealvest_admin`) | No API route exists, by design: database only (below) | `active` |
+
+There is deliberately no self-registration route for an admin. The only way to
+create one is directly against the database:
+
+```bash
+cd server
+DATABASE_URL="<your real pooler connection string>" \
+  npm run seed:admin -- "Your Name" you@example.com 0712345678 "a-strong-password"
 ```
-EXPO_PUBLIC_API_BASE_URL=          # leave EMPTY — same-origin now, calls go to /api/... on the same domain
-EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID=
-EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID=
-EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID=
-GOOGLE_MAPS_API_KEY=
-PAYSTACK_PUBLIC_KEY=               # public key is meant to be client-visible; this is normal for Paystack
-```
 
-**Never put `PAYSTACK_SECRET_KEY`, `CYZORA_SECRET_KEY`,
-`CYZORA_WEBHOOK_SECRET`, `DATABASE_URL`, `JWT_ACCESS_SECRET`, or
-`QR_SIGNING_SECRET` in anything under `app/` or `web/`** — those stay
-server-only. Cyzora's `pk_…` public key is not needed anywhere in this
-app (the server creates hosted-checkout sessions itself).
+That is the actual security boundary for the admin role, not just a permission
+check. Once a role has credentials, `POST /api/auth/login` with
+`{"identifier": "<email or phone>", "password": "..."}` returns an access token,
+and `AuthContext` routes the session to the right role stack from the token's
+role claim.
 
-Cyzora dashboard checklist (see TESTING.md "Cyzora integration test
-checklist" for the full walkthrough): API key (test first), webhook
-endpoint `https://<your-project>.vercel.app/api/webhooks/cyzora` with
-its `whsec_` secret, and the frontend domain added as an allowed
-redirect domain if your account restricts them. Live payouts also need
-the business verified on Cyzora's side.
+## 10. First real-money test
 
-### Daily hotel payout scheduler
+| Stage | Needs | What it proves |
+|---|---|---|
+| 1 | Nothing | Registration and login per role, hotel and menu browsing, the terms flow, RBAC (a student hitting hotel or admin routes gets 403) |
+| 2 | Paystack test keys | The full payment → webhook → budget funding loop, using test cards and mobile money numbers |
+| 3 | Your decision | Switching to live keys. Only after stage 2 has succeeded and the webhook has fired on the deployed URL |
+| 4 | A live deployment | The Supabase pooler stays stable under concurrent requests, and QR redemption idempotency blocks a double scan on the deployed function, not only locally |
 
-The daily hotel payout scheduler runs through GitHub Actions, not Vercel's cron system:
+## 11. Access still required
 
-GitHub Actions → `https://<production-domain>/api/cron/daily-payouts` → `Authorization: Bearer <CRON_SECRET>` → `runDailyPayouts()` → shared payout execution service → provider.
-
-Set `CRON_SECRET` as a server environment variable in Vercel; the GitHub Action sends it as the bearer token. For local or sandbox testing, the same secret can be used in a curl call or a test harness. Never put this value in the frontend or commit it to the repository.
-
-Set `AUTO_PAYOUTS_ENABLED=true` only after the active payout provider, its webhook, and reconciliation flow have been verified in a non-production test. The scheduler checks hotels after their configured Africa/Nairobi payout time; the KSh 40 minimum balance carries forward when unmet. New redeemed meals use the fixed 10% payout fee; provider transfer fees are separate. See `server/AUTOMATED_PAYOUTS.md` for lifecycle and retry safeguards.
-
-## 7. Accessing each dashboard securely
-
-Role-based access control is already fully built — every route is
-gated server-side by `requireAuth` + `requireRole(...)` (see
-`server/src/middleware/auth.ts` and each `*.routes.ts` file), so this
-is about how to actually reach each one, not something that needs
-building:
-
-- **Student** — register at `/api/auth/register/student` (or through
-  the app's sign-up screen once deployed). No approval needed;
-  `account_status` starts `active`.
-- **Hotel owner (self-service)** — register at
-  `/api/auth/register/hotel`; `account_status` starts
-  `pending_verification` until an admin reviews it (there's currently
-  no admin-approval *UI* — that's still a known gap, see README "What's
-  still NOT here yet").
-- **Hotel owner (admin-created, instant-active)** — an admin can
-  create an already-active hotel account directly via
-  `POST /api/admin/hotels` (see `admin.controller.ts createHotel`).
-- **Admin (`mealvest_admin`)** — deliberately has **no** self-registration
-  route anywhere in the API, by design. The only way to create one is
-  directly against the database:
-  ```bash
-  cd server
-  DATABASE_URL="<your real pooler connection string>" \
-    npm run seed:admin -- "Your Name" you@example.com 0712345678 "a-strong-password"
-  ```
-  Run this from your own machine (or this session, if you paste the
-  connection string somewhere I can use it once), never as a public
-  API endpoint — that's the actual security boundary for the admin
-  role, not just a permission check.
-
-Once you have credentials for each role, `POST /api/auth/login` with
-`{"identifier": "<email or phone>", "password": "..."}` returns an
-access token; the app's `AuthContext` handles routing you to the
-correct role stack automatically based on the token's role claim.
-
-## 8. First real-money test — staged, per your requirement
-
-1. **No money needed**: register/login for each role, browse
-   hotels/menus, terms disclaimer flow, RBAC checks (student hitting
-   hotel/admin routes → 403).
-2. **Paystack TEST mode**: full payment → webhook → budget-funding
-   loop, using Paystack's test card/mobile money numbers. No real
-   money moves. This is the step to do first.
-3. **Requires your decision, not a technical step**: switching
-   `PAYSTACK_SECRET_KEY`/`PAYSTACK_PUBLIC_KEY` to live keys. Do this
-   only after step 2 has succeeded at least once and you've manually
-   confirmed the webhook fires correctly on the deployed URL.
-4. Before any real money: confirm the Supabase pooler connection is
-   stable under a few concurrent test requests, and confirm the QR
-   redemption idempotency check actually blocks a double-scan on the
-   deployed function (not just locally) — both are things only the
-   deployed environment can truly confirm.
-
-## 9. What I could NOT do myself
-
-- **Push this repo's latest commits to GitHub** — the Claude GitHub
-  App doesn't currently have access to `titlymark-cmd/mealvest`. Fix:
-  https://github.com/apps/claude/installations/select_target (select
-  `mealvest`), then ask me to retry.
-- **Create the Vercel project and deploy** — needs the GitHub push
-  above to land first (Vercel deploys from the pushed commit), plus
-  Vercel's own GitHub App needs access to this repo (a separate grant
-  from Claude's).
-- **Fetch or generate `DATABASE_URL`, `PAYSTACK_SECRET_KEY`, or
-  `PAYSTACK_PUBLIC_KEY`** — these come from accounts I don't have
-  credentials for (Supabase never exposes the DB password over its
-  API by design; there is no Paystack integration connected to this
-  session at all).
+| Task | Blocker |
+|---|---|
+| Push to GitHub | The Claude GitHub App needs access to the repository |
+| Create the Vercel project and deploy | Needs the push above, plus Vercel's own GitHub App grant |
+| `DATABASE_URL`, `PAYSTACK_SECRET_KEY`, `PAYSTACK_PUBLIC_KEY` | They come from accounts with their own credentials. Supabase never exposes the database password over its API by design |
+| `SUPABASE_SERVICE_ROLE_KEY` | Same reasoning; image uploads stay disabled until it is set |

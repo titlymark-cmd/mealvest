@@ -28,6 +28,24 @@ function assertDepartmentAccess(scope: { role: string; department?: string; isCe
   }
 }
 
+/**
+ * Team members may only change their own department's data. Ambassadors,
+ * central admins and the leadership department manage everything in their
+ * university (security review: team members could previously call every
+ * mutation, including editing their own status and permissions).
+ */
+function assertManager(scope: { role: string; department?: string; isCentralAdmin: boolean }) {
+  if (scope.isCentralAdmin || scope.role === "university_ambassador") return;
+  if (scope.role === "team_member" && scope.department === "leadership") return;
+  throw new ApiError(403, "FORBIDDEN", "Only your ambassador or the leadership team can do this.");
+}
+
+/** Team membership and permissions: ambassador or central admin only. */
+function assertAmbassadorOrAdmin(scope: { role: string; isCentralAdmin: boolean }) {
+  if (scope.isCentralAdmin || scope.role === "university_ambassador") return;
+  throw new ApiError(403, "FORBIDDEN", "Only the university ambassador can manage the team.");
+}
+
 export async function getMe(req: AuthedRequest, res: Response, next: NextFunction) {
   try {
     const scope = await ambassadorService.resolveUniversityScope(
@@ -145,6 +163,7 @@ export async function updateCampaign(req: AuthedRequest, res: Response, next: Ne
       req.user!,
       req.query.universityId as string | undefined
     );
+    assertDepartmentAccess(scope, "marketing");
     await ambassadorService.updateMarketingCampaign(req.params.id, scope.universityId, parsed.data);
     res.json({ ok: true });
   } catch (err) {
@@ -162,7 +181,8 @@ export async function submitCampaignPerformance(req: AuthedRequest, res: Respons
       req.user!,
       req.query.universityId as string | undefined
     );
-    await ambassadorService.recordCampaignPerformance(req.params.id, req.user!.id, parsed.data);
+    assertDepartmentAccess(scope, "marketing");
+    await ambassadorService.recordCampaignPerformance(req.params.id, scope.universityId, req.user!.id, parsed.data);
 
     await ambassadorService.logActivity(
       scope.universityId,
@@ -201,6 +221,7 @@ export async function createHotelLead(req: AuthedRequest, res: Response, next: N
       throw new ApiError(400, "VALIDATION_FAILED", parsed.error.issues[0]?.message || "Invalid input.");
     }
     const scope = await ambassadorService.resolveUniversityScope(req.user!, parsed.data.universityId);
+    assertDepartmentAccess(scope, "hotels");
     const created = await ambassadorService.createHotelLead(scope.universityId, parsed.data);
 
     await ambassadorService.logActivity(
@@ -230,6 +251,7 @@ export async function updateHotelLead(req: AuthedRequest, res: Response, next: N
       req.user!,
       req.query.universityId as string | undefined
     );
+    assertDepartmentAccess(scope, "hotels");
     await ambassadorService.updateHotelLead(req.params.id, scope.universityId, parsed.data);
 
     if (parsed.data.stage) {
@@ -276,6 +298,7 @@ export async function createSupportTicket(req: AuthedRequest, res: Response, nex
       throw new ApiError(400, "VALIDATION_FAILED", parsed.error.issues[0]?.message || "Invalid input.");
     }
     const scope = await ambassadorService.resolveUniversityScope(req.user!, parsed.data.universityId);
+    assertDepartmentAccess(scope, "customer_care");
     const created = await ambassadorService.createSupportTicket(scope.universityId, parsed.data);
 
     await ambassadorService.logActivity(
@@ -318,6 +341,7 @@ export async function addTicketMessage(req: AuthedRequest, res: Response, next: 
       req.user!,
       req.query.universityId as string | undefined
     );
+    assertDepartmentAccess(scope, "customer_care");
     await ambassadorService.addTicketMessage(
       req.params.id,
       scope.universityId,
@@ -341,6 +365,7 @@ export async function updateSupportTicket(req: AuthedRequest, res: Response, nex
       req.user!,
       req.query.universityId as string | undefined
     );
+    assertDepartmentAccess(scope, "customer_care");
     await ambassadorService.updateSupportTicket(req.params.id, scope.universityId, parsed.data);
 
     if (parsed.data.escalatedToAdmin) {
@@ -382,6 +407,7 @@ export async function addTeamMember(req: AuthedRequest, res: Response, next: Nex
       throw new ApiError(400, "VALIDATION_FAILED", parsed.error.issues[0]?.message || "Invalid input.");
     }
     const scope = await ambassadorService.resolveUniversityScope(req.user!, parsed.data.universityId);
+    assertAmbassadorOrAdmin(scope);
     const created = await ambassadorService.addTeamMember(scope.universityId, parsed.data);
 
     await ambassadorService.logActivity(
@@ -411,6 +437,7 @@ export async function updateTeamMember(req: AuthedRequest, res: Response, next: 
       req.user!,
       req.query.universityId as string | undefined
     );
+    assertAmbassadorOrAdmin(scope);
     await ambassadorService.updateTeamMember(req.params.id, scope.universityId, parsed.data);
     res.json({ ok: true });
   } catch (err) {
@@ -438,6 +465,7 @@ export async function createTask(req: AuthedRequest, res: Response, next: NextFu
       throw new ApiError(400, "VALIDATION_FAILED", parsed.error.issues[0]?.message || "Invalid input.");
     }
     const scope = await ambassadorService.resolveUniversityScope(req.user!, parsed.data.universityId);
+    assertManager(scope);
     const created = await ambassadorService.createTeamTask(scope.universityId, req.user!.id, parsed.data);
 
     await ambassadorService.logActivity(
@@ -467,6 +495,13 @@ export async function updateTask(req: AuthedRequest, res: Response, next: NextFu
       req.user!,
       req.query.universityId as string | undefined
     );
+    if (scope.role === "team_member" && scope.department !== "leadership") {
+      // Non-leadership members may only progress tasks assigned to them.
+      if (parsed.data.priority !== undefined || parsed.data.assignedTo !== undefined) {
+        throw new ApiError(403, "FORBIDDEN", "Only your ambassador or the leadership team can reassign or reprioritise tasks.");
+      }
+      await ambassadorService.assertTaskAssignedToUser(req.params.id, scope.universityId, req.user!.id);
+    }
     await ambassadorService.updateTeamTask(req.params.id, scope.universityId, parsed.data);
     res.json({ ok: true });
   } catch (err) {
@@ -494,6 +529,7 @@ export async function generateReport(req: AuthedRequest, res: Response, next: Ne
       throw new ApiError(400, "VALIDATION_FAILED", parsed.error.issues[0]?.message || "Invalid input.");
     }
     const scope = await ambassadorService.resolveUniversityScope(req.user!, parsed.data.universityId);
+    assertManager(scope);
     const created = await ambassadorService.generateUniversityReport(
       scope.universityId,
       req.user!.id,
@@ -525,6 +561,7 @@ export async function submitReportToAdmin(req: AuthedRequest, res: Response, nex
       req.user!,
       req.query.universityId as string | undefined
     );
+    assertManager(scope);
     await ambassadorService.submitReportToAdmin(req.params.id, scope.universityId);
 
     await ambassadorService.logActivity(
@@ -564,6 +601,10 @@ export async function createAnnouncement(req: AuthedRequest, res: Response, next
       throw new ApiError(400, "VALIDATION_FAILED", parsed.error.issues[0]?.message || "Invalid input.");
     }
     const scope = await ambassadorService.resolveUniversityScope(req.user!, parsed.data.universityId);
+    assertManager(scope);
+    if (parsed.data.targetType === "central" && !scope.isCentralAdmin) {
+      throw new ApiError(403, "FORBIDDEN", "Only central administrators can post central announcements.");
+    }
     const created = await ambassadorService.createUniversityAnnouncement(
       scope.universityId,
       req.user!.id,

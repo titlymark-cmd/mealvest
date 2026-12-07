@@ -175,6 +175,7 @@ function PaymentsPolicy() {
         items={[
           "\"Savings\" means whatever is still unspent when your plan period ends: that day's unused credit, all rollover you carried forward, and any amount you moved to a later day.",
           "Savings are locked until your plan's end date. From that date you can request a withdrawal to an M-Pesa number from your dashboard.",
+          "For your safety, savings can only be sent to the phone or alternate number on your profile, and withdrawals pause for 48 hours after you change either number. You can't withdraw while a meal pass is waiting to be scanned.",
           <>
             <strong>MEALVEST keeps a withdrawal fee of 10% of the savings withdrawn.</strong> You receive the remaining 90%. The
             exact shilling amounts are shown to you before you confirm, and the fee percentage in force on that day is
@@ -206,6 +207,7 @@ function PrivacyPolicy() {
           "Payment details: the M-Pesa number you pay from or withdraw to, payment references and outcomes. MEALVEST never sees or stores your M-Pesa PIN.",
           "Usage: plans, orders, QR redemptions, reviews, device tokens for notifications you opt into, and approximate location only when you ask for nearby hotels.",
           "If you sign in with Google, we receive your name, email and Google account identifier from Google.",
+          "Support requests: what you write to support, the order you link to it, and the screen you raised it from.",
         ]}
       />
       <H>2. How we use it</H>
@@ -214,6 +216,7 @@ function PrivacyPolicy() {
           "To run your plan, orders and payouts; to show hotels the orders they must serve; to send the notifications you turn on; and to prevent fraud and duplicate payments.",
           "Hotel partners see only what they need to serve you: your order, its meal pass status and your first name. They do not see your phone number, email, balance or other hotels' data.",
           "Students see only their own plans, payments, orders and savings. MEALVEST administrators can see payment and payout records to operate the service.",
+          "Support requests are read by MEALVEST administrators and, if your account is linked to a university, by that university's MEALVEST customer care team. They see your name and contact details so they can help you.",
         ]}
       />
       <H>3. Who we share it with</H>

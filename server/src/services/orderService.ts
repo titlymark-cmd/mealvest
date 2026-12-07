@@ -1,6 +1,6 @@
 import { pool } from "../config/db";
 import { ApiError } from "../middleware/errorHandler";
-import { reserveFromBudgetInTx, settleReservationInTx, releaseReservationInTx } from "./budgetService";
+import { reserveFromBudgetInTx, settleReservationInTx, releaseReservationInTx, assertPlanOpenForSpending, reservationSweepTtls } from "./budgetService";
 import { generateOrderQrPayload, verifyOrderQrPayload } from "../lib/qr";
 import * as notificationEvents from "./notificationEvents";
 import { splitOrderAmount } from "../lib/hotelCommission";
@@ -16,9 +16,14 @@ interface PricedLine extends CartLine {
   lineTotal: number;
 }
 
-function reservationExpired(order: { reserved_at?: string | Date | null }): boolean {
+function reservationExpired(order: { status?: string; reserved_at?: string | Date | null }): boolean {
   if (!order.reserved_at) return false;
-  const ttlMinutes = Number(process.env.ORDER_HOLD_TTL_MINUTES) || 30;
+  // The redemption window has to match the sweep that releases the hold, or a
+  // pass could be unsweepable and unscanable at the same time: the hotel would
+  // have cooked and be paid for nothing. A ready pass therefore expires on the
+  // ready clock, not the unscanned one.
+  const { paidTtlMinutes, readyTtlMinutes } = reservationSweepTtls();
+  const ttlMinutes = order.status === "ready" ? readyTtlMinutes : paidTtlMinutes;
   return new Date(order.reserved_at).getTime() < Date.now() - ttlMinutes * 60 * 1000;
 }
 
@@ -84,7 +89,12 @@ export async function createOrder(params: {
   idempotencyKey?: string;
 }) {
   if (params.idempotencyKey) {
-    const existing = await pool.query("SELECT * FROM orders WHERE idempotency_key = $1", [params.idempotencyKey]);
+    // Keys are scoped per student (migration 060), so another user's key can
+    // never collide with or reveal this one.
+    const existing = await pool.query("SELECT * FROM orders WHERE user_id = $1 AND idempotency_key = $2", [
+      params.userId,
+      params.idempotencyKey,
+    ]);
     if (existing.rows.length > 0) {
       const order = existing.rows[0];
       if (order.user_id !== params.userId) {
@@ -96,10 +106,15 @@ export async function createOrder(params: {
 
   const { pricedLines, amount } = await priceCart(params.hotelId, params.lines);
 
+  // A finished plan period is refused here as well as at the till, so a student
+  // is not walked through a cart and a payment screen for a meal they cannot
+  // fund. The money path re-checks under the budget row lock.
+  await assertPlanOpenForSpending(params.userId);
+
   const result = await pool.query(
     `INSERT INTO orders (user_id, hotel_id, items, amount, status, idempotency_key)
      VALUES ($1, $2, $3, $4, 'pending_payment', $5)
-     ON CONFLICT (idempotency_key) WHERE idempotency_key IS NOT NULL
+     ON CONFLICT (user_id, idempotency_key) WHERE idempotency_key IS NOT NULL
      DO UPDATE SET idempotency_key = orders.idempotency_key
      RETURNING *`,
     [params.userId, params.hotelId, JSON.stringify(pricedLines), amount, params.idempotencyKey ?? null]

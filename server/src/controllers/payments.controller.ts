@@ -24,8 +24,8 @@ import {
 } from "../services/paymentService";
 import { verifyTransactionRow } from "../services/paymentVerification";
 import { getActiveBudget, getWithdrawalFeePercent } from "../services/budgetService";
-import { getPayoutByReference } from "../models/hotelPayoutModel";
-import { verifyPayout, applyCyzoraPayoutWebhook } from "../services/hotelPayoutService";
+import { getPayoutByProviderId, getPayoutByReference } from "../models/hotelPayoutModel";
+import { verifyPayout } from "../services/hotelPayoutService";
 import { pool } from "../config/db";
 import { applyCyzoraWithdrawalWebhook, applyPaystackWithdrawalWebhook } from "../services/studentPayoutService";
 
@@ -540,7 +540,8 @@ export async function cyzoraWebhook(req: Request, res: Response) {
   } catch (err) {
     const status = err instanceof ApiError ? err.status : 401;
     console.warn("Cyzora webhook rejected:", (err as Error).message);
-    return webhookResponse(res, status, { error: (err as Error).message });
+    // Don't tell unauthenticated callers why (it used to reveal server config).
+    return webhookResponse(res, status, { error: status === 401 ? "invalid signature" : "rejected" });
   }
 
   const eventName = String(event?.event ?? "");
@@ -575,12 +576,14 @@ export async function cyzoraWebhook(req: Request, res: Response) {
         failureReason: eventName === "payout.failed" ? extractCyzoraPayoutFailureReason(resource) : null,
       });
       if (studentApplied) return webhookResponse(res, 200, { received: true });
-      const applied = await applyCyzoraPayoutWebhook(eventName, String(payoutId), {
-        amountKes: Number.isFinite(amountKes) ? amountKes : null,
-        feeKes: Number.isFinite(feeKes) ? feeKes : null,
-        failureReason: eventName === "payout.failed" ? extractCyzoraPayoutFailureReason(resource) : null,
-      });
-      if (!applied) return webhookResponse(res, 404, { error: "no matching payout yet" });
+
+      // Hotel payouts take the hardening path: the event body is only a hint.
+      // Like charges, the outcome is re-read from Cyzora's own API (verifyPayout
+      // does a GET by the payout id we stored), so a misrouted or replayed
+      // "failed" event can never release orders for a second payout.
+      const ours = await getPayoutByProviderId("cyzora", String(payoutId));
+      if (!ours) return webhookResponse(res, 404, { error: "no matching payout yet" });
+      await verifyPayout(ours.id);
       return webhookResponse(res, 200, { received: true });
     }
 

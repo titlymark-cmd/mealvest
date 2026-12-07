@@ -16,9 +16,45 @@
  *
  * Usage:
  *   node scripts/seedDemoData.js
+ *
+ * LOCAL ONLY. This script refuses to run against a production database:
+ * it exits when NODE_ENV=production, and when DATABASE_URL does not point
+ * at localhost / 127.0.0.1, unless you pass --allow-remote explicitly.
+ * Demo rows belong in a scratch dev database, never in the shared one.
  */
 require("dotenv").config();
 const { Client } = require("pg");
+
+function assertLocalDatabase() {
+  const url = process.env.DATABASE_URL || "";
+  const allowRemote = process.argv.includes("--allow-remote");
+
+  if (process.env.NODE_ENV === "production") {
+    console.error(
+      "Refusing to seed demo data: NODE_ENV=production. " +
+        "Run this against a local development database only."
+    );
+    process.exit(1);
+  }
+
+  let host = "";
+  try {
+    host = new URL(url).hostname;
+  } catch {
+    console.error("Refusing to seed demo data: DATABASE_URL is missing or invalid.");
+    process.exit(1);
+  }
+
+  const isLocal = host === "localhost" || host === "127.0.0.1" || host === "::1";
+  if (!isLocal && !allowRemote) {
+    console.error(
+      `Refusing to seed demo data: DATABASE_URL points at "${host}", not localhost.\n` +
+        "Demo hotels/menu items must not be written to a shared or production database.\n" +
+        "If this really is a throwaway remote database, re-run with --allow-remote."
+    );
+    process.exit(1);
+  }
+}
 
 const HOTELS = [
   {
@@ -68,6 +104,7 @@ const HOTELS = [
 ];
 
 async function main() {
+  assertLocalDatabase();
   const client = new Client({ connectionString: process.env.DATABASE_URL });
   await client.connect();
 
@@ -83,8 +120,10 @@ async function main() {
         const result = await client.query(
           `INSERT INTO hotels
              (name, location, contact_phone, contact_email, payout_method, payout_account, status,
-              latitude, longitude, address, helpline, opening_hours, services, description)
-           VALUES ($1, $2, $3, $4, $5, $6, 'active', $7, $8, $9, $10, $11, $12, $13)
+              latitude, longitude, address, helpline, opening_hours, services, description,
+              payout_mode, payout_time)
+           VALUES ($1, $2, $3, $4, $5, $6, 'active', $7, $8, $9, $10, $11, $12, $13,
+              'daily', TIME '18:00')
            RETURNING id`,
           [
             hotel.name,

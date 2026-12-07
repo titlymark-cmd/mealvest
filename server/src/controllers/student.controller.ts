@@ -86,6 +86,11 @@ export async function updateStudentProfile(req: AuthedRequest, res: Response, ne
              -- changing the number invalidates its verification (M3)
              phone_verified = CASE WHEN $1::text IS NOT NULL AND $1 IS DISTINCT FROM phone_number THEN false ELSE phone_verified END,
              phone_verified_at = CASE WHEN $1::text IS NOT NULL AND $1 IS DISTINCT FROM phone_number THEN NULL ELSE phone_verified_at END,
+             -- withdrawals pause for 48h after a number change (migration 060)
+             phone_numbers_changed_at = CASE
+               WHEN ($1::text IS NOT NULL AND $1 IS DISTINCT FROM phone_number)
+                 OR ($2::text IS NOT NULL AND NULLIF($2, '') IS DISTINCT FROM alternate_phone_number)
+               THEN now() ELSE phone_numbers_changed_at END,
              phone_number = COALESCE($1, phone_number),
              alternate_phone_number = CASE WHEN $2::text IS NULL THEN alternate_phone_number
                                             WHEN $2 = '' THEN NULL
@@ -246,6 +251,31 @@ export async function requestWithdrawal(req: AuthedRequest, res: Response, next:
       const normalized = normalizeKenyanPhone(destination);
       if (!normalized) throw new ApiError(400, "INVALID_PHONE_NUMBER", "Enter a valid Kenyan M-Pesa number.");
       destination = normalized;
+
+      // Security review: savings may only go to the account's own numbers,
+      // and not within 48 hours of changing them. Otherwise a stolen session
+      // plus the PIN could send the money anywhere.
+      const own = await pool.query<{ phone_number: string | null; alternate_phone_number: string | null; recently_changed: boolean }>(
+        `SELECT phone_number, alternate_phone_number,
+                (phone_numbers_changed_at IS NOT NULL AND phone_numbers_changed_at > now() - interval '48 hours') AS recently_changed
+           FROM users WHERE id = $1`,
+        [req.user!.id]
+      );
+      const me = own.rows[0];
+      if (!me || (destination !== me.phone_number && destination !== me.alternate_phone_number)) {
+        throw new ApiError(
+          400,
+          "WITHDRAWAL_NUMBER_NOT_YOURS",
+          "Savings can only be sent to the phone number on your profile. Add it as your phone or alternate number first."
+        );
+      }
+      if (me.recently_changed) {
+        throw new ApiError(
+          409,
+          "PHONE_RECENTLY_CHANGED",
+          "For your safety, withdrawals are paused for 48 hours after a phone number change."
+        );
+      }
     }
     // Verified-phone / verified-email policies for withdrawals are enforced by
     // middleware on the route (middleware/verification.ts), before this handler runs.

@@ -14,6 +14,7 @@ import {
   LockKeyhole,
   KeyRound,
   Headset,
+  LifeBuoy,
   ScrollText,
   LogOut,
   ChevronRight,
@@ -441,6 +442,16 @@ export default function StudentProfileScreen() {
               Support
             </h2>
             <div className="sv-group">
+              <Link className="sv-row" to="/student/support">
+                <span className="sv-row-icon" aria-hidden="true">
+                  <LifeBuoy size={18} />
+                </span>
+                <span className="sv-row-main">
+                  <span className="sv-row-label">Help &amp; support</span>
+                  <span className="sv-row-sub">Report a problem or check your requests</span>
+                </span>
+                <ChevronRight size={18} aria-hidden style={{ color: "var(--sv-muted)" }} />
+              </Link>
               {carePhone && (
                 <a className="sv-row" href={`tel:${carePhone.replace(/\s+/g, "")}`}>
                   <span className="sv-row-icon" aria-hidden="true">

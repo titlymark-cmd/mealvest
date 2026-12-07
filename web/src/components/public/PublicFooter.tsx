@@ -29,6 +29,7 @@ export function PublicFooter() {
               <li><Link to="/hotels">Hotels</Link></li>
               <li><Link to="/demo">Watch the demo</Link></li>
               <li><Link to="/install">Install the app</Link></li>
+              <li><Link to="/help">Help &amp; support</Link></li>
             </ul>
           </nav>
 

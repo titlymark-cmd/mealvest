@@ -316,12 +316,14 @@ export async function login(input: LoginInput): Promise<LoginPendingResult> {
     throw INVALID_CREDENTIALS;
   }
 
+  const valid = await verifyPassword(input.password, user.password_hash);
+  if (!valid) throw INVALID_CREDENTIALS;
+
+  // After the password check (security review): before, anyone could learn
+  // an account was suspended just by trying it with a wrong password.
   if (user.account_status === "suspended") {
     throw new ApiError(403, "ACCOUNT_SUSPENDED", "This account has been suspended.");
   }
-
-  const valid = await verifyPassword(input.password, user.password_hash);
-  if (!valid) throw INVALID_CREDENTIALS;
 
   // Checked only AFTER the password is proven, so deactivation is never an oracle for strangers.
   if ((await findAccessBlock(user.id)) === "staff_deactivated") throw deactivatedError();
@@ -412,7 +414,7 @@ export async function completeLoginWithNewPin(pendingToken: string, pin: string)
   await deletePendingLoginToken(pendingToken);
   const pinHash = await hashPassword(pin);
   const updated = await pool.query(
-    `UPDATE users SET pin_hash = $1, pin_failed_attempts = 0, pin_locked_until = NULL, updated_at = now()
+    `UPDATE users SET pin_hash = $1, pin_failed_attempts = 0, pin_lockouts = 0, pin_locked_until = NULL, updated_at = now()
       WHERE id = $2 AND pin_hash IS NULL`,
     [pinHash, user.id]
   );
@@ -757,11 +759,12 @@ function pinLockedError(lockedUntil: string | null): ApiError {
   const minutesLeft = lockedUntil
     ? Math.max(1, Math.ceil((new Date(lockedUntil).getTime() - Date.now()) / 60000))
     : PIN_LOCKOUT_MINUTES;
-  return new ApiError(
-    423,
-    "PIN_LOCKED",
-    `Too many incorrect PIN attempts. Try again in ${minutesLeft} minute${minutesLeft === 1 ? "" : "s"}, or log in with your password.`
-  );
+  // Locks escalate up to 24 hours (migration 060), so show hours when long.
+  const wait =
+    minutesLeft >= 90
+      ? `${Math.round(minutesLeft / 60)} hours`
+      : `${minutesLeft} minute${minutesLeft === 1 ? "" : "s"}`;
+  return new ApiError(423, "PIN_LOCKED", `Too many incorrect PIN attempts. Try again in ${wait}, or log in with your password.`);
 }
 
 /**
@@ -826,6 +829,10 @@ async function lookupFullName(user: UserRow): Promise<string> {
   }
   if (user.role === "team_member") {
     const r = await pool.query("SELECT full_name FROM team_members WHERE user_id = $1", [user.id]);
+    return r.rows[0]?.full_name ?? "";
+  }
+  if (user.role === "support_agent") {
+    const r = await pool.query("SELECT full_name FROM support_agents WHERE user_id = $1", [user.id]);
     return r.rows[0]?.full_name ?? "";
   }
   const r = await pool.query("SELECT full_name FROM admins WHERE user_id = $1", [user.id]);

@@ -283,6 +283,45 @@ export interface DeductionResult {
 }
 
 /** Throws the same two errors a spend/hold has always thrown, measured against what is still FREE. */
+/**
+ * A plan stops being spendable the day AFTER its end_date — the end date itself
+ * is still a full day of meals. Nothing used to enforce this: a budget stayed
+ * 'active' forever after its period finished, so a lapsed plan could still be
+ * ordered from, held against and rolled over. Its unspent balance must stay
+ * withdrawable, which is why the row is deliberately NOT closed here.
+ */
+export function planPeriodEnded(budget: Pick<BudgetRow, "end_date">): boolean {
+  const end = dateOnly(budget.end_date as string | Date);
+  if (!end) return false;
+  return daysBetweenDates(end, businessDate()) > 0;
+}
+
+/** Refuses a spend or a hold once the plan period has finished. */
+function assertPlanNotEnded(budget: Pick<BudgetRow, "end_date">): void {
+  if (planPeriodEnded(budget)) {
+    throw new ApiError(
+      409,
+      "PLAN_ENDED",
+      "Your meal plan period has ended. Withdraw your unspent balance to keep the money."
+    );
+  }
+}
+
+/**
+ * Cheap pre-check for surfaces that are not yet moving money (building a cart,
+ * opening the payment screen), so a student on a finished plan is told there
+ * rather than at the till. The authoritative check lives in
+ * reserveFromBudgetInTx, under the budget row lock.
+ */
+export async function assertPlanOpenForSpending(userId: string): Promise<void> {
+  const result = await pool.query<Pick<BudgetRow, "end_date">>(
+    "SELECT end_date FROM budgets WHERE user_id = $1 AND status = 'active' LIMIT 1",
+    [userId]
+  );
+  const budget = result.rows[0];
+  if (budget) assertPlanNotEnded(budget);
+}
+
 function assertFits(budget: BudgetRow, amountCents: number, noun: "order" | "meal"): void {
   const a = computeAvailability(budget);
   if (amountCents > a.rawAvailable) {
@@ -316,6 +355,7 @@ export async function deductFromBudgetInTx(client: DbClient, userId: string, amo
   if (!budget) {
     throw new ApiError(404, "BUDGET_NOT_FOUND", "You don't have an active meal plan.");
   }
+  assertPlanNotEnded(budget);
   budget = await applyDailyRollover(client, budget);
   assertFits(budget, amountCents, "order");
 
@@ -400,6 +440,10 @@ export async function reserveFromBudgetInTx(client: DbClient, userId: string, am
   if (!budget) {
     throw new ApiError(404, "BUDGET_NOT_FOUND", "You don't have an active meal plan.");
   }
+  // Same period rule as a direct spend: a lapsed plan must not accept new holds
+  // (this is the entry point order creation uses). Checked before the rollover so
+  // a finished plan's carry-forward is not touched either.
+  assertPlanNotEnded(budget);
   budget = await applyDailyRollover(client, budget);
 
   const amountCents = toCents(amount);
@@ -485,25 +529,56 @@ export async function releaseReservationInTx(client: DbClient, budgetId: string,
 }
 
 /**
- * Timed sweep: releases meal passes that were held but never scanned after the
- * hold TTL (ORDER_HOLD_TTL_MINUTES, default 30). Covers the cases the on-leave
- * cancel can't — a closed tab, a crash, a lost connection. Locks the ORDER
- * first then the budget (the global order→budget rule), one short transaction
- * per order, so it never deadlocks with a concurrent scan/pay.
+ * The two hold lifetimes, in minutes.
+ *
+ * A 'paid' pass has not been verified by the hotel yet — no food exists, so the
+ * short 30-minute window is right. A 'ready' pass means the hotel has already
+ * prepared the meal: cancelling it on the same 30-minute clock made the hotel
+ * eat the food cost with nobody told. Ready passes get their own, longer window
+ * and an explicit notification when they expire.
  */
-export async function releaseExpiredReservations(): Promise<{ released: number }> {
-  const ttlMinutes = Number(process.env.ORDER_HOLD_TTL_MINUTES) || 30;
-  const candidates = await pool.query<{ id: string }>(
-    `SELECT id FROM orders
+export function reservationSweepTtls(): { paidTtlMinutes: number; readyTtlMinutes: number } {
+  const paid = Number(process.env.ORDER_HOLD_TTL_MINUTES);
+  const ready = Number(process.env.ORDER_READY_TTL_MINUTES);
+  return {
+    paidTtlMinutes: Number.isFinite(paid) && paid > 0 ? paid : 30,
+    readyTtlMinutes: Number.isFinite(ready) && ready > 0 ? ready : 180,
+  };
+}
+
+/**
+ * Timed sweep: releases meal passes that were never scanned after their TTL.
+ * Covers the cases the on-leave cancel can't — a closed tab, a crash, a lost
+ * connection. Locks the ORDER first then the budget (the global order→budget
+ * rule), one short transaction per order, so it never deadlocks with a
+ * concurrent scan/pay.
+ */
+export async function releaseExpiredReservations(userId?: string): Promise<{ released: number }> {
+  const { paidTtlMinutes, readyTtlMinutes } = reservationSweepTtls();
+  const candidates = await pool.query<{
+    id: string;
+    status: string;
+    user_id: string;
+    hotel_id: string | null;
+    amount: string;
+  }>(
+    `SELECT id, status, user_id, hotel_id, amount FROM orders
      WHERE status IN ('paid', 'ready') AND budget_id IS NOT NULL
-       AND reserved_at IS NOT NULL AND reserved_at < now() - ($1 || ' minutes')::interval
+       AND reserved_at IS NOT NULL
+       AND (
+         (status = 'paid' AND reserved_at < now() - ($1 || ' minutes')::interval)
+         OR (status = 'ready' AND reserved_at < now() - ($2 || ' minutes')::interval)
+       )
+       AND ($3::uuid IS NULL OR user_id = $3::uuid)
      LIMIT 500`,
-    [String(ttlMinutes)]
+    [String(paidTtlMinutes), String(readyTtlMinutes), userId ?? null]
   );
 
   let released = 0;
-  for (const { id } of candidates.rows) {
+  for (const candidate of candidates.rows) {
+    const { id } = candidate;
     const client = await pool.connect();
+    let expired: { status: string; user_id: string; hotel_id: string | null; amount: number } | null = null;
     try {
       await client.query("BEGIN");
       const o = await client.query("SELECT * FROM orders WHERE id = $1 FOR UPDATE", [id]);
@@ -520,11 +595,25 @@ export async function releaseExpiredReservations(): Promise<{ released: number }
         await releaseReservationInTx(client, order.budget_id, Number(order.amount));
       }
       await client.query("COMMIT");
+      expired = {
+        status: order.status,
+        user_id: order.user_id,
+        hotel_id: order.hotel_id ?? null,
+        amount: Number(order.amount),
+      };
       released++;
     } catch {
       await client.query("ROLLBACK").catch(() => {});
     } finally {
       client.release();
+    }
+
+    // Told after the money is safely released, never inside the transaction.
+    if (expired) {
+      notificationEvents.mealPassExpired(expired.user_id, expired.amount, id);
+      if (expired.status === "ready" && expired.hotel_id) {
+        notificationEvents.hotelOrderExpired(expired.hotel_id, expired.amount, id);
+      }
     }
   }
   return { released };
@@ -620,6 +709,10 @@ export async function withdrawSavings(params: {
   payout_reference: string | null;
   provider: string | null;
 }> {
+  // Free this student's stale meal-pass holds first (the cron sweep only runs
+  // daily), so an old abandoned pass doesn't block the withdrawal below.
+  await releaseExpiredReservations(params.userId);
+
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
@@ -631,6 +724,17 @@ export async function withdrawSavings(params: {
     const budget = budgetResult.rows[0];
     if (!budget) {
       throw new ApiError(404, "BUDGET_NOT_FOUND", "You don't have an active meal plan to withdraw from.");
+    }
+
+    // Security review: money held by an unscanned meal pass is still owed to
+    // a hotel. Withdrawing it and then getting the pass scanned meant a free
+    // meal paid for by MealVest. Refuse while any hold is live.
+    if (Number(budget.reserved_amount) > 0) {
+      throw new ApiError(
+        409,
+        "MEAL_PASS_OPEN",
+        "You have a meal pass waiting to be scanned. Use it or cancel it before withdrawing."
+      );
     }
 
     const endDateResult = await client.query("SELECT (end_date <= $2::date) AS ended FROM budgets WHERE id = $1", [

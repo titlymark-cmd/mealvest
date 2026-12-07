@@ -326,7 +326,7 @@ describe("H2 atomic meal payment", { skip }, () => {
     await assert.rejects(m.order.redeemOrderByQr(row.qr_token, h.id, (await makeUser("hotel_owner")).id), /not been paid/);
   });
 
-  test("an expired ready pass is cancelled and cannot be redeemed", async () => {
+  test("a ready pass outlives the unscanned clock and is cancelled on its own", async () => {
     const s = await makeUser();
     const h = await makeHotel(40);
     const staff = await makeUser("hotel_owner");
@@ -334,18 +334,53 @@ describe("H2 atomic meal payment", { skip }, () => {
     const created = await m.order.createOrder({ userId: s.id, hotelId: h.id, lines: [{ itemId: h.itemId, quantity: 1 }] });
     const paid = await m.order.payOrderFromBudget(created.id, s.id);
     await m.order.markOrderReady(paid.id, h.id);
-    await q("UPDATE orders SET reserved_at = now() - interval '31 minutes' WHERE id = $1", [paid.id]);
 
-    const originalTtl = process.env.ORDER_HOLD_TTL_MINUTES;
+    const originalHold = process.env.ORDER_HOLD_TTL_MINUTES;
+    const originalReady = process.env.ORDER_READY_TTL_MINUTES;
     process.env.ORDER_HOLD_TTL_MINUTES = "30";
+    process.env.ORDER_READY_TTL_MINUTES = "180";
+    try {
+      // 31 minutes old: past the unscanned clock, still inside the ready window.
+      // The hotel has already prepared this meal, so it must survive.
+      await q("UPDATE orders SET reserved_at = now() - interval '31 minutes' WHERE id = $1", [paid.id]);
+      assert.equal((await m.budget.releaseExpiredReservations()).released, 0);
+      assert.equal((await q("SELECT status FROM orders WHERE id = $1", [paid.id]))[0].status, "ready");
+
+      // Still scannable, so the hotel is paid for the meal it made.
+      const redeemed = await m.order.redeemOrderByQr(paid.qr_token, h.id, staff.id);
+      assert.equal(redeemed.status, "redeemed");
+    } finally {
+      if (originalHold === undefined) delete process.env.ORDER_HOLD_TTL_MINUTES;
+      else process.env.ORDER_HOLD_TTL_MINUTES = originalHold;
+      if (originalReady === undefined) delete process.env.ORDER_READY_TTL_MINUTES;
+      else process.env.ORDER_READY_TTL_MINUTES = originalReady;
+    }
+  });
+
+  test("a ready pass past its own window is cancelled and cannot be redeemed", async () => {
+    const s = await makeUser();
+    const h = await makeHotel(40);
+    const staff = await makeUser("hotel_owner");
+    await fund(s.id, 3000, 30);
+    const created = await m.order.createOrder({ userId: s.id, hotelId: h.id, lines: [{ itemId: h.itemId, quantity: 1 }] });
+    const paid = await m.order.payOrderFromBudget(created.id, s.id);
+    await m.order.markOrderReady(paid.id, h.id);
+    await q("UPDATE orders SET reserved_at = now() - interval '200 minutes' WHERE id = $1", [paid.id]);
+
+    const originalHold = process.env.ORDER_HOLD_TTL_MINUTES;
+    const originalReady = process.env.ORDER_READY_TTL_MINUTES;
+    process.env.ORDER_HOLD_TTL_MINUTES = "30";
+    process.env.ORDER_READY_TTL_MINUTES = "180";
     try {
       await assert.rejects(m.order.verifyOrderQr(paid.qr_token, h.id), (err: any) => err.code === "ORDER_EXPIRED");
       await assert.rejects(m.order.redeemOrderByQr(paid.qr_token, h.id, staff.id), (err: any) => err.code === "ORDER_EXPIRED");
       const result = await m.budget.releaseExpiredReservations();
       assert.equal(result.released, 1);
     } finally {
-      if (originalTtl === undefined) delete process.env.ORDER_HOLD_TTL_MINUTES;
-      else process.env.ORDER_HOLD_TTL_MINUTES = originalTtl;
+      if (originalHold === undefined) delete process.env.ORDER_HOLD_TTL_MINUTES;
+      else process.env.ORDER_HOLD_TTL_MINUTES = originalHold;
+      if (originalReady === undefined) delete process.env.ORDER_READY_TTL_MINUTES;
+      else process.env.ORDER_READY_TTL_MINUTES = originalReady;
     }
 
     assert.equal((await q("SELECT status FROM orders WHERE id = $1", [paid.id]))[0].status, "cancelled");

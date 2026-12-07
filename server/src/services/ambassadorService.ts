@@ -1,4 +1,6 @@
 import { pool } from "../config/db";
+import { nextTicketNumber } from "./supportService";
+import * as notificationEvents from "./notificationEvents";
 import { ApiError } from "../middleware/errorHandler";
 import { runInBackground } from "../lib/background";
 import {
@@ -888,9 +890,16 @@ export async function updateMarketingCampaign(
 
 export async function recordCampaignPerformance(
   campaignId: string,
+  universityId: string,
   reportedBy: string,
   input: SubmitPerformanceInput
 ) {
+  // The campaign must belong to the caller's university (security review:
+  // any ambassador could previously write metrics into another university's campaign).
+  const owned = await pool.query("SELECT 1 FROM marketing_campaigns WHERE id = $1 AND university_id = $2", [campaignId, universityId]);
+  if (owned.rows.length === 0) {
+    throw new ApiError(404, "CAMPAIGN_NOT_FOUND", "Campaign not found.");
+  }
   await pool.query(
     `INSERT INTO campaign_performance (
        campaign_id, reported_by, student_reach, impressions, engagement,
@@ -1050,6 +1059,7 @@ export async function createHotelLead(
   universityId: string,
   input: CreateLeadInput
 ) {
+  await assertAssigneeInUniversity(input.assignedTo, universityId);
   const res = await pool.query<{ id: string }>(
     `INSERT INTO hotel_leads (
        university_id, business_name, owner_manager_name, contact_phone, contact_email,
@@ -1086,6 +1096,7 @@ export async function updateHotelLead(
     estimatedDailyMeals?: number;
   }
 ) {
+  await assertAssigneeInUniversity(input.assignedTo, universityId);
   const fields: string[] = [];
   const values: unknown[] = [leadId, universityId];
   let idx = 3;
@@ -1233,7 +1244,10 @@ export async function createSupportTicket(
   universityId: string,
   input: CreateTicketInput
 ) {
-  const ticketNumber = `TKT-${Math.floor(100000 + Math.random() * 900000)}`;
+  await assertAssigneeInUniversity(input.assignedTo, universityId);
+  // Sequence-backed (migration 059): the old random 6-digit number could
+  // collide with the UNIQUE constraint and fail the insert.
+  const ticketNumber = await nextTicketNumber();
   const res = await pool.query<{ id: string; ticket_number: string }>(
     `INSERT INTO support_tickets (
        university_id, ticket_number, student_name, student_phone, category, priority, description, assigned_to
@@ -1321,11 +1335,26 @@ export async function addTicketMessage(
 
   const senderType = senderUser.role === "mealvest_admin" ? "admin" : "agent";
 
-  await pool.query(
+  const inserted = await pool.query<{ id: string }>(
     `INSERT INTO support_messages (ticket_id, sender_user_id, sender_name, sender_type, message, is_internal_note)
-     VALUES ($1, $2, $3, $4, $5, $6)`,
+     VALUES ($1, $2, $3, $4, $5, $6)
+     RETURNING id`,
     [ticketId, senderUser.id, senderUser.fullName, senderType, message, isInternalNote]
   );
+
+  // Self-service tickets have a real student account behind them: tell them
+  // support replied (internal notes stay internal).
+  if (!isInternalNote) {
+    const t = await pool.query<{ student_user_id: string | null; ticket_number: string }>(
+      `UPDATE support_tickets SET last_reply_at = now() WHERE id = $1
+       RETURNING student_user_id, ticket_number`,
+      [ticketId]
+    );
+    const row = t.rows[0];
+    if (row?.student_user_id) {
+      notificationEvents.supportReplied(row.student_user_id, ticketId, row.ticket_number, inserted.rows[0].id);
+    }
+  }
 }
 
 export async function updateSupportTicket(
@@ -1340,6 +1369,7 @@ export async function updateSupportTicket(
     csatRating?: number;
   }
 ) {
+  await assertAssigneeInUniversity(input.assignedTo, universityId);
   const fields: string[] = [];
   const values: unknown[] = [ticketId, universityId];
   let idx = 3;
@@ -1541,6 +1571,17 @@ export async function updateTeamMember(
   try {
     await client.query("BEGIN");
 
+    // Scope check FIRST: the role_permissions rewrite below is keyed only by
+    // member id, so without this an ambassador of university A could wipe or
+    // replace university B's permissions (security review).
+    const member = await client.query("SELECT 1 FROM team_members WHERE id = $1 AND university_id = $2 FOR UPDATE", [
+      memberId,
+      universityId,
+    ]);
+    if (member.rows.length === 0) {
+      throw new ApiError(404, "TEAM_MEMBER_NOT_FOUND", "Team member not found.");
+    }
+
     const fields: string[] = [];
     const values: unknown[] = [memberId, universityId];
     let idx = 3;
@@ -1655,6 +1696,7 @@ export async function createTeamTask(
   createdBy: string,
   input: CreateTaskInput
 ) {
+  await assertAssigneeInUniversity(input.assignedTo, universityId);
   const res = await pool.query<{ id: string }>(
     `INSERT INTO team_tasks (
        university_id, created_by, title, description, department, assigned_to, priority, deadline, status
@@ -1684,6 +1726,7 @@ export async function updateTeamTask(
     completionEvidence?: string;
   }
 ) {
+  await assertAssigneeInUniversity(input.assignedTo, universityId);
   const fields: string[] = [];
   const values: unknown[] = [taskId, universityId];
   let idx = 3;
@@ -1972,4 +2015,30 @@ export async function getCentralAdminComparison() {
     totalUniversities: rankings.length,
     rankings,
   };
+}
+
+
+/**
+ * An assignee must be a team member of the same university, otherwise a
+ * ticket/lead/task could be routed to (and shown to) another university.
+ */
+export async function assertAssigneeInUniversity(memberId: string | null | undefined, universityId: string) {
+  if (!memberId) return;
+  const r = await pool.query("SELECT 1 FROM team_members WHERE id = $1 AND university_id = $2", [memberId, universityId]);
+  if (r.rows.length === 0) {
+    throw new ApiError(400, "INVALID_ASSIGNEE", "That team member is not part of this university.");
+  }
+}
+
+/** Non-leadership team members may only update tasks assigned to them. */
+export async function assertTaskAssignedToUser(taskId: string, universityId: string, userId: string) {
+  const r = await pool.query(
+    `SELECT 1 FROM team_tasks tt
+       JOIN team_members tm ON tm.id = tt.assigned_to
+      WHERE tt.id = $1 AND tt.university_id = $2 AND tm.user_id = $3`,
+    [taskId, universityId, userId]
+  );
+  if (r.rows.length === 0) {
+    throw new ApiError(403, "FORBIDDEN", "You can only update tasks assigned to you.");
+  }
 }

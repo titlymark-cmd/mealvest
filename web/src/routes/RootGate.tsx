@@ -14,10 +14,12 @@ import DemoScreen from "../pages/demo/DemoScreen";
 import { PinGateScreen } from "../pages/PinGateScreen";
 import { PinUnlockScreen } from "../pages/PinUnlockScreen";
 import TermsScreen from "../pages/TermsScreen";
+import HelpSupportScreen from "../pages/public/HelpSupportScreen";
 import { ResetPasswordScreen } from "../pages/ResetPasswordScreen";
 import { VerifyEmailScreen } from "../pages/VerifyEmailScreen";
 import { onNotificationNavigate } from "../services/pushNotifications";
 import { AmbassadorRoutes } from "./AmbassadorRoutes";
+import { SupportRoutes } from "./SupportRoutes";
 
 /**
  * /install is matched here, before anything else in the app — no
@@ -60,6 +62,9 @@ function RootRoutes() {
       {/* Public, same as /install: readable before registering, from the
           plan disclaimer, and from the withdrawal screen while signed in. */}
       <Route path="/terms" element={<TermsScreen />} />
+      {/* Same public reasoning as /terms: the footer links here for everyone,
+          signed in or not, and it must never force a login just to read it. */}
+      <Route path="/help" element={<HelpSupportScreen />} />
       <Route path="*" element={<AuthGatedApp />} />
     </Routes>
   );
@@ -144,6 +149,8 @@ function AuthGatedApp() {
       );
     case "mealvest_admin":
       return <AdminRoutes />;
+    case "support_agent":
+      return <SupportRoutes />;
     case "university_ambassador":
     case "team_member":
       return <AmbassadorRoutes />;

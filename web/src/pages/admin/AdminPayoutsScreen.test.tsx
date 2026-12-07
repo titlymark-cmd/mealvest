@@ -29,8 +29,14 @@ function serve(opts: { payouts: () => unknown[]; hotels?: unknown[]; summary?: t
   });
 }
 
+// This file runs on fake timers, and user-event waits for real timers between
+// pointer events by default, so it would await forever. Handing it the fake
+// clock lets each click advance it explicitly.
+let user: ReturnType<typeof userEvent.setup>;
+
 beforeEach(() => {
   jest.useFakeTimers();
+  user = userEvent.setup({ advanceTimers: jest.advanceTimersByTime });
   mockAuthFetch.mockReset();
   (window as any).confirm = jest.fn(() => true);
 });
@@ -64,7 +70,7 @@ describe("Admin payouts monitoring", () => {
     expect(await screen.findByText("needs reconciliation")).toBeInTheDocument();
     expect(screen.getAllByText(/provider ref po_abc/).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/automatic/).length).toBeGreaterThan(0);
-    userEvent.click(screen.getByRole("button", { name: "Failed" }));
+    await user.click(screen.getByRole("button", { name: "Failed" }));
     expect(screen.queryByText("needs reconciliation")).toBeNull();
     expect(screen.getByText("Other Hotel")).toBeInTheDocument();
     expect(screen.getByText(/Invalid destination/)).toBeInTheDocument();
@@ -112,7 +118,7 @@ describe("Admin payouts monitoring", () => {
 
     render(<AdminPayoutsScreen />);
     const button = await screen.findByRole("button", { name: /pay out/i });
-    await userEvent.click(button);
+    await user.click(button);
     expect(mockAuthFetch).toHaveBeenCalledWith("/api/admin/payouts/trigger", expect.objectContaining({ method: "POST" }));
   });
 
@@ -172,7 +178,7 @@ describe("Admin payouts monitoring", () => {
     });
 
     render(<AdminPayoutsScreen />);
-    await userEvent.click(await screen.findByRole("button", { name: /refresh balance/i }));
+    await user.click(await screen.findByRole("button", { name: /refresh balance/i }));
 
     expect(await screen.findByText("KES 360.74")).toBeInTheDocument();
     expect(screen.getByText("KES 12.00")).toBeInTheDocument();

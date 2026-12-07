@@ -12,6 +12,8 @@ export function homePathForRole(role: Role | string): string {
     case "university_ambassador":
     case "team_member":
       return "/ambassador/overview";
+    case "support_agent":
+      return "/support/queue";
     default:
       return "/student/home";
   }

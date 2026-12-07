@@ -6,7 +6,8 @@ export type Role =
   | "hotel_owner"
   | "mealvest_admin"
   | "university_ambassador"
-  | "team_member";
+  | "team_member"
+  | "support_agent";
 
 export interface AuthUser {
   id: string;

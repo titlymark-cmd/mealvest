@@ -30,6 +30,7 @@ const CATEGORIES: Record<string, string> = {
   refund_or_transaction: "Refund / Inquiries",
   account_issues: "Account Issues",
   general_inquiries: "General Inquiries",
+  bug_report: "Something Not Working",
 };
 
 export default function AmbassadorCustomerCareScreen() {

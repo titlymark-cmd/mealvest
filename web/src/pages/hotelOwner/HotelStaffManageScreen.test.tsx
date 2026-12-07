@@ -1,8 +1,16 @@
 import React from "react";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import HotelStaffManageScreen from "./HotelStaffManageScreen";
 import { makeFetch } from "../../testUtils/http";
+
+/**
+ * Set a field's whole value at once. user-event v13 fires one act-wrapped event
+ * per character, so a twelve-character string costs twelve React commits and
+ * these tests spent most of their time typing. Every assertion here is about
+ * the submitted value, not about individual keystrokes.
+ */
+const fill = (el: HTMLElement, value: string) => fireEvent.change(el, { target: { value } });
 
 let mockAuthFetch: ReturnType<typeof makeFetch>;
 jest.mock("../../context/AuthContext", () => ({ useAuth: () => ({ authFetch: mockAuthFetch, user: { id: "owner-1", role: "hotel_owner" } }) }));
@@ -82,22 +90,22 @@ describe("HotelStaffManageScreen", () => {
     const dialog = await screen.findByRole("dialog");
     const send = within(dialog).getByRole("button", { name: /send invitation/i });
 
-    await userEvent.type(within(dialog).getByLabelText(/full name/i), "N");
+    fill(within(dialog).getByLabelText(/full name/i), "N");
     await userEvent.click(send);
     expect(within(dialog).getByRole("alert")).toHaveTextContent(/full name/i);
-    await userEvent.type(within(dialog).getByLabelText(/full name/i), "ew Person");
-    await userEvent.type(within(dialog).getByLabelText(/^email/i), "not-an-email");
+    fill(within(dialog).getByLabelText(/full name/i), "New Person");
+    fill(within(dialog).getByLabelText(/^email/i), "not-an-email");
     await userEvent.click(send);
     expect(within(dialog).getByRole("alert")).toHaveTextContent(/valid email/i);
-    await userEvent.clear(within(dialog).getByLabelText(/^email/i));
-    await userEvent.type(within(dialog).getByLabelText(/^email/i), "  new@h.test ");
-    await userEvent.type(within(dialog).getByLabelText(/phone/i), "123");
+    fill(within(dialog).getByLabelText(/^email/i), "");
+    fill(within(dialog).getByLabelText(/^email/i), "  new@h.test ");
+    fill(within(dialog).getByLabelText(/phone/i), "123");
     await userEvent.click(send);
     expect(within(dialog).getByRole("alert")).toHaveTextContent(/phone/i);
     expect(created).not.toHaveBeenCalled();
 
-    await userEvent.clear(within(dialog).getByLabelText(/phone/i));
-    await userEvent.type(within(dialog).getByLabelText(/phone/i), "0712 345 678");
+    fill(within(dialog).getByLabelText(/phone/i), "");
+    fill(within(dialog).getByLabelText(/phone/i), "0712 345 678");
     await userEvent.click(send);
     await waitFor(() => expect(created).toHaveBeenCalledWith({ fullName: "New Person", email: "new@h.test", phoneNumber: "0712 345 678" }));
     expect(await screen.findByText(/invitation sent to new@h\.test/i)).toBeInTheDocument();
@@ -115,9 +123,9 @@ describe("HotelStaffManageScreen", () => {
     await screen.findByText("Sam Staff"); // (the Add button is disabled while the list loads)
     await userEvent.click(screen.getByRole("button", { name: /add staff/i }));
     const dialog = await screen.findByRole("dialog");
-    await userEvent.type(within(dialog).getByLabelText(/full name/i), "New Person");
-    await userEvent.type(within(dialog).getByLabelText(/^email/i), "new@h.test");
-    await userEvent.type(within(dialog).getByLabelText(/phone/i), "0712345678");
+    fill(within(dialog).getByLabelText(/full name/i), "New Person");
+    fill(within(dialog).getByLabelText(/^email/i), "new@h.test");
+    fill(within(dialog).getByLabelText(/phone/i), "0712345678");
     await userEvent.click(within(dialog).getByRole("button", { name: /send invitation/i }));
     expect(await screen.findByText(/couldn't send the invitation email/i)).toBeInTheDocument();
     expect(screen.queryByText(/invitation sent to/i)).not.toBeInTheDocument();
@@ -133,9 +141,9 @@ describe("HotelStaffManageScreen", () => {
     await screen.findByText("Sam Staff"); // (the Add button is disabled while the list loads)
     await userEvent.click(screen.getByRole("button", { name: /add staff/i }));
     const dialog = await screen.findByRole("dialog");
-    await userEvent.type(within(dialog).getByLabelText(/full name/i), "Dup Person");
-    await userEvent.type(within(dialog).getByLabelText(/^email/i), "dup@h.test");
-    await userEvent.type(within(dialog).getByLabelText(/phone/i), "0712345678");
+    fill(within(dialog).getByLabelText(/full name/i), "Dup Person");
+    fill(within(dialog).getByLabelText(/^email/i), "dup@h.test");
+    fill(within(dialog).getByLabelText(/phone/i), "0712345678");
     await userEvent.click(within(dialog).getByRole("button", { name: /send invitation/i }));
     expect(await within(dialog).findByRole("alert")).toHaveTextContent(/already exists/i);
     expect(within(dialog).getByLabelText(/full name/i)).toHaveValue("Dup Person");

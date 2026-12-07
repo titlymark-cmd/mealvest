@@ -851,3 +851,57 @@ curl -s -w "\n%{http_code}\n" http://localhost:4000/api/admin/overview -H "Autho
 
 Both must return `403`, proving role enforcement happens at the
 backend regardless of what UI (or lack of one) is calling it.
+
+---
+
+## Running the automated web tests
+
+```bash
+cd web
+CI=true npm test -- --watchAll=false
+```
+
+`react-scripts` (Create React App 5 / Jest 27) needs a few things that are easy to
+delete by accident, because they look like leftovers:
+
+1. **`jest.moduleNameMapper` in `web/package.json`.** React Router v7 ships
+   ESM-first with an `exports` map that Jest 27 does not understand.
+   `react-router-dom`'s CommonJS build requires `react-router/dom`, which Jest
+   then looks for on disk and cannot find
+   (`Cannot find module 'react-router/dom' from 'node_modules/react-router-dom/dist/index.js'`).
+   The mapper points both specifiers at the CommonJS builds inside
+   `node_modules/react-router/dist/development/`. It affects the test runner
+   only, never the production build.
+2. **`jest.setTimeout(30000)` and `asyncUtilTimeout: 10000` in
+   `web/src/setupTests.ts`.** Jest's default is 5 s per test and Testing Library
+   waits 1 s for an `await findBy*`. A screen test here renders a full page, types
+   into several fields and waits for a mocked request, which regularly passes both
+   limits on a slow machine — the run then reports a timeout or a missing element
+   that hides the real assertion. 30 s / 10 s keeps a genuine hang visible. Where a
+   test only cares about the submitted value, set it with `fireEvent.change`
+   instead of typing it.
+3. **`@testing-library/user-event` must stay on v14 or newer**, and every call
+   must be awaited — v14 is async throughout, so a bare `userEvent.click(el)` is
+   silently ignored. On a file that uses `jest.useFakeTimers()`, create the user
+   with the fake clock, or every click waits forever:
+
+```ts
+let user: ReturnType<typeof userEvent.setup>;
+beforeEach(() => {
+  jest.useFakeTimers();
+  user = userEvent.setup({ advanceTimers: jest.advanceTimersByTime });
+});
+```
+
+   The v13 → v14 upgrade is also what made the suite fast: 292 tests now run in
+   about 3.5 minutes instead of 10-and-a-half.
+
+If Jest starts failing with `Cannot find module .../node_modules/@babel/runtime/helpers/interopRequireDefault.js`
+after any `npm install` that changes the tree, the module cache is stale. Run
+`CI=true npm test -- --clearCache` once.
+
+Run a single suite while working on it:
+
+```bash
+CI=true npm test -- --watchAll=false src/pages/admin/AdminSupportAgentsScreen.test.tsx
+```

@@ -34,11 +34,18 @@ async function lookupAccount(userId: string): Promise<{ status: string; role: st
   const cached = statusCache.get(userId);
   if (cached && Date.now() - cached.at < STATUS_CACHE_MS) return cached;
   // LEFT JOIN: check hotel_staff or team_members
-  const result = await pool.query<{ account_status: string; role: string; is_active: boolean | null; tm_status: string | null }>(
-    `SELECT u.account_status, u.role, hs.is_active, tm.status AS tm_status
+  const result = await pool.query<{
+    account_status: string;
+    role: string;
+    is_active: boolean | null;
+    tm_status: string | null;
+    sa_active: boolean | null;
+  }>(
+    `SELECT u.account_status, u.role, hs.is_active, tm.status AS tm_status, sa.is_active AS sa_active
        FROM users u
        LEFT JOIN hotel_staff hs ON hs.user_id = u.id
        LEFT JOIN team_members tm ON tm.user_id = u.id
+       LEFT JOIN support_agents sa ON sa.user_id = u.id
       WHERE u.id = $1`,
     [userId]
   );
@@ -48,7 +55,15 @@ async function lookupAccount(userId: string): Promise<{ status: string; role: st
     return null;
   }
   const isTeamActive = row.tm_status ? row.tm_status === "active" : true;
-  const entry = { status: row.account_status, role: row.role, staffActive: row.is_active !== false && isTeamActive, at: Date.now() };
+  // A disabled support agent loses access immediately, like a removed hotel
+  // staff member. Admins have no support_agents row, so sa_active is null.
+  const isSupportActive = row.sa_active !== false;
+  const entry = {
+    status: row.account_status,
+    role: row.role,
+    staffActive: row.is_active !== false && isTeamActive && isSupportActive,
+    at: Date.now(),
+  };
   if (statusCache.size > 10_000) statusCache.clear();
   statusCache.set(userId, entry);
   return entry;

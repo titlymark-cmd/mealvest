@@ -56,7 +56,7 @@ export async function findUserById(id: string): Promise<UserRow | null> {
 /** Sets/replaces the caller's PIN and clears any prior lockout state — a fresh PIN means a fresh start. */
 export async function setUserPin(userId: string, pinHash: string): Promise<void> {
   await pool.query(
-    `UPDATE users SET pin_hash = $1, pin_failed_attempts = 0, pin_locked_until = NULL, updated_at = now()
+    `UPDATE users SET pin_hash = $1, pin_failed_attempts = 0, pin_lockouts = 0, pin_locked_until = NULL, updated_at = now()
      WHERE id = $2`,
     [pinHash, userId]
   );
@@ -109,13 +109,18 @@ export async function resolveRefusedPinAttempt(
         pin_locked_until = CASE
           WHEN (pin_locked_until IS NULL OR pin_locked_until <= now()) AND pin_failed_attempts >= $2
                AND updated_at < now() - interval '1 minute'
-            THEN now() + ($3 || ' minutes')::interval
+            THEN now() + make_interval(mins => LEAST(1440, $3::int * power(2, LEAST(pin_lockouts, 10))::int))
           ELSE pin_locked_until END,
         pin_failed_attempts = CASE
           WHEN (pin_locked_until IS NULL OR pin_locked_until <= now()) AND pin_failed_attempts >= $2
                AND updated_at < now() - interval '1 minute'
             THEN 0
-          ELSE pin_failed_attempts END
+          ELSE pin_failed_attempts END,
+        pin_lockouts = CASE
+          WHEN (pin_locked_until IS NULL OR pin_locked_until <= now()) AND pin_failed_attempts >= $2
+               AND updated_at < now() - interval '1 minute'
+            THEN pin_lockouts + 1
+          ELSE pin_lockouts END
       WHERE id = $1
       RETURNING pin_locked_until, pin_failed_attempts`,
     [userId, maxAttempts, lockoutMinutes]
@@ -134,7 +139,7 @@ export async function resolveRefusedPinAttempt(
  */
 export async function releasePinReservationOnSuccess(userId: string, reservedCount: number): Promise<void> {
   await pool.query(
-    "UPDATE users SET pin_failed_attempts = GREATEST(0, pin_failed_attempts - $2), updated_at = now() WHERE id = $1",
+    "UPDATE users SET pin_failed_attempts = GREATEST(0, pin_failed_attempts - $2), pin_lockouts = 0, updated_at = now() WHERE id = $1",
     [userId, reservedCount]
   );
 }
@@ -147,7 +152,10 @@ export async function confirmPinFailure(
 ): Promise<{ attempts: number; lockedUntil: string | null }> {
   const result = await pool.query(
     `UPDATE users SET
-       pin_locked_until = CASE WHEN pin_failed_attempts >= $2 THEN now() + ($3 || ' minutes')::interval ELSE pin_locked_until END,
+       -- Escalating lock (migration 060): base minutes doubled per previous
+       -- lockout since the last correct PIN, capped at 24 hours.
+       pin_locked_until = CASE WHEN pin_failed_attempts >= $2 THEN now() + make_interval(mins => LEAST(1440, $3::int * power(2, LEAST(pin_lockouts, 10))::int)) ELSE pin_locked_until END,
+       pin_lockouts = CASE WHEN pin_failed_attempts >= $2 THEN pin_lockouts + 1 ELSE pin_lockouts END,
        pin_failed_attempts = CASE WHEN pin_failed_attempts >= $2 THEN 0 ELSE pin_failed_attempts END,
        updated_at = now()
      WHERE id = $1

@@ -1,5 +1,5 @@
 import React from "react";
-import { Bell, CreditCard, Wallet, Receipt, UtensilsCrossed, ShieldAlert, Megaphone, PiggyBank } from "lucide-react";
+import { Bell, CreditCard, Wallet, Receipt, UtensilsCrossed, ShieldAlert, Megaphone, PiggyBank, LifeBuoy } from "lucide-react";
 
 type IconType = React.ComponentType<{ size?: number; "aria-hidden"?: boolean }>;
 
@@ -12,6 +12,7 @@ type IconType = React.ComponentType<{ size?: number; "aria-hidden"?: boolean }>;
  */
 export function notificationIcon(type: string): IconType {
   const t = (type || "").toLowerCase();
+  if (/support/.test(t)) return LifeBuoy;
   if (/(secur|password|login|pin|verify|account)/.test(t)) return ShieldAlert;
   if (/(withdraw|payout|saving)/.test(t)) return PiggyBank;
   if (/(payment|boost|topup|top_up|paid|charge|refund)/.test(t)) return CreditCard;
