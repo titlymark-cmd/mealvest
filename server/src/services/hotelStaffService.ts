@@ -1,4 +1,3 @@
-import crypto from "crypto";
 import { pool } from "../config/db";
 import { env } from "../config/env";
 import { ApiError } from "../middleware/errorHandler";
@@ -151,6 +150,7 @@ export interface CreateStaffInput {
   fullName: string;
   email: string;
   phoneNumber: string;
+  password?: string;
 }
 
 export async function createStaff(
@@ -159,19 +159,11 @@ export async function createStaff(
 ): Promise<{ staff: StaffMember; inviteSent: boolean; inviteError?: string }> {
   const ctx = await resolveOwner(ownerUserId);
 
-  // Staff are invited by email, so refuse up front (before creating anything) when email can't be sent.
-  if (!isEmailConfigured()) {
-    console.error(`[hotelStaff] cannot invite: ${emailConfigProblem()}`);
-    throw new ApiError(503, "EMAIL_NOT_CONFIGURED", "Staff invitations need email to be set up on this server first.");
-  }
-
   const phone = normalizeKenyanPhone(input.phoneNumber);
   if (!phone) throw new ApiError(400, "INVALID_PHONE_NUMBER", "Enter a valid Kenyan phone number.");
+  if (!input.password || input.password.length < 8) throw new ApiError(400, "WEAK_PASSWORD", "Password must be at least 8 characters.");
   const email = input.email.trim().toLowerCase();
-
-  // Unguessable placeholder password: nobody — including the owner — knows it. The real
-  // password is set by the staff member through the invite link.
-  const placeholderHash = await hashPassword(crypto.randomBytes(32).toString("hex"));
+  const passwordHash = await hashPassword(input.password);
 
   const client = await pool.connect();
   let userId: string;
@@ -198,13 +190,13 @@ export async function createStaff(
 
     const u = await client.query<{ id: string }>(
       `INSERT INTO users (email, phone_number, password_hash, pin_hash, role, auth_provider, email_verified, account_status)
-       VALUES ($1, $2, $3, NULL, 'hotel_staff', 'password', false, 'active') RETURNING id`,
-      [email, phone, placeholderHash]
+       VALUES ($1, $2, $3, NULL, 'hotel_staff', 'password', true, 'active') RETURNING id`,
+      [email, phone, passwordHash]
     );
     userId = u.rows[0].id;
     await client.query(
       `INSERT INTO hotel_staff (user_id, hotel_id, full_name, permission_level, invited_by, activated_at)
-       VALUES ($1, $2, $3, 'staff', $4, NULL)`,
+       VALUES ($1, $2, $3, 'staff', $4, now())`,
       [userId, ctx.hotelId, input.fullName.trim(), ownerUserId]
     );
     await logEvent(client, ctx.hotelId, userId, ownerUserId, "created");
@@ -220,17 +212,7 @@ export async function createStaff(
   }
 
   const staff = await loadMember(ctx.hotelId, userId);
-  try {
-    await sendInvite(ctx, userId, email, input.fullName.trim());
-    return { staff, inviteSent: true };
-  } catch {
-    // The account exists (created atomically); only the email failed. The owner can resend.
-    return {
-      staff,
-      inviteSent: false,
-      inviteError: "The account was created, but we couldn't send the invitation email. Use “Resend invite” to try again.",
-    };
-  }
+  return { staff, inviteSent: false };
 }
 
 async function sendInvite(ctx: OwnerContext, staffUserId: string, email: string, staffName: string): Promise<void> {

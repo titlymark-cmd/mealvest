@@ -1,11 +1,8 @@
-import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { Archive, Pencil, Plus, Save, Trash2, RefreshCcw } from "lucide-react";
-import { Card } from "../../components/Card";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Archive, Pencil, Plus, Save, Trash2, RefreshCcw, ConciergeBell, UtensilsCrossed, Building2 } from "lucide-react";
 import { Spinner } from "../../components/Spinner";
-import { COLORS, FONTS, RADIUS } from "../../styles/theme";
+import { COLORS } from "../../styles/theme";
 import { useAuth } from "../../context/AuthContext";
-import { useWindowSize } from "../../hooks/useWindowSize";
-import { ADMIN_MOBILE_BREAKPOINT } from "../../components/admin/AdminSidebar";
 import {
   createDefaultMenuCategory,
   createDefaultMenuItem,
@@ -18,14 +15,14 @@ import {
   type DefaultMenuCategory,
   type DefaultMenuItem,
 } from "../../services/adminApi";
+import { formatKsh } from "../../components/admin/adminFormat";
+import "../../styles/admin.css";
 
 const emptyCategoryForm = () => ({ slug: "", label: "", sortOrder: 0, isActive: true });
 const emptyItemForm = (category = "breakfast") => ({ category, name: "", description: "", price: "", imageUrl: "", sortOrder: 0, isActive: true });
 
 export default function AdminDefaultMenuScreen() {
   const { authFetch } = useAuth();
-  const { width } = useWindowSize();
-  const isCompact = width < ADMIN_MOBILE_BREAKPOINT;
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -60,6 +57,18 @@ export default function AdminDefaultMenuScreen() {
   useEffect(() => {
     load();
   }, [load]);
+
+  // View state only: which category the item list shows, and whether the add form is open.
+  const [filterCategory, setFilterCategory] = useState("");
+  const [showItemForm, setShowItemForm] = useState(false);
+  const categoryFormRef = useRef<HTMLDivElement | null>(null);
+  const itemFormRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    if (editingCategoryId) categoryFormRef.current?.scrollIntoView?.({ block: "nearest" });
+  }, [editingCategoryId]);
+  useEffect(() => {
+    if (editingItemId) itemFormRef.current?.scrollIntoView?.({ block: "nearest" });
+  }, [editingItemId]);
 
   const categoryOptions = useMemo(() => categories.filter((c) => c.is_active), [categories]);
 
@@ -253,229 +262,220 @@ export default function AdminDefaultMenuScreen() {
 
   if (loading) {
     return (
-      <div style={styles.center}>
+      <div className="ah ah-center">
         <Spinner size="large" color={COLORS.primary} />
       </div>
     );
   }
 
-  const responsiveStyles: Record<string, React.CSSProperties> = {
-    container: { ...styles.container, padding: isCompact ? 14 : 24 },
-    headerRow: { ...styles.headerRow, flexDirection: isCompact ? "column" : "row", alignItems: isCompact ? "flex-start" : "center" },
-    title: { ...styles.title, fontSize: isCompact ? 24 : 30 },
-    subtitle: { ...styles.subtitle, fontSize: isCompact ? 12 : 13, lineHeight: 1.5 },
-    grid: { ...styles.grid, gridTemplateColumns: isCompact ? "1fr" : "repeat(2, minmax(0, 1fr))" },
-    card: { ...styles.card, padding: isCompact ? 14 : 20 },
-    cardWide: { ...styles.cardWide, padding: isCompact ? 14 : 20 },
-    sectionHeader: { ...styles.sectionHeader, marginBottom: isCompact ? 10 : 14 },
-    formGrid: { ...styles.formGrid, gridTemplateColumns: isCompact ? "1fr" : "repeat(auto-fit, minmax(180px, 1fr))" },
-    input: { ...styles.input, minHeight: 44, fontSize: isCompact ? 13 : 14 },
-    textArea: { ...styles.textArea, minHeight: isCompact ? 96 : 90, fontSize: isCompact ? 13 : 14 },
-    checkboxRow: { ...styles.checkboxRow, minHeight: 44 },
-    actionRow: { ...styles.actionRow, flexDirection: isCompact ? "column" : "row" },
-    primaryButton: { ...styles.primaryButton, minHeight: 44, width: isCompact ? "100%" : undefined, justifyContent: "center" },
-    secondaryButton: { ...styles.secondaryButton, minHeight: 44, width: isCompact ? "100%" : undefined, justifyContent: "center" },
-    row: { ...styles.row, flexDirection: isCompact ? "column" : "row", alignItems: isCompact ? "stretch" : "center" },
-    rowCopy: { ...styles.rowCopy, width: isCompact ? "100%" : undefined },
-    rowActions: { ...styles.rowActions, width: isCompact ? "100%" : undefined, justifyContent: isCompact ? "flex-end" : undefined },
-    inlineForm: { ...styles.inlineForm, flexDirection: isCompact ? "column" : "row", alignItems: isCompact ? "stretch" : "center" },
-    buttonLabel: { whiteSpace: isCompact ? "normal" : "nowrap" },
-  };
+  const labelFor = (slug: string) => categories.find((c) => c.slug === slug)?.label ?? slug;
+  const filterSlug = categories.some((c) => c.slug === filterCategory) ? filterCategory : "";
+  const shownItems = filterSlug ? items.filter((i) => i.category === filterSlug) : items;
+  const itemFormOpen = showItemForm || !!editingItemId;
 
   return (
-    <div style={responsiveStyles.container}>
-      <div style={responsiveStyles.headerRow}>
-        <div>
-          <h1 style={responsiveStyles.title}>Default menu catalogue</h1>
-          <p style={responsiveStyles.subtitle}>Central default categories and menu items used when new hotels are onboarded.</p>
+    <div className="ah">
+      <header className="ah-head ah-head-plain">
+        <div className="ah-title">
+          <span className="an2-kicker">Central administration</span>
+          <h1>Default menu</h1>
+          <p>Manage the categories and items new hotels start with, and control availability.</p>
         </div>
-      </div>
+      </header>
 
-      {error && <p style={styles.errorText}>{error}</p>}
-      {success && <p style={styles.successText}>{success}</p>}
+      {error && <p className="ah-toast" data-tone="bad" role="alert">{error}</p>}
+      {success && <p className="ah-toast" role="status">{success}</p>}
 
-      <div style={responsiveStyles.grid}>
-        <Card style={responsiveStyles.card}>
-          <div style={responsiveStyles.sectionHeader}>
-            <span style={styles.sectionTitle}>Default categories</span>
+      <div className="ah-split">
+        <section className="ah-panel">
+          <div className="ah-panel-head">
+            <div>
+              <h2>Menu categories</h2>
+              <p>Default categories for hotel menus.</p>
+            </div>
           </div>
 
-          <div style={responsiveStyles.formGrid}>
-            <input
-              value={categoryForm.slug}
-              onChange={(e) => setCategoryForm((prev) => ({ ...prev, slug: e.target.value }))}
-              placeholder="Slug (breakfast)"
-              style={responsiveStyles.input}
-            />
-            <input
-              value={categoryForm.label}
-              onChange={(e) => setCategoryForm((prev) => ({ ...prev, label: e.target.value }))}
-              placeholder="Label"
-              style={responsiveStyles.input}
-            />
-            <input
-              type="number"
-              min={0}
-              value={categoryForm.sortOrder}
-              onChange={(e) => setCategoryForm((prev) => ({ ...prev, sortOrder: Number(e.target.value) || 0 }))}
-              placeholder="Sort"
-              style={responsiveStyles.input}
-            />
-            <label style={responsiveStyles.checkboxRow}>
-              <input
-                type="checkbox"
-                checked={categoryForm.isActive}
-                onChange={(e) => setCategoryForm((prev) => ({ ...prev, isActive: e.target.checked }))}
-              />
-              Active
-            </label>
+          <div className="ah-cream" ref={categoryFormRef}>
+            <div className="ah-form">
+              <label className="ah-field">
+                Label
+                <input value={categoryForm.label} onChange={(e) => setCategoryForm((prev) => ({ ...prev, label: e.target.value }))} placeholder="e.g. Breakfast" />
+              </label>
+              <label className="ah-field">
+                Slug
+                <input value={categoryForm.slug} onChange={(e) => setCategoryForm((prev) => ({ ...prev, slug: e.target.value }))} placeholder="e.g. breakfast" />
+              </label>
+              <label className="ah-field">
+                Sort order
+                <input type="number" min={0} value={categoryForm.sortOrder} onChange={(e) => setCategoryForm((prev) => ({ ...prev, sortOrder: Number(e.target.value) || 0 }))} />
+              </label>
+              <label className="ah-check">
+                <input type="checkbox" checked={categoryForm.isActive} onChange={(e) => setCategoryForm((prev) => ({ ...prev, isActive: e.target.checked }))} />
+                Active
+              </label>
+              <div className="ah-actions-row ah-field-wide">
+                <button type="button" className="ah-btn ah-btn-primary" onClick={submitCategory} disabled={saving}>
+                  {editingCategoryId ? <Save size={15} aria-hidden="true" /> : <Plus size={15} aria-hidden="true" />}
+                  {saving ? "Saving…" : editingCategoryId ? "Update category" : "Create category"}
+                </button>
+                {editingCategoryId && (
+                  <button type="button" className="ah-btn" onClick={() => { setEditingCategoryId(null); setCategoryForm(emptyCategoryForm()); }}>
+                    Cancel
+                  </button>
+                )}
+              </div>
+            </div>
           </div>
 
-          <div style={responsiveStyles.actionRow}>
-            <button className="mv-action" onClick={submitCategory} disabled={saving} style={responsiveStyles.primaryButton}>
-              {editingCategoryId ? <Save size={14} color="#fff" /> : <Plus size={14} color="#fff" />}
-              <span style={responsiveStyles.buttonLabel}>{saving ? "Saving…" : editingCategoryId ? "Update category" : "Create category"}</span>
-            </button>
-            {editingCategoryId && (
-              <button className="mv-action" onClick={() => { setEditingCategoryId(null); setCategoryForm(emptyCategoryForm()); }} style={responsiveStyles.secondaryButton}>
-                Cancel
-              </button>
-            )}
-          </div>
-
-          <div style={styles.columns}> 
-            {categories.length === 0 ? (
-              <p style={styles.emptyText}>No default categories yet.</p>
-            ) : (
-              categories.map((category) => (
-                <div key={category.id} style={{ ...responsiveStyles.row, opacity: category.is_active ? 1 : 0.65 }}>
-                  <div style={responsiveStyles.rowCopy}>
+          {categories.length === 0 ? (
+            <div className="ah-empty">No default categories yet.</div>
+          ) : (
+            <ul className="ah-list">
+              {categories.map((category) => (
+                <li key={category.id} className={`ah-row${filterSlug === category.slug ? " is-selected" : ""}`}>
+                  <span className="ah-tile" aria-hidden="true"><ConciergeBell size={22} /></span>
+                  <button
+                    type="button"
+                    className="ah-grow"
+                    aria-pressed={filterSlug === category.slug}
+                    title="Show this category's items"
+                    onClick={() => setFilterCategory(filterSlug === category.slug ? "" : category.slug)}
+                  >
                     <strong>{category.label}</strong>
-                    <span>{category.slug} · sort {category.sort_order}</span>
-                  </div>
-                  <div style={responsiveStyles.rowActions}>
-                    <button onClick={() => startCategoryEdit(category)} style={styles.iconBtn} aria-label="Edit category">
-                      <Pencil size={14} color={COLORS.text} />
-                    </button>
-                    <button onClick={() => toggleCategoryArchive(category)} style={styles.iconBtn} aria-label={category.is_active ? "Archive category" : "Restore category"}>
-                      <Archive size={14} color={COLORS.text} />
-                    </button>
-                    <button onClick={() => deleteCategory(category.id)} style={styles.iconBtnDanger} aria-label="Delete category">
-                      <Trash2 size={14} color="#fff" />
-                    </button>
-                  </div>
+                    <small>{category.slug} · sort {category.sort_order}</small>
+                    <span className="ah-pill" data-tone={category.is_active ? "good" : undefined}>{category.is_active ? "Active" : "Archived"}</span>
+                  </button>
+                  <button type="button" className="ah-iconbtn" onClick={() => startCategoryEdit(category)} aria-label="Edit category" title="Edit">
+                    <Pencil size={16} />
+                  </button>
+                  <button type="button" className="ah-iconbtn" onClick={() => toggleCategoryArchive(category)} aria-label={category.is_active ? "Archive category" : "Restore category"} title={category.is_active ? "Archive" : "Restore"}>
+                    <Archive size={16} />
+                  </button>
+                  <button type="button" className="ah-iconbtn ah-red" onClick={() => deleteCategory(category.id)} aria-label="Delete category" title="Delete">
+                    <Trash2 size={16} />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+
+        <section className="ah-panel">
+          <div className="ah-panel-head">
+            <div>
+              <h2>Menu items</h2>
+              <p>{filterSlug ? `Showing ${labelFor(filterSlug)}.` : "Showing every category."}</p>
+            </div>
+            <div className="ah-actions-row">
+              <select className="ah-input" style={{ width: "auto" }} aria-label="Show category" value={filterSlug} onChange={(e) => setFilterCategory(e.target.value)}>
+                <option value="">All categories</option>
+                {categories.map((c) => <option key={c.id} value={c.slug}>{c.label}</option>)}
+              </select>
+              {!itemFormOpen && (
+                <button type="button" className="ah-btn ah-btn-primary" onClick={() => setShowItemForm(true)}>
+                  <Plus size={15} aria-hidden="true" /> Add item
+                </button>
+              )}
+            </div>
+          </div>
+
+          {itemFormOpen && (
+            <div className="ah-cream" ref={itemFormRef}>
+              <div className="ah-form">
+                <label className="ah-field">
+                  Category
+                  <select value={itemForm.category} onChange={(e) => setItemForm((prev) => ({ ...prev, category: e.target.value }))}>
+                    {categoryOptions.length === 0 ? <option value="">No active categories</option> : categoryOptions.map((cat) => <option key={cat.id} value={cat.slug}>{cat.label}</option>)}
+                  </select>
+                </label>
+                <label className="ah-field">
+                  Item name
+                  <input value={itemForm.name} onChange={(e) => setItemForm((prev) => ({ ...prev, name: e.target.value }))} placeholder="e.g. Chicken + Ugali" />
+                </label>
+                <label className="ah-field">
+                  Price (KSh)
+                  <input type="number" min="0" step="0.01" value={itemForm.price} onChange={(e) => setItemForm((prev) => ({ ...prev, price: e.target.value }))} />
+                </label>
+                <label className="ah-field">
+                  Sort order
+                  <input type="number" min={0} value={itemForm.sortOrder} onChange={(e) => setItemForm((prev) => ({ ...prev, sortOrder: Number(e.target.value) || 0 }))} />
+                </label>
+                <label className="ah-field ah-field-wide">
+                  Image URL
+                  <input value={itemForm.imageUrl} onChange={(e) => setItemForm((prev) => ({ ...prev, imageUrl: e.target.value }))} placeholder="https://" />
+                </label>
+                <label className="ah-field ah-field-wide">
+                  Description
+                  <textarea rows={2} value={itemForm.description} onChange={(e) => setItemForm((prev) => ({ ...prev, description: e.target.value }))} />
+                </label>
+                <label className="ah-check">
+                  <input type="checkbox" checked={itemForm.isActive} onChange={(e) => setItemForm((prev) => ({ ...prev, isActive: e.target.checked }))} />
+                  Active
+                </label>
+                <div className="ah-actions-row ah-field-wide">
+                  <button type="button" className="ah-btn ah-btn-primary" onClick={submitItem} disabled={saving}>
+                    {editingItemId ? <Save size={15} aria-hidden="true" /> : <Plus size={15} aria-hidden="true" />}
+                    {saving ? "Saving…" : editingItemId ? "Update item" : "Create item"}
+                  </button>
+                  <button
+                    type="button"
+                    className="ah-btn"
+                    onClick={() => {
+                      if (editingItemId) { setEditingItemId(null); setItemForm(emptyItemForm(itemForm.category)); }
+                      setShowItemForm(false);
+                    }}
+                  >
+                    {editingItemId ? "Cancel" : "Close"}
+                  </button>
                 </div>
-              ))
-            )}
-          </div>
-        </Card>
+              </div>
+            </div>
+          )}
 
-        <Card style={responsiveStyles.card}>
-          <div style={responsiveStyles.sectionHeader}>
-            <span style={styles.sectionTitle}>Default menu items</span>
-          </div>
-
-          <div style={responsiveStyles.formGrid}>
-            <select value={itemForm.category} onChange={(e) => setItemForm((prev) => ({ ...prev, category: e.target.value }))} style={responsiveStyles.input}>
-              {categoryOptions.length === 0 ? <option value="">No active categories</option> : categoryOptions.map((cat) => <option key={cat.id} value={cat.slug}>{cat.label}</option>)}
-            </select>
-            <input value={itemForm.name} onChange={(e) => setItemForm((prev) => ({ ...prev, name: e.target.value }))} placeholder="Item name" style={responsiveStyles.input} />
-            <input value={itemForm.price} onChange={(e) => setItemForm((prev) => ({ ...prev, price: e.target.value }))} placeholder="Price (KSh)" type="number" min="0" step="0.01" style={responsiveStyles.input} />
-            <input value={itemForm.sortOrder} onChange={(e) => setItemForm((prev) => ({ ...prev, sortOrder: Number(e.target.value) || 0 }))} placeholder="Sort order" type="number" min={0} style={responsiveStyles.input} />
-            <input value={itemForm.imageUrl} onChange={(e) => setItemForm((prev) => ({ ...prev, imageUrl: e.target.value }))} placeholder="Image URL" style={responsiveStyles.input} />
-            <textarea value={itemForm.description} onChange={(e) => setItemForm((prev) => ({ ...prev, description: e.target.value }))} placeholder="Description" style={responsiveStyles.textArea} />
-            <label style={responsiveStyles.checkboxRow}>
-              <input type="checkbox" checked={itemForm.isActive} onChange={(e) => setItemForm((prev) => ({ ...prev, isActive: e.target.checked }))} />
-              Active
-            </label>
-          </div>
-
-          <div style={responsiveStyles.actionRow}>
-            <button className="mv-action" onClick={submitItem} disabled={saving} style={responsiveStyles.primaryButton}>
-              {editingItemId ? <Save size={14} color="#fff" /> : <Plus size={14} color="#fff" />}
-              <span style={responsiveStyles.buttonLabel}>{saving ? "Saving…" : editingItemId ? "Update item" : "Create item"}</span>
-            </button>
-            {editingItemId && (
-              <button className="mv-action" onClick={() => { setEditingItemId(null); setItemForm(emptyItemForm(itemForm.category)); }} style={responsiveStyles.secondaryButton}>
-                Cancel
-              </button>
-            )}
-          </div>
-
-          <div style={styles.columns}>
-            {items.length === 0 ? (
-              <p style={styles.emptyText}>No default items yet.</p>
-            ) : (
-              items.map((item) => (
-                <div key={item.id} style={{ ...responsiveStyles.row, opacity: item.is_active ? 1 : 0.65 }}>
-                  <div style={responsiveStyles.rowCopy}>
+          {shownItems.length === 0 ? (
+            <div className="ah-empty">{items.length === 0 ? "No default items yet." : "No items in this category yet."}</div>
+          ) : (
+            <ul className="ah-list">
+              {shownItems.map((item) => (
+                <li key={item.id} className="ah-row">
+                  <span className="ah-thumb" aria-hidden="true">
+                    <UtensilsCrossed size={20} />
+                    {item.image_url && <img src={item.image_url} alt="" onError={(e) => { e.currentTarget.style.display = "none"; }} />}
+                  </span>
+                  <span className="ah-grow">
                     <strong>{item.name}</strong>
-                    <span>{item.category} · {item.price} · {item.is_active ? "active" : "archived"}</span>
-                  </div>
-                  <div style={responsiveStyles.rowActions}>
-                    <button onClick={() => startItemEdit(item)} style={styles.iconBtn} aria-label="Edit item">
-                      <Pencil size={14} color={COLORS.text} />
-                    </button>
-                    <button onClick={() => toggleItemArchive(item)} style={styles.iconBtn} aria-label={item.is_active ? "Archive item" : "Restore item"}>
-                      <Archive size={14} color={COLORS.text} />
-                    </button>
-                    <button onClick={() => deleteItem(item.id)} style={styles.iconBtnDanger} aria-label="Delete item">
-                      <Trash2 size={14} color="#fff" />
-                    </button>
-                  </div>
-                </div>
-              ))
-            )}
-          </div>
-        </Card>
+                    <small>{labelFor(item.category)} · {formatKsh(item.price)}</small>
+                  </span>
+                  <span className="ah-pill" data-tone={item.is_active ? "good" : undefined}>{item.is_active ? "Active" : "Archived"}</span>
+                  <button type="button" className="ah-iconbtn" onClick={() => startItemEdit(item)} aria-label="Edit item" title="Edit">
+                    <Pencil size={16} />
+                  </button>
+                  <button type="button" className="ah-iconbtn" onClick={() => toggleItemArchive(item)} aria-label={item.is_active ? "Archive item" : "Restore item"} title={item.is_active ? "Archive" : "Restore"}>
+                    <Archive size={16} />
+                  </button>
+                  <button type="button" className="ah-iconbtn ah-red" onClick={() => deleteItem(item.id)} aria-label="Delete item" title="Delete">
+                    <Trash2 size={16} />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
       </div>
 
-      <Card style={responsiveStyles.cardWide}>
-        <div style={responsiveStyles.sectionHeader}>
-          <span style={styles.sectionTitle}>Initialize empty hotel menus</span>
+      <section className="ah-cream ah-banner">
+        <span className="ah-tile" aria-hidden="true"><Building2 size={22} /></span>
+        <div className="ah-grow">
+          <strong>Initialize empty hotel menus</strong>
+          <span>Copy the default menu into a hotel that has none yet.</span>
+          {hotelInitMessage && <b role="status">{hotelInitMessage}</b>}
         </div>
-        <div style={responsiveStyles.inlineForm}>
-          <input value={hotelIdInput} onChange={(e) => setHotelIdInput(e.target.value)} placeholder="Hotel ID" style={responsiveStyles.input} />
-          <button className="mv-action" onClick={handleHotelInit} disabled={hotelInitBusy} style={responsiveStyles.primaryButton}>
-            {hotelInitBusy ? <Spinner size="small" color="#fff" /> : <RefreshCcw size={14} color="#fff" />}
-            <span style={responsiveStyles.buttonLabel}>{hotelInitBusy ? "Initializing…" : "Initialize default menu"}</span>
-          </button>
-        </div>
-        {hotelInitMessage && (
-          <p style={hotelInitMessage.includes("Skipped") || hotelInitMessage.includes("Enter") ? styles.warningText : styles.successText}>{hotelInitMessage}</p>
-        )}
-      </Card>
+        <input className="ah-input" aria-label="Hotel ID" value={hotelIdInput} onChange={(e) => setHotelIdInput(e.target.value)} placeholder="Hotel ID" />
+        <button type="button" className="ah-btn ah-btn-primary" onClick={handleHotelInit} disabled={hotelInitBusy}>
+          {hotelInitBusy ? <Spinner size="small" color="#fff" /> : <RefreshCcw size={15} aria-hidden="true" />}
+          {hotelInitBusy ? "Initializing…" : "Initialize default menu"}
+        </button>
+      </section>
     </div>
   );
 }
-
-const styles: Record<string, React.CSSProperties> = {
-  container: { display: "flex", flexDirection: "column", gap: 18, padding: 24, maxWidth: 1280, minWidth: 0, margin: "0 auto" },
-  center: { display: "flex", justifyContent: "center", alignItems: "center", minHeight: 300 },
-  headerRow: { display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 },
-  title: { fontFamily: FONTS.displayBold, fontWeight: 800, fontSize: 30, color: COLORS.text, margin: 0 },
-  subtitle: { fontFamily: FONTS.body, color: COLORS.textMuted, margin: "6px 0 0" },
-  grid: { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(420px, 1fr))", gap: 18 },
-  card: { padding: 20, borderRadius: RADIUS.lg },
-  cardWide: { padding: 20, borderRadius: RADIUS.lg },
-  sectionHeader: { display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 14 },
-  sectionTitle: { fontFamily: FONTS.bodySemibold, fontWeight: 700, fontSize: 14, color: COLORS.text, letterSpacing: 0.4, textTransform: "uppercase" },
-  formGrid: { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: 12 },
-  input: { width: "100%", background: "#fffdfb", border: `1px solid ${COLORS.borderSoft}`, borderRadius: 12, padding: "10px 12px", fontFamily: FONTS.body, fontSize: 14, color: COLORS.text },
-  textArea: { width: "100%", minHeight: 90, background: "#fffdfb", border: `1px solid ${COLORS.borderSoft}`, borderRadius: 12, padding: "10px 12px", fontFamily: FONTS.body, fontSize: 14, color: COLORS.text, resize: "vertical" },
-  checkboxRow: { display: "flex", alignItems: "center", gap: 8, fontFamily: FONTS.bodyMedium, fontSize: 14, color: COLORS.text },
-  actionRow: { display: "flex", flexWrap: "wrap", gap: 10, marginTop: 16, marginBottom: 14 },
-  primaryButton: { display: "inline-flex", alignItems: "center", gap: 8, background: "linear-gradient(135deg,#FF6B35,#E5482E)", border: "none", borderRadius: 12, padding: "10px 14px", cursor: "pointer", color: "#fff", fontFamily: FONTS.bodySemibold, fontWeight: 700 },
-  secondaryButton: { display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 8, background: "rgba(58,41,35,0.08)", border: `1px solid ${COLORS.borderSoft}`, borderRadius: 12, padding: "10px 12px", cursor: "pointer", color: COLORS.text, fontFamily: FONTS.bodySemibold, fontWeight: 600 },
-  columns: { display: "flex", flexDirection: "column", gap: 10 },
-  row: { display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, padding: "12px 14px", background: "rgba(49,33,28,0.03)", border: `1px solid ${COLORS.borderSoft}`, borderRadius: 12 },
-  rowCopy: { display: "flex", flexDirection: "column", minWidth: 0 },
-  rowActions: { display: "flex", gap: 8, flexShrink: 0 },
-  iconBtn: { width: 32, height: 32, borderRadius: 8, border: `1px solid ${COLORS.borderSoft}`, background: "#fff", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer" },
-  iconBtnDanger: { width: 32, height: 32, borderRadius: 8, border: "none", background: COLORS.danger, display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer" },
-  emptyText: { fontFamily: FONTS.body, color: COLORS.textMuted, margin: 0 },
-  errorText: { fontFamily: FONTS.bodySemibold, color: COLORS.danger, margin: 0 },
-  successText: { fontFamily: FONTS.bodySemibold, color: COLORS.success, margin: 0 },
-  warningText: { fontFamily: FONTS.bodySemibold, color: COLORS.warning, margin: 0 },
-  inlineForm: { display: "flex", gap: 12, flexWrap: "wrap", marginTop: 12 },
-};

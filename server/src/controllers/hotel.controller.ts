@@ -439,10 +439,8 @@ const menuItemSchema = z.object({
 export async function listOwnMenu(req: AuthedRequest, res: Response, next: NextFunction) {
   try {
     const hotelId = await resolveHotelId(req);
-    // Unlike the public GET /api/hotels/:id/menu (available items
-    // only), this returns EVERYTHING including unavailable items —
-    // a hotel managing its own menu needs to see what it's hidden,
-    // not just what students currently see.
+    // This owner/staff-facing endpoint returns EVERYTHING, including
+    // unavailable items. The public menu endpoint remains available-only.
     const result = await pool.query(
       "SELECT * FROM menu_items WHERE hotel_id = $1 ORDER BY category, name",
       [hotelId]
@@ -484,6 +482,18 @@ export async function updateMenuItem(req: AuthedRequest, res: Response, next: Ne
   try {
     const parsed = updateMenuItemSchema.safeParse(req.body);
     if (!parsed.success) throw new ApiError(400, "VALIDATION_ERROR", parsed.error.errors[0]?.message || "Invalid update.");
+
+    // Staff may change only the authoritative availability flag. Name,
+    // price, category, description, and image operations remain owner-only.
+    if (req.user!.role === "hotel_staff") {
+      const keys = Object.keys(req.body ?? {});
+      if (keys.some((key) => key !== "available")) {
+        throw new ApiError(403, "STAFF_MENU_FIELD_RESTRICTED", "Staff accounts can only change menu item availability.");
+      }
+      if (typeof parsed.data.available !== "boolean") {
+        throw new ApiError(400, "VALIDATION_ERROR", "A boolean availability value is required.");
+      }
+    }
 
     const hotelId = await getOwnHotelId(req.user!.id);
     const d = parsed.data;

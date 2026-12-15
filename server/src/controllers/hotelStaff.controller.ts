@@ -16,8 +16,13 @@ const createStaffSchema = z
     fullName: z.string().trim().min(2, "Enter the staff member's full name.").max(120),
     email: emailSchema,
     phoneNumber: phoneSchema,
+    password: z.string().min(8, "Password must be at least 8 characters.").optional(),
+    passwordConfirmation: z.string().min(8).optional(),
   })
-  .strict();
+  .strict()
+  .refine((value) => !value.passwordConfirmation || value.passwordConfirmation === value.password, {
+    message: "Passwords do not match.",
+  });
 
 const staffIdSchema = z.string().uuid();
 
@@ -50,8 +55,8 @@ export async function createStaff(req: AuthedRequest, res: Response, next: NextF
     if (!parsed.success) {
       throw new ApiError(400, "VALIDATION_ERROR", parsed.error.errors[0]?.message || "Invalid request.");
     }
-    const { fullName, email, phoneNumber } = parsed.data;
-    const result = await staffService.createStaff(req.user!.id, { fullName, email, phoneNumber });
+    const { fullName, email, phoneNumber, password } = parsed.data;
+    const result = await staffService.createStaff(req.user!.id, { fullName, email, phoneNumber, password });
     res.status(201).json(result);
   } catch (err) {
     next(err);

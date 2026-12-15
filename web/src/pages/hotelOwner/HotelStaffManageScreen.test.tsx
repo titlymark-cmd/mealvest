@@ -80,7 +80,7 @@ describe("HotelStaffManageScreen", () => {
     await screen.findByText("Sam Staff"); // (the Add button is disabled while the list loads)
     await userEvent.click(screen.getByRole("button", { name: /add staff/i }));
     const dialog = await screen.findByRole("dialog");
-    const send = within(dialog).getByRole("button", { name: /send invitation/i });
+    const send = within(dialog).getByRole("button", { name: /create account/i });
 
     await userEvent.type(within(dialog).getByLabelText(/full name/i), "N");
     await userEvent.click(send);
@@ -98,9 +98,17 @@ describe("HotelStaffManageScreen", () => {
 
     await userEvent.clear(within(dialog).getByLabelText(/phone/i));
     await userEvent.type(within(dialog).getByLabelText(/phone/i), "0712 345 678");
+    await userEvent.type(within(dialog).getByLabelText(/^password$/i), "StrongPass123");
+    await userEvent.type(within(dialog).getByLabelText(/confirm password/i), "StrongPass123");
     await userEvent.click(send);
-    await waitFor(() => expect(created).toHaveBeenCalledWith({ fullName: "New Person", email: "new@h.test", phoneNumber: "0712 345 678" }));
-    expect(await screen.findByText(/invitation sent to new@h\.test/i)).toBeInTheDocument();
+    await waitFor(() => expect(created).toHaveBeenCalledWith({
+      fullName: "New Person",
+      email: "new@h.test",
+      phoneNumber: "0712 345 678",
+      password: "StrongPass123",
+      passwordConfirmation: "StrongPass123",
+    }));
+    expect(await screen.findByText(/staff account created/i)).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     expect(mockAuthFetch.count("GET /api/hotel/staff")).toBe(2); // list reloaded
   });
@@ -118,7 +126,9 @@ describe("HotelStaffManageScreen", () => {
     await userEvent.type(within(dialog).getByLabelText(/full name/i), "New Person");
     await userEvent.type(within(dialog).getByLabelText(/^email/i), "new@h.test");
     await userEvent.type(within(dialog).getByLabelText(/phone/i), "0712345678");
-    await userEvent.click(within(dialog).getByRole("button", { name: /send invitation/i }));
+    await userEvent.type(within(dialog).getByLabelText(/^password$/i), "StrongPass123");
+    await userEvent.type(within(dialog).getByLabelText(/confirm password/i), "StrongPass123");
+    await userEvent.click(within(dialog).getByRole("button", { name: /create account/i }));
     expect(await screen.findByText(/couldn't send the invitation email/i)).toBeInTheDocument();
     expect(screen.queryByText(/invitation sent to/i)).not.toBeInTheDocument();
   });
@@ -136,7 +146,9 @@ describe("HotelStaffManageScreen", () => {
     await userEvent.type(within(dialog).getByLabelText(/full name/i), "Dup Person");
     await userEvent.type(within(dialog).getByLabelText(/^email/i), "dup@h.test");
     await userEvent.type(within(dialog).getByLabelText(/phone/i), "0712345678");
-    await userEvent.click(within(dialog).getByRole("button", { name: /send invitation/i }));
+    await userEvent.type(within(dialog).getByLabelText(/^password$/i), "StrongPass123");
+    await userEvent.type(within(dialog).getByLabelText(/confirm password/i), "StrongPass123");
+    await userEvent.click(within(dialog).getByRole("button", { name: /create account/i }));
     expect(await within(dialog).findByRole("alert")).toHaveTextContent(/already exists/i);
     expect(within(dialog).getByLabelText(/full name/i)).toHaveValue("Dup Person");
   });

@@ -20,7 +20,6 @@ function mockStub(name: string) {
 jest.mock("../pages/hotelStaff/HotelStaffHomeScreen", () => mockStub("STAFF HOME SCREEN"));
 jest.mock("../pages/hotelStaff/HotelStaffSettingsScreen", () => mockStub("STAFF SETTINGS SCREEN"));
 jest.mock("../pages/hotel/HotelScannerScreen", () => mockStub("SCANNER SCREEN"));
-jest.mock("../pages/hotel/HotelOrdersScreen", () => mockStub("STAFF ORDERS SCREEN"));
 jest.mock("../pages/VerifyEmailScreen", () => ({ VerifyEmailScreen: () => <div>VERIFY EMAIL</div> }));
 jest.mock("../pages/hotelOwner/HotelOwnerOverviewScreen", () => mockStub("OWNER OVERVIEW"));
 jest.mock("../pages/hotelOwner/HotelOwnerOrdersScreen", () => mockStub("OWNER ORDERS"));
@@ -47,7 +46,7 @@ describe("hotel STAFF routes", () => {
   beforeEach(() => { mockWidth = 1200; });
 
   test("home, orders and settings sit inside the staff shell (nav + bell + verification nudge)", () => {
-    for (const [path, screenText] of [["/hotel-staff/home", "STAFF HOME SCREEN"], ["/hotel-staff/orders", "STAFF ORDERS SCREEN"], ["/hotel-staff/settings", "STAFF SETTINGS SCREEN"]]) {
+    for (const [path, screenText] of [["/hotel-staff/home", "STAFF HOME SCREEN"], ["/hotel-staff/orders", "OWNER ORDERS"], ["/hotel-staff/settings", "STAFF SETTINGS SCREEN"]]) {
       const { unmount } = at(<HotelStaffRoutes />, path);
       expect(screen.getByText(screenText)).toBeInTheDocument();
       expect(screen.getByRole("navigation", { name: /staff navigation/i })).toBeInTheDocument();
@@ -112,11 +111,17 @@ describe("hotel OWNER routes", () => {
 });
 
 describe("admin routes", () => {
-  test("admins get an Account & security screen reachable from the header on every screen size", () => {
+  test("admins have no header shortcut to Account & security; phones reach it under More", async () => {
     mockWidth = 390;
     at(<AdminRoutes />, "/admin/security");
     expect(screen.getByText("ADMIN SECURITY SCREEN")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /account and security/i })).toHaveAttribute("href", "/admin/security");
+    expect(screen.queryByRole("link", { name: /account and security/i })).not.toBeInTheDocument();
     expect(screen.getByText("verify-banner")).toHaveAttribute("href", "/admin/security");
+
+    // AdminSidebar is stubbed for the route tests above, so check the real one here.
+    const { AdminSidebar } = jest.requireActual("../components/admin/AdminSidebar");
+    at(<AdminSidebar />, "/admin/security");
+    await userEvent.click(screen.getByRole("button", { name: /more/i }));
+    expect(within(await screen.findByRole("dialog")).getByRole("link", { name: "Security" })).toHaveAttribute("href", "/admin/security");
   });
 });

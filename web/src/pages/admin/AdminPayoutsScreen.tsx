@@ -1,9 +1,8 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { formatPayoutTime12 } from "../../utils/payoutMode";
-import { Wallet, Send, RefreshCw, Check, X } from "lucide-react";
-import { Card } from "../../components/Card";
+import { Wallet, Send, RefreshCw, Check, X, Hourglass, Landmark, Store, KeyRound } from "lucide-react";
 import { Spinner } from "../../components/Spinner";
-import { COLORS, FONTS, RADIUS } from "../../styles/theme";
+import { COLORS } from "../../styles/theme";
 import { useAuth } from "../../context/AuthContext";
 import {
   fetchPendingPayoutsOverview,
@@ -19,6 +18,7 @@ import {
   HotelPendingBalance,
   HotelPayout,
 } from "../../services/hotelPayoutsApi";
+import "../../styles/admin.css";
 
 /** How often the screen re-reads payouts while any are still in flight (the final status arrives later, via the provider's webhook). */
 export const PAYOUT_POLL_MS = 15000;
@@ -58,15 +58,13 @@ function matchesFilter(p: HotelPayout, f: Filter): boolean {
   return p.status === "failed";
 }
 
-const STATUS_COLOR: Record<string, string> = {
-  pending: COLORS.textFaint,
-  processing: COLORS.warning,
-  successful: COLORS.success,
-  failed: COLORS.danger,
-  review: COLORS.warning,
-  approved: COLORS.warning,
-  unknown: COLORS.danger,
-  cancelled: COLORS.textFaint,
+const STATUS_TONE: Record<string, string> = {
+  processing: "warn",
+  successful: "good",
+  failed: "bad",
+  review: "warn",
+  approved: "warn",
+  unknown: "bad",
 };
 
 function timeAgo(iso: string): string {
@@ -93,12 +91,25 @@ function formatKes(value: number): string {
  * that, a payout that succeeded would keep showing "processing" until
  * the page was reloaded.
  */
+function Balance({ icon, label, value }: { icon: React.ReactNode; label: string; value: React.ReactNode }) {
+  return (
+    <article className="an2-stat">
+      <span className="an2-orb">{icon}</span>
+      <div className="an2-stat-body">
+        <span className="an2-stat-label">{label}</span>
+        <strong>{value}</strong>
+      </div>
+    </article>
+  );
+}
+
 export default function AdminPayoutsScreen() {
   const { authFetch } = useAuth();
   const [pending, setPending] = useState<HotelPendingBalance[]>([]);
   const [thresholdKes, setThresholdKes] = useState<number | null>(null);
   const [autoEnabled, setAutoEnabled] = useState<boolean | null>(null);
   const [filter, setFilter] = useState<Filter>("all");
+  const [days, setDays] = useState("");
   const [history, setHistory] = useState<HotelPayout[]>([]);
   const [financialSummary, setFinancialSummary] = useState<AdminPayoutFinancialSummary | null>(null);
   const [cyzoraWallets, setCyzoraWallets] = useState<CyzoraWalletBalances | null>(null);
@@ -231,111 +242,103 @@ export default function AdminPayoutsScreen() {
 
   if (loading) {
     return (
-      <div style={styles.center}>
+      <div className="ah ah-center">
         <Spinner size="large" color={COLORS.primary} />
       </div>
     );
   }
 
-  return (
-    <div style={styles.container}>
-      <div style={styles.titleRow}>
-        <Wallet size={20} color={COLORS.primary} />
-        <h1 style={styles.title}>Hotel Payouts</h1>
-      </div>
-      <p style={styles.subtitle}>
-        {autoEnabled === false
-          ? "The daily payout scheduler is currently disabled in this environment."
-          : thresholdKes !== null
-          ? `Eligible balances are processed at each hotel's daily payout time once they reach KSh ${thresholdKes.toLocaleString()}. Monitor status here; failed payouts can be retried after review.`
-          : "Review what each hotel is owed and monitor payout status."}
-      </p>
+  const since = days ? Date.now() - Number(days) * 86400000 : 0;
+  const shownHistory = history.filter((p) => matchesFilter(p, filter) && (!since || new Date(p.created_at).getTime() >= since));
+  const net = Number(financialSummary?.mealvest_net_confirmed ?? 0);
 
-      {error && <p style={styles.errorText}>{error}</p>}
+  return (
+    <div className="ah">
+      <header className="ah-head ah-head-plain">
+        <div className="ah-title">
+          <span className="an2-kicker">Central administration</span>
+          <h1>Hotel Payouts</h1>
+          <p>
+            {autoEnabled === false
+              ? "The daily payout scheduler is currently disabled in this environment."
+              : thresholdKes !== null
+              ? `Eligible balances are processed at each hotel's daily payout time once they reach KSh ${thresholdKes.toLocaleString()}. Monitor status here; failed payouts can be retried after review.`
+              : "Review what each hotel is owed and monitor payout status."}
+          </p>
+        </div>
+      </header>
+
+      {error && <p className="ah-toast" data-tone="bad" role="alert">{error}</p>}
+
+      <section className="ah-panel">
+        <div className="ah-panel-head">
+          <div>
+            <h2>Cyzora wallet balances</h2>
+            <p>Read directly from Cyzora using the server-configured API key. This does not initiate a payout.</p>
+          </div>
+          <button type="button" className="ah-btn" onClick={handleRefreshCyzoraWallets} disabled={loadingCyzoraWallets}>
+            <RefreshCw size={15} aria-hidden="true" />
+            <span>{loadingCyzoraWallets ? "Checking..." : "Refresh balance"}</span>
+          </button>
+        </div>
+        {cyzoraWalletError && <p role="alert" className="ah-toast" data-tone="bad">{cyzoraWalletError}</p>}
+        {cyzoraWallets ? (
+          <>
+            <div className="an2-stats">
+              <Balance icon={<Wallet />} label="Collections" value={<>KES {formatKes(cyzoraWallets.collectionsKes)}</>} />
+              <Balance icon={<Hourglass />} label="Collections pending" value={<>KES {formatKes(cyzoraWallets.collectionsPendingKes)}</>} />
+              <Balance icon={<Landmark />} label="Payouts" value={<>KES {formatKes(cyzoraWallets.payoutsKes)}</>} />
+              <Balance icon={<KeyRound />} label="API payout wallet" value={cyzoraWallets.apiPayoutWallet} />
+            </div>
+            <p className="ah-muted">Checked {new Date(cyzoraWallets.checked_at).toLocaleString()}</p>
+          </>
+        ) : !cyzoraWalletError ? (
+          <div className="ah-empty">Refresh to read the current Cyzora wallet balances.</div>
+        ) : null}
+      </section>
 
       {financialSummary && (
-        <Card style={styles.card}>
-          <span style={styles.cardTitle}>Successful payout totals</span>
-          <div style={styles.summaryGrid}>
-            <div style={styles.summaryItem}>
-              <span style={styles.summaryLabel}>Total hotel payouts</span>
-              <strong style={styles.summaryValue}>KES {formatKes(Number(financialSummary.total_hotel_payouts))}</strong>
+        <section className="ah-panel">
+          <h2>Successful payout totals</h2>
+          <div className="ah-figures">
+            <div>
+              <span>Total hotel payouts</span>
+              <strong>KES {formatKes(Number(financialSummary.total_hotel_payouts))}</strong>
             </div>
-            <div style={styles.summaryItem}>
-              <span style={styles.summaryLabel}>Total Mealvest commission</span>
-              <strong style={styles.summaryValue}>KES {formatKes(Number(financialSummary.total_mealvest_commission))}</strong>
+            <div>
+              <span>Total Mealvest commission</span>
+              <strong>KES {formatKes(Number(financialSummary.total_mealvest_commission))}</strong>
             </div>
-            <div style={styles.summaryItem}>
-              <span style={styles.summaryLabel}>Confirmed Cyzora fees</span>
-              <strong style={styles.summaryValue}>KES {formatKes(Number(financialSummary.total_confirmed_cyzora_fees))}</strong>
+            <div>
+              <span>Confirmed Cyzora fees</span>
+              <strong>KES {formatKes(Number(financialSummary.total_confirmed_cyzora_fees))}</strong>
             </div>
-            <div style={styles.summaryItem}>
-              <span style={styles.summaryLabel}>Mealvest net (confirmed fees)</span>
-              <strong
-                style={{
-                  ...styles.summaryValue,
-                  ...(Number(financialSummary.mealvest_net_confirmed) < 0 ? styles.negativeAmount : null),
-                }}
-              >
-                {Number(financialSummary.mealvest_net_confirmed) < 0 ? "-KES " : "KES "}
-                {formatKes(Math.abs(Number(financialSummary.mealvest_net_confirmed)))}
+            <div>
+              <span>Mealvest net (confirmed fees)</span>
+              <strong style={net < 0 ? { color: "#b3261e" } : undefined}>
+                {net < 0 ? "-KES " : "KES "}
+                {formatKes(Math.abs(net))}
               </strong>
             </div>
           </div>
           {financialSummary.unknown_provider_fee_payout_count > 0 && (
-            <p style={styles.unknownFees}>
+            <p className="ah-muted">
               Actual provider fees are unknown for {financialSummary.unknown_provider_fee_payout_count} successful payout
               {financialSummary.unknown_provider_fee_payout_count === 1 ? "" : "s"}; the net total is incomplete. Fee previews are not counted as actual fees.
             </p>
           )}
-        </Card>
+        </section>
       )}
 
-      <Card style={styles.card}>
-        <div style={styles.walletHeader}>
-          <span style={styles.cardTitle}>Cyzora wallet balances</span>
-          <button
-            type="button"
-            onClick={handleRefreshCyzoraWallets}
-            disabled={loadingCyzoraWallets}
-            style={styles.walletRefreshBtn}
-          >
-            <RefreshCw size={13} color={COLORS.primary} />
-            <span>{loadingCyzoraWallets ? "Checking..." : "Refresh balance"}</span>
-          </button>
+      <section className="ah-panel">
+        <div className="ah-panel-head">
+          <div>
+            <h2>Pending payouts</h2>
+            <p>What each hotel is owed and not yet paid.</p>
+          </div>
         </div>
-        <p style={styles.walletHelp}>Read directly from Cyzora using the server-configured API key. This does not initiate a payout.</p>
-        {cyzoraWalletError && <p role="alert" style={styles.errorText}>{cyzoraWalletError}</p>}
-        {cyzoraWallets ? (
-          <>
-            <div style={styles.summaryGrid}>
-              <div style={styles.summaryItem}>
-                <span style={styles.summaryLabel}>Collections</span>
-                <strong style={styles.summaryValue}>KES {formatKes(cyzoraWallets.collectionsKes)}</strong>
-              </div>
-              <div style={styles.summaryItem}>
-                <span style={styles.summaryLabel}>Collections pending</span>
-                <strong style={styles.summaryValue}>KES {formatKes(cyzoraWallets.collectionsPendingKes)}</strong>
-              </div>
-              <div style={styles.summaryItem}>
-                <span style={styles.summaryLabel}>Payouts</span>
-                <strong style={styles.summaryValue}>KES {formatKes(cyzoraWallets.payoutsKes)}</strong>
-              </div>
-              <div style={styles.summaryItem}>
-                <span style={styles.summaryLabel}>API payout wallet</span>
-                <strong style={styles.summaryValue}>{cyzoraWallets.apiPayoutWallet}</strong>
-              </div>
-            </div>
-            <p style={styles.walletTimestamp}>Checked {new Date(cyzoraWallets.checked_at).toLocaleString()}</p>
-          </>
-        ) : !cyzoraWalletError ? (
-          <p style={styles.emptyText}>Refresh to read the current Cyzora wallet balances.</p>
-        ) : null}
-      </Card>
-
-      <Card style={styles.card}>
-        <span style={styles.cardTitle}>Pending payouts</span>
-        {pending.length === 0 && <p style={styles.emptyText}>No hotel currently has an unpaid balance.</p>}
+        {pending.length === 0 && <div className="ah-empty">No hotel currently has an unpaid balance.</div>}
+        <ul className="ah-list">
         {pending.map((h) => {
           // Server decides per the ACTIVE provider (Paystack vs Cyzora
           // automate different settlement methods); the hardcoded list
@@ -349,11 +352,13 @@ export default function AdminPayoutsScreen() {
           const pendingAmount = Number(h.pending_amount ?? 0);
           const payoutTimeText = h.payout_time ? `Daily payout at ${formatPayoutTime12(h.payout_time)} EAT` : "Daily payout is scheduled";
           const isDailyMode = h.payout_mode === "daily" || h.payout_mode == null;
+          const blocked = h.below_threshold || !supported || h.auto_payout_blocked_reason === "destination_unavailable" || actingOn === h.hotel_id;
           return (
-            <div key={h.hotel_id} style={styles.row}>
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <span style={styles.rowTitle}>{h.hotel_name}</span>
-                <span style={styles.rowSub}>
+            <li key={h.hotel_id} className="ah-row">
+              <span className="ah-tile" aria-hidden="true"><Store size={22} /></span>
+              <span className="ah-grow">
+                <strong>{h.hotel_name}</strong>
+                <small>
                   {h.pending_order_count} redeemed order{h.pending_order_count === "1" ? "" : "s"} awaiting payout
                   {` — ${payoutTimeText}`}
                   {isDailyMode && h.below_threshold && thresholdKes !== null && ` — below KSh ${thresholdKes.toLocaleString()}, carries forward`}
@@ -361,55 +366,52 @@ export default function AdminPayoutsScreen() {
                   {!supported && " — settlement method is not enabled for automatic daily payout; update it with support"}
                   {Number.isFinite(gross) && Number.isFinite(fee) && gross > 0 && fee >= 0 ? ` · Gross KSh ${gross.toLocaleString()} · Fee KSh ${fee.toLocaleString()}` : ""}
                   {Number(h.pending_fractional_carry_amount ?? 0) > 0 ? ` · Fractional carry KSh ${Number(h.pending_fractional_carry_amount).toFixed(2)}` : ""}
-                </span>
-              </div>
-              <span style={styles.amount}>KSh {pendingAmount.toLocaleString()}</span>
-              <button
-                type="button"
-                onClick={() => handleManualPayout(h.hotel_id)}
-                disabled={h.below_threshold || !supported || h.auto_payout_blocked_reason === "destination_unavailable" || actingOn === h.hotel_id}
-                aria-label="Pay out"
-                style={{
-                  ...styles.payBtn,
-                  opacity: h.below_threshold || !supported || h.auto_payout_blocked_reason === "destination_unavailable" || actingOn === h.hotel_id ? 0.55 : 1,
-                  cursor: h.below_threshold || !supported || h.auto_payout_blocked_reason === "destination_unavailable" || actingOn === h.hotel_id ? "not-allowed" : "pointer",
-                }}
-              >
-                <Wallet size={14} color="#fff" />
-                <span style={styles.payBtnText}>Pay out</span>
+                </small>
+              </span>
+              <b className="ah-nowrap">KSh {pendingAmount.toLocaleString()}</b>
+              <button type="button" className="ah-btn ah-btn-primary" onClick={() => handleManualPayout(h.hotel_id)} disabled={blocked} aria-label="Pay out">
+                <Wallet size={15} aria-hidden="true" />
+                <span>Pay out</span>
               </button>
-            </div>
+            </li>
           );
         })}
-      </Card>
+        </ul>
+      </section>
 
-      <Card style={styles.card}>
-        <span style={styles.cardTitle}>Payout history</span>
-        <div style={styles.filterRow}>
+      <section className="ah-panel">
+        <div className="ah-panel-head">
+          <div>
+            <h2>Payout history</h2>
+            <p>Recent payouts and their status.</p>
+          </div>
+          <select className="ah-input" style={{ width: "auto" }} aria-label="Payout date range" value={days} onChange={(e) => setDays(e.target.value)}>
+            <option value="">All time</option>
+            <option value="7">Last 7 days</option>
+            <option value="30">Last 30 days</option>
+            <option value="90">Last 90 days</option>
+          </select>
+        </div>
+        <div className="ah-segment ah-segment-wrap">
           {FILTERS.map((f) => (
-            <button
-              key={f.key}
-              onClick={() => setFilter(f.key)}
-              aria-pressed={filter === f.key}
-              style={{ ...styles.filterChip, ...(filter === f.key ? styles.filterChipActive : null) }}
-            >
+            <button type="button" key={f.key} onClick={() => setFilter(f.key)} aria-pressed={filter === f.key}>
               {f.label}
             </button>
           ))}
         </div>
-        {history.length === 0 && <p style={styles.emptyText}>No payouts sent yet.</p>}
-        {history.length > 0 && history.filter((p) => matchesFilter(p, filter)).length === 0 && (
-          <p style={styles.emptyText}>No payouts match this filter.</p>
-        )}
-        {history.filter((p) => matchesFilter(p, filter)).map((p) => {
+        {history.length === 0 && <div className="ah-empty">No payouts sent yet.</div>}
+        {history.length > 0 && shownHistory.length === 0 && <div className="ah-empty">No payouts match this filter.</div>}
+        <ul className="ah-list">
+        {shownHistory.map((p) => {
           const providerFeeConfirmed = p.provider_fee_status === "confirmed" && p.provider_fee_amount != null;
           const mealvestNet = p.mealvest_net_amount == null ? null : Number(p.mealvest_net_amount);
           const providerFeeLabel = p.provider === "cyzora" ? "Cyzora fee" : "Provider fee";
           return (
-          <div key={p.id} style={{ ...styles.row, ...styles.historyRow }}>
-            <div style={{ flex: "1 1 280px", minWidth: 0 }}>
-              <span style={styles.rowTitle}>{p.hotel_name}</span>
-              <span style={styles.rowSub}>
+          <li key={p.id} className="ah-row ah-row-top">
+            <span className="ah-tile" aria-hidden="true"><Store size={22} /></span>
+            <div className="ah-grow">
+              <strong>{p.hotel_name}</strong>
+              <small>
                 {p.transfer_reference} · started {timeAgo(p.created_at)}
                 {(p.status === "successful" || p.status === "failed" || p.status === "cancelled") && ` · ${p.status} ${timeAgo(p.updated_at)}`}
                 {p.transfer_code && ` · provider ref ${p.transfer_code}`}
@@ -417,8 +419,10 @@ export default function AdminPayoutsScreen() {
                 {p.needs_attention && p.status === "processing" && " — still processing; check the provider dashboard / webhook delivery"}
                 {p.review_reason && p.status === "review" && ` — needs approval: ${p.review_reason}`}
                 {p.failure_reason && ` — ${p.failure_reason}`}
-              </span>
-              <div style={styles.breakdownGrid}>
+              </small>
+              <details className="ah-details">
+                <summary>View breakdown</summary>
+              <div className="ah-breakdown">
                 <span>Hotel payout: KES {formatKes(Number(p.amount))}</span>
                 {Number(p.fractional_carry_in ?? 0) > 0 && <span>Fractional carry in: KES {formatKes(Number(p.fractional_carry_in))}</span>}
                 {Number(p.fractional_carry_out ?? 0) > 0 && <span>Fractional carry out: KES {formatKes(Number(p.fractional_carry_out))}</span>}
@@ -427,7 +431,7 @@ export default function AdminPayoutsScreen() {
                   {providerFeeLabel}:{" "}
                   {providerFeeConfirmed ? `KES ${formatKes(Number(p.provider_fee_amount))} (actual)` : "Unknown (not confirmed)"}
                 </span>
-                <span style={mealvestNet != null && mealvestNet < 0 ? styles.negativeAmount : undefined}>
+                <span style={mealvestNet != null && mealvestNet < 0 ? { color: "#ff9b8a" } : undefined}>
                   Mealvest net:{" "}
                   {mealvestNet == null
                     ? "Unknown"
@@ -439,105 +443,39 @@ export default function AdminPayoutsScreen() {
                   </span>
                 )}
               </div>
+              </details>
             </div>
-            <span style={{ ...styles.statusChip, backgroundColor: STATUS_COLOR[p.status] }}>{STATUS_LABEL[p.status] ?? p.status}</span>
-            {p.status === "review" && (
-              <>
-                <button onClick={() => handleDecision(p.id, "approve")} disabled={actingOn === p.id} style={styles.refreshBtn} aria-label="Approve and send">
-                  <Check size={14} color={COLORS.success} />
-                </button>
-                <button onClick={() => handleDecision(p.id, "cancel")} disabled={actingOn === p.id} style={styles.refreshBtn} aria-label="Cancel payout">
-                  <X size={14} color={COLORS.danger} />
-                </button>
-              </>
-            )}
-            {(p.status === "processing" || p.status === "unknown") && (
-              <button onClick={() => handleRefresh(p.id)} disabled={actingOn === p.id} style={styles.refreshBtn} aria-label="Refresh status">
-                <RefreshCw size={13} color={COLORS.primary} />
-              </button>
-            )}
-            {p.status === "failed" && (
-              <button onClick={() => handleRetry(p.id)} disabled={actingOn === p.id} style={styles.refreshBtn} aria-label="Retry failed payout">
-                <Send size={13} color={COLORS.primary} />
-              </button>
-            )}
-          </div>
+            <div className="ah-amount">
+              <b>KSh {Number(p.amount).toLocaleString()}</b>
+              <span className="ah-pill" data-tone={STATUS_TONE[p.status]}>{STATUS_LABEL[p.status] ?? p.status}</span>
+              <div className="ah-actions-row">
+                {p.status === "review" && (
+                  <>
+                    <button type="button" className="ah-iconbtn" onClick={() => handleDecision(p.id, "approve")} disabled={actingOn === p.id} aria-label="Approve and send" title="Approve and send">
+                      <Check size={16} />
+                    </button>
+                    <button type="button" className="ah-iconbtn ah-red" onClick={() => handleDecision(p.id, "cancel")} disabled={actingOn === p.id} aria-label="Cancel payout" title="Cancel payout">
+                      <X size={16} />
+                    </button>
+                  </>
+                )}
+                {(p.status === "processing" || p.status === "unknown") && (
+                  <button type="button" className="ah-iconbtn" onClick={() => handleRefresh(p.id)} disabled={actingOn === p.id} aria-label="Refresh status" title="Refresh status">
+                    <RefreshCw size={16} />
+                  </button>
+                )}
+                {p.status === "failed" && (
+                  <button type="button" className="ah-iconbtn" onClick={() => handleRetry(p.id)} disabled={actingOn === p.id} aria-label="Retry failed payout" title="Retry payout">
+                    <Send size={16} />
+                  </button>
+                )}
+              </div>
+            </div>
+          </li>
           );
         })}
-      </Card>
+        </ul>
+      </section>
     </div>
   );
 }
-
-const styles: Record<string, React.CSSProperties> = {
-  container: { minHeight: "100vh", backgroundColor: COLORS.bg, padding: 24, maxWidth: 960, display: "flex", flexDirection: "column", boxSizing: "border-box", width: "100%" },
-  center: { minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", backgroundColor: COLORS.bg },
-  titleRow: { display: "flex", flexDirection: "row", alignItems: "center", gap: 8 },
-  title: { fontFamily: FONTS.displayBold, fontWeight: 800, fontSize: 22, color: COLORS.textOnDark, margin: 0 },
-  subtitle: { fontFamily: FONTS.body, fontSize: 13, color: COLORS.textOnDarkMuted, marginTop: 4, marginBottom: 18 },
-  errorText: { fontFamily: FONTS.bodySemibold, fontWeight: 600, fontSize: 13, color: COLORS.danger, marginBottom: 12 },
-  card: { display: "flex", flexDirection: "column", marginBottom: 18 },
-  cardTitle: { fontFamily: FONTS.displaySemibold, fontWeight: 700, fontSize: 15, color: COLORS.text, marginBottom: 10 },
-  walletHeader: { display: "flex", flexDirection: "row", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 },
-  walletRefreshBtn: { display: "inline-flex", alignItems: "center", gap: 6, padding: "6px 10px", borderRadius: RADIUS.pill, color: COLORS.primary, fontFamily: FONTS.bodySemibold, fontSize: 12, cursor: "pointer" },
-  walletHelp: { fontFamily: FONTS.body, fontSize: 12, color: COLORS.textMuted, margin: "0 0 10px" },
-  walletTimestamp: { fontFamily: FONTS.body, fontSize: 11, color: COLORS.textMuted, margin: "8px 0 0" },
-  summaryGrid: { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))", gap: 12 },
-  summaryItem: { display: "flex", flexDirection: "column", gap: 4, minWidth: 0 },
-  summaryLabel: { fontFamily: FONTS.body, fontSize: 11, color: COLORS.textMuted },
-  summaryValue: { fontFamily: FONTS.displayBold, fontWeight: 800, fontSize: 15, color: COLORS.text, overflowWrap: "anywhere" },
-  unknownFees: { fontFamily: FONTS.body, fontSize: 12, color: COLORS.warning, margin: "10px 0 0" },
-  emptyText: { fontFamily: FONTS.body, fontSize: 13, color: COLORS.textFaint, padding: "8px 0" },
-  row: {
-    display: "flex",
-    flexDirection: "row",
-    flexWrap: "wrap",
-    alignItems: "center",
-    gap: 10,
-    paddingTop: 12,
-    paddingBottom: 12,
-    borderTop: `1px solid ${COLORS.borderSoft}`,
-  },
-  historyRow: { alignItems: "flex-start" },
-  rowTitle: { display: "block", fontFamily: FONTS.bodySemibold, fontWeight: 600, fontSize: 13, color: COLORS.text },
-  rowSub: { display: "block", fontFamily: FONTS.body, fontSize: 11, color: COLORS.textMuted, marginTop: 2 },
-  breakdownGrid: { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))", gap: "4px 12px", marginTop: 8, fontFamily: FONTS.body, fontSize: 12, color: COLORS.text },
-  negativeAmount: { color: COLORS.danger },
-  amount: { fontFamily: FONTS.displayBold, fontWeight: 800, fontSize: 14, color: COLORS.text, flexShrink: 0 },
-  payBtn: {
-    display: "flex",
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    backgroundColor: COLORS.primary,
-    borderRadius: RADIUS.pill,
-    padding: "8px 14px",
-    flexShrink: 0,
-  },
-  payBtnText: { fontFamily: FONTS.bodySemibold, fontWeight: 600, fontSize: 12, color: "#fff" },
-  statusChip: {
-    fontFamily: FONTS.bodySemibold,
-    fontWeight: 700,
-    fontSize: 10,
-    color: "#fff",
-    borderRadius: RADIUS.pill,
-    padding: "4px 10px",
-    textTransform: "capitalize",
-    flexShrink: 0,
-  },
-  refreshBtn: { padding: 6, flexShrink: 0 },
-  filterRow: { display: "flex", flexDirection: "row", flexWrap: "wrap", gap: 6, marginBottom: 8 },
-  filterChip: {
-    fontFamily: FONTS.bodySemibold,
-    fontWeight: 600,
-    fontSize: 11,
-    color: COLORS.textMuted,
-    borderWidth: 1,
-    borderStyle: "solid",
-    borderColor: COLORS.borderSoft,
-    borderRadius: RADIUS.pill,
-    padding: "4px 10px",
-    backgroundColor: "transparent",
-  },
-  filterChipActive: { color: "#fff", backgroundColor: COLORS.primary, borderColor: COLORS.primary },
-};

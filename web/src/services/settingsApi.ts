@@ -24,3 +24,25 @@ export async function updateCustomerCarePhone(authFetch: AuthFetch, phone: strin
   const data = await parseOrError<{ phone: string }>(res, "Could not update the customer care number.");
   return data.phone;
 }
+
+export interface CommissionSettings {
+  hotelOrderPercent: number;
+  studentWithdrawalPercent: number;
+}
+
+export async function fetchCommissionSettings(authFetch: AuthFetch): Promise<CommissionSettings> {
+  const res = await authFetch("/api/admin/settings/commissions");
+  return parseOrError<CommissionSettings>(res, "Could not load commission settings.");
+}
+
+export async function updateCommissionSettings(
+  authFetch: AuthFetch,
+  settings: Partial<CommissionSettings>
+): Promise<CommissionSettings> {
+  const res = await authFetch("/api/admin/settings/commissions", {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(settings),
+  });
+  return parseOrError<CommissionSettings>(res, "Could not update commission settings.");
+}

@@ -67,6 +67,7 @@ export default function HotelMenuScreen() {
   const [tab, setTab] = useState<TabKey>("menu");
   const [reviewsOpened, setReviewsOpened] = useState(false);
   const [category, setCategory] = useState<string>("all");
+  const [cart, setCart] = useState<Record<string, number>>({});
   const tabRefs = useRef<Record<TabKey, HTMLButtonElement | null>>({ menu: null, info: null, reviews: null });
 
   const load = useCallback(() => {
@@ -98,15 +99,20 @@ export default function HotelMenuScreen() {
 
   const backToHotels = () => navigate("/student", { state: { selectedHotelId: hotelId } });
 
-  const requestMeal = (item: MenuItem) => {
-    // Goes straight to the real order+payment+QR flow. If the
-    // student has no active budget yet, MealPassScreen surfaces that
-    // clearly (BUDGET_NOT_FOUND from the backend) with a path into
-    // BudgetOnboarding — but the default path for a student who's
-    // already funded is now the real one, not a detour through setup
-    // every time.
+  const addToCart = (item: MenuItem) => {
+    if (!item.available) return;
+    setCart((current) => ({ ...current, [item.id]: Math.min(20, (current[item.id] ?? 0) + 1) }));
+  };
+  const cartItems = menu.filter((item) => (cart[item.id] ?? 0) > 0);
+  const cartTotal = cartItems.reduce((sum, item) => sum + Number(item.price) * cart[item.id], 0);
+  const placeCartOrder = () => {
+    if (!hotel || cartItems.length === 0) return;
     navigate("/student/meal-pass", {
-      state: { hotelId, hotelName, itemId: item.id, itemName: item.name, itemPrice: item.price },
+      state: {
+        hotelId,
+        hotelName: hotel.name,
+        items: cartItems.map((item) => ({ itemId: item.id, quantity: cart[item.id], itemName: item.name, itemPrice: item.price })),
+      },
     });
   };
 
@@ -285,12 +291,13 @@ export default function HotelMenuScreen() {
                             <div className="ob-item-text">
                               <h3 className="ob-item-name">{item.name}</h3>
                               {item.description && <p className="ob-item-desc">{item.description}</p>}
+                                  {!item.available && <p className="ob-item-desc" style={{ color: "#b42318", fontWeight: 700 }}>Unavailable</p>}
                             </div>
                           </div>
                           <div className="ob-item-foot">
                             <span className="ob-price">{formatKsh(item.price)}</span>
-                            <button type="button" className="ob-request" onClick={() => requestMeal(item)} aria-label={`Request ${item.name}`}>
-                              Request
+                            <button type="button" className="ob-request" disabled={!item.available} onClick={() => addToCart(item)} aria-label={item.available ? `Add ${item.name} to order` : `${item.name} is unavailable`}>
+                              {cart[item.id] ? `Added (${cart[item.id]})` : item.available ? "Add" : "Unavailable"}
                             </button>
                           </div>
                         </li>
@@ -404,6 +411,13 @@ export default function HotelMenuScreen() {
             style={tab !== "reviews" ? { display: "none" } : undefined}
           >
             <HotelReviews hotelId={hotelId} hotelName={hotelName} />
+          </div>
+        )}
+
+        {cartItems.length > 0 && (
+          <div className="ob-continue" style={{ position: "sticky", bottom: 12, zIndex: 20, background: "#fffaf2", border: "1px solid #d7cbbd", borderRadius: 18, padding: 12 }}>
+            <strong style={{ color: "#2f2119" }}>{cartItems.reduce((sum, item) => sum + cart[item.id], 0)} item(s) · KSh {cartTotal.toLocaleString()}</strong>
+            <PrimaryButton onPress={placeCartOrder} showArrow={false}>Place order</PrimaryButton>
           </div>
         )}
 

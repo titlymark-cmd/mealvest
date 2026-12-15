@@ -3,7 +3,7 @@ import { ApiError } from "../middleware/errorHandler";
 import { reserveFromBudgetInTx, settleReservationInTx, releaseReservationInTx } from "./budgetService";
 import { generateOrderQrPayload, verifyOrderQrPayload } from "../lib/qr";
 import * as notificationEvents from "./notificationEvents";
-import { splitOrderAmount } from "../lib/hotelCommission";
+import { getHotelOrderCommissionPercent, PAYOUT_FEE_PERCENT, splitOrderAmountAtRate } from "../lib/hotelCommission";
 
 export interface CartLine {
   itemId: string;
@@ -95,14 +95,15 @@ export async function createOrder(params: {
   }
 
   const { pricedLines, amount } = await priceCart(params.hotelId, params.lines);
+  const commissionPercent = await getHotelOrderCommissionPercent(pool);
 
   const result = await pool.query(
-    `INSERT INTO orders (user_id, hotel_id, items, amount, status, idempotency_key)
-     VALUES ($1, $2, $3, $4, 'pending_payment', $5)
+    `INSERT INTO orders (user_id, hotel_id, items, amount, status, idempotency_key, commission_percent)
+     VALUES ($1, $2, $3, $4, 'pending_payment', $5, $6)
      ON CONFLICT (idempotency_key) WHERE idempotency_key IS NOT NULL
      DO UPDATE SET idempotency_key = orders.idempotency_key
      RETURNING *`,
-    [params.userId, params.hotelId, JSON.stringify(pricedLines), amount, params.idempotencyKey ?? null]
+    [params.userId, params.hotelId, JSON.stringify(pricedLines), amount, params.idempotencyKey ?? null, commissionPercent]
   );
   // A concurrent insert with the same key may have won the race; never
   // hand back another student's order.
@@ -264,13 +265,18 @@ export async function redeemOrderByQr(qrPayload: string, hotelId: string, redeem
     }
 
     const amount = Number(order.amount);
-    const { payoutFeeAmount, hotelAmount } = splitOrderAmount(amount);
+    const commissionPercent =
+      order.commission_percent != null
+        ? Number(order.commission_percent)
+        : PAYOUT_FEE_PERCENT;
+    const { payoutFeeAmount, hotelAmount } = splitOrderAmountAtRate(amount, commissionPercent);
 
     const updated = await client.query(
       `UPDATE orders SET status = 'redeemed', redeemed = TRUE, redeemed_at = now(),
-              redeemed_by_hotel_user_id = $1, commission_amount = $2, hotel_amount = $3, updated_at = now()
-       WHERE id = $4 RETURNING *`,
-      [redeemedByUserId, payoutFeeAmount, hotelAmount, orderId]
+              redeemed_by_hotel_user_id = $1, commission_amount = $2, commission_percent = $3,
+              hotel_amount = $4, updated_at = now()
+       WHERE id = $5 RETURNING *`,
+      [redeemedByUserId, payoutFeeAmount, commissionPercent, hotelAmount, orderId]
     );
 
     // THE scan is the moment money actually leaves the student: settle the

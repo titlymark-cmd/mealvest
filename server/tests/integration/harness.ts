@@ -179,7 +179,6 @@ export class MockCyzora {
     this.nextPayoutError = null;
     this.nextPayoutLookupError = null;
     this.nextPayoutMode = "normal";
-    this.counter = 0;
   }
 
   count(method: string, exactPath: string): number {

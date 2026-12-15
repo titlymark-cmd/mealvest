@@ -18,6 +18,7 @@ import { ResetPasswordScreen } from "../pages/ResetPasswordScreen";
 import { VerifyEmailScreen } from "../pages/VerifyEmailScreen";
 import { onNotificationNavigate } from "../services/pushNotifications";
 import { AmbassadorRoutes } from "./AmbassadorRoutes";
+import { GuidedOnboarding } from "../components/GuidedOnboarding";
 
 /**
  * /install is matched here, before anything else in the app — no
@@ -125,6 +126,7 @@ function AuthGatedApp() {
       return (
         <>
           <AnnouncementPopup />
+          <GuidedOnboarding role="student" />
           <StudentRoutes />
         </>
       );
@@ -132,6 +134,7 @@ function AuthGatedApp() {
       return (
         <>
           <AnnouncementPopup />
+          <GuidedOnboarding role="hotel_staff" />
           <HotelStaffRoutes />
         </>
       );
@@ -139,14 +142,25 @@ function AuthGatedApp() {
       return (
         <>
           <AnnouncementPopup />
+          <GuidedOnboarding role="hotel_owner" />
           <HotelOwnerRoutes />
         </>
       );
     case "mealvest_admin":
-      return <AdminRoutes />;
+      return (
+        <>
+          <GuidedOnboarding role="mealvest_admin" />
+          <AdminRoutes />
+        </>
+      );
     case "university_ambassador":
     case "team_member":
-      return <AmbassadorRoutes />;
+      return (
+        <>
+          <GuidedOnboarding role={user.role === "university_ambassador" ? "university_ambassador" : "team_member"} />
+          <AmbassadorRoutes />
+        </>
+      );
     default:
       return <UnauthenticatedRoutes />;
   }

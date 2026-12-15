@@ -1,25 +1,38 @@
-import React, { useEffect, useState, useCallback } from "react";
-import { useNavigate } from "react-router-dom";
-import { QrCode, ChevronRight, ClipboardList, DollarSign } from "lucide-react";
-import { Card } from "../../components/Card";
-import { Spinner } from "../../components/Spinner";
-import { COLORS, FONTS, RADIUS, GRADIENT } from "../../styles/theme";
+import React, { useCallback, useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import { ClipboardList, DollarSign, MapPin, QrCode, ShoppingBag, UtensilsCrossed } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
-import { fetchHotelDashboard, HotelDashboard } from "../../services/hotelStaffApi";
+import { fetchHotelDashboard, fetchOwnMenu, HotelDashboard, HotelMenuItem } from "../../services/hotelStaffApi";
+import {
+  Banner,
+  PageHeader,
+  Panel,
+  PanelHead,
+  StatTile,
+  StatusPill,
+  HOTEL_STATUS,
+  whole,
+} from "../../components/hotel/hd";
+import { SkeletonRegion, SkeletonStats, SkeletonList } from "../../components/ui/Skeleton";
 
 export default function HotelStaffHomeScreen() {
   const { authFetch } = useAuth();
-  const navigate = useNavigate();
   const [dashboard, setDashboard] = useState<HotelDashboard | null>(null);
+  const [menu, setMenu] = useState<HotelMenuItem[] | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     try {
-      const data = await fetchHotelDashboard(authFetch);
+      const [data, items] = await Promise.all([
+        fetchHotelDashboard(authFetch),
+        fetchOwnMenu(authFetch).catch(() => null),
+      ]);
       setDashboard(data);
+      setMenu(items);
+      setError(null);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not load dashboard.");
+      setError(err instanceof Error ? err.message : "Could not load the dashboard.");
     } finally {
       setLoading(false);
     }
@@ -29,111 +42,82 @@ export default function HotelStaffHomeScreen() {
     load();
   }, [load]);
 
-  return (
-    <div style={styles.container}>
-      <div style={styles.headerRow}>
-        <div>
-          <span style={styles.greeting}>Hotel dashboard</span>
-          <h1 style={styles.title}>{dashboard?.hotel.name || "—"}</h1>
-        </div>
+  if (loading) {
+    return (
+      <div className="hd-page mv-page">
+        <SkeletonRegion label="staff dashboard">
+          <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
+            <SkeletonStats count={4} />
+            <SkeletonList rows={3} thumb="none" />
+          </div>
+        </SkeletonRegion>
       </div>
+    );
+  }
 
-      <button
-        className="mv-action"
-        onClick={() => navigate("/hotel-staff/scanner")}
-        style={{ width: "100%", borderRadius: RADIUS.lg }}
-      >
-        <div style={styles.scanBtn}>
-          <div style={styles.scanIcon}>
-            <QrCode size={22} color="#fff" />
-          </div>
-          <div style={{ flex: 1, textAlign: "left" }}>
-            <span style={styles.scanTitle}>Scan meal QR code</span>
-            <span style={styles.scanSubtitle}>Redeem a student's meal</span>
-          </div>
-          <ChevronRight size={18} color="#fff" />
-        </div>
-      </button>
+  if (!dashboard) {
+    return (
+      <div className="hd-page mv-page">
+        <PageHeader eyebrow="Staff dashboard" title="Overview" />
+        <Banner tone="bad" title="We couldn't load the dashboard" action={
+          <button className="hd-btn hd-btn-dark hd-btn-sm" onClick={() => { setLoading(true); load(); }}>Try again</button>
+        }>
+          {error ?? "Please check your connection and try again."}
+        </Banner>
+      </div>
+    );
+  }
 
-      <button className="mv-action" onClick={() => navigate("/hotel-staff/orders")} style={styles.linkRow}>
-        <ClipboardList size={16} color={COLORS.primary} />
-        <span style={styles.linkText}>View all orders</span>
-        <ChevronRight size={16} color={COLORS.textFaint} style={{ marginLeft: "auto" }} />
-      </button>
+  const status = HOTEL_STATUS[dashboard.hotel.status] ?? { label: dashboard.hotel.status, tone: "muted" as const };
+  const place = dashboard.hotel.location || dashboard.hotel.address;
+  const available = menu?.filter((item) => item.available).length ?? null;
 
-      {loading && (
-        <div style={{ marginTop: 20, display: "flex" }}>
-          <Spinner color={COLORS.primary} />
-        </div>
-      )}
-      {!loading && error && <p style={styles.errorText}>{error}</p>}
+  return (
+    <div className="hd-page mv-page">
+      <PageHeader
+        eyebrow="Staff dashboard"
+        title={dashboard.hotel.name || "Your hotel"}
+        subtitle={
+          <span style={{ display: "inline-flex", flexWrap: "wrap", gap: "6px 12px", alignItems: "center" }}>
+            <StatusPill tone={status.tone} onDark>{status.label}</StatusPill>
+            {place && <span style={{ display: "inline-flex", gap: 5, alignItems: "center" }}><MapPin size={13} /> {place}</span>}
+            {available !== null && <span style={{ display: "inline-flex", gap: 5, alignItems: "center" }}><UtensilsCrossed size={13} /> {available} of {menu!.length} meals available</span>}
+          </span>
+        }
+        actions={<Link to="/hotel-staff/scanner" className="hd-btn hd-btn-primary"><QrCode size={18} /> Scan QR</Link>}
+      />
 
-      {!loading && dashboard && (
-        <>
-          <div style={styles.statsRow}>
-            <Card style={styles.statCard}>
-              <ClipboardList size={16} color={COLORS.primary} />
-              <span style={styles.statLabel}>Redeemed today</span>
-              <span style={styles.statValue}>{dashboard.stats.redeemed_orders}</span>
-            </Card>
-            <Card style={styles.statCard}>
-              <DollarSign size={16} color={COLORS.success} />
-              <span style={styles.statLabel}>Revenue</span>
-              <span style={styles.statValue}>KSh {Number(dashboard.stats.net_earnings).toLocaleString()}</span>
-            </Card>
+      {error && <Banner tone="bad" title="Some information may be out of date">{error}</Banner>}
+
+      <section className="hd-stats" aria-label="Today at a glance">
+        <StatTile icon={<ClipboardList size={18} />} label="Redeemed today" value={String(dashboard.stats.redeemed_orders)} />
+        <StatTile icon={<ShoppingBag size={18} />} label="Pending orders" value={String(dashboard.stats.pending_orders)} />
+        <StatTile icon={<DollarSign size={18} />} label="Revenue today" value={whole(dashboard.stats.revenue_today)} />
+        <StatTile icon={<UtensilsCrossed size={18} />} label="Menu items" value={String(dashboard.stats.menu_item_count)} sub={available === null ? undefined : `${available} available`} />
+      </section>
+
+      <div className="hd-grid-2">
+        <Panel>
+          <PanelHead icon={<QrCode size={18} />} title="Counter operations" subtitle="Scan and redeem student meals" />
+          <div style={{ display: "grid", gap: 10 }}>
+            <Link to="/hotel-staff/scanner" className="hd-btn hd-btn-primary">
+              <QrCode size={18} /> Scan meal QR
+            </Link>
+            <Link to="/hotel-staff/orders" className="hd-btn hd-btn-quiet">
+              <ClipboardList size={18} /> View today's orders
+            </Link>
           </div>
-          <div style={styles.statsRow}>
-            <Card style={styles.statCard}>
-              <span style={styles.statLabel}>Pending orders</span>
-              <span style={styles.statValue}>{dashboard.stats.pending_orders}</span>
-            </Card>
-            <Card style={styles.statCard}>
-              <span style={styles.statLabel}>Revenue today</span>
-              <span style={styles.statValue}>KSh {Number(dashboard.stats.revenue_today).toLocaleString()}</span>
-            </Card>
+        </Panel>
+
+        <Panel>
+          <PanelHead icon={<UtensilsCrossed size={18} />} title="Menu availability" subtitle="Control which meals students can order" />
+          <div style={{ display: "grid", gap: 10 }}>
+            <Link to="/hotel-staff/menu" className="hd-btn hd-btn-dark">
+              <UtensilsCrossed size={18} /> Manage availability
+            </Link>
           </div>
-        </>
-      )}
+        </Panel>
+      </div>
     </div>
   );
 }
-
-const styles: Record<string, React.CSSProperties> = {
-  container: { flexShrink: 0, width: "100%", minHeight: "100%", backgroundColor: COLORS.bg, padding: 20, paddingTop: 56, paddingBottom: 40, display: "flex", flexDirection: "column" },
-  headerRow: { display: "flex", flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start" },
-  greeting: { display: "block", fontFamily: FONTS.body, fontSize: 12, color: COLORS.textOnDarkMuted },
-  title: { fontFamily: FONTS.displayBold, fontWeight: 800, fontSize: 20, color: COLORS.textOnDark, margin: 0, marginTop: 2 },
-  logoutBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: RADIUS.pill,
-    border: `1px solid ${COLORS.border}`,
-    backgroundColor: "rgba(252,244,234,0.06)",
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "center",
-    flexShrink: 0,
-  },
-  scanBtn: { display: "flex", flexDirection: "row", alignItems: "center", gap: 12, borderRadius: RADIUS.lg, padding: 16, marginTop: 18, marginBottom: 18, background: `linear-gradient(135deg, ${GRADIENT[0]}, ${GRADIENT[1]})` },
-  scanIcon: { width: 42, height: 42, borderRadius: RADIUS.md, backgroundColor: "rgba(255,255,255,0.2)", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 },
-  scanTitle: { display: "block", fontFamily: FONTS.bodySemibold, fontWeight: 600, fontSize: 14, color: "#fff" },
-  scanSubtitle: { display: "block", fontFamily: FONTS.body, fontSize: 11, color: "rgba(255,255,255,0.85)" },
-  linkRow: {
-    display: "flex",
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-    backgroundColor: COLORS.card,
-    borderRadius: RADIUS.sm,
-    border: `1px solid ${COLORS.borderSoft}`,
-    padding: 14,
-    marginBottom: 16,
-    width: "100%",
-  },
-  linkText: { fontFamily: FONTS.bodySemibold, fontWeight: 600, fontSize: 13, color: COLORS.text },
-  statsRow: { display: "flex", flexDirection: "row", gap: 10, marginBottom: 10 },
-  statCard: { flex: 1, display: "flex", flexDirection: "column" },
-  statLabel: { display: "block", fontFamily: FONTS.body, fontSize: 11, color: COLORS.textMuted, marginTop: 8 },
-  statValue: { display: "block", fontFamily: FONTS.displayBold, fontWeight: 800, fontSize: 15, color: COLORS.text, marginTop: 2 },
-  errorText: { fontFamily: FONTS.bodySemibold, fontWeight: 600, fontSize: 13, color: COLORS.danger, marginTop: 20, textAlign: "center" },
-};

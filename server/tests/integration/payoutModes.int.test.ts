@@ -252,6 +252,181 @@ describe("fixed 10% payout fee", { skip }, () => {
   });
 });
 
+describe("hotel payout balance endpoint", { skip }, () => {
+  test("empty unpaid balances return exact zero totals without payout history", async () => {
+    const owner = await makeUser("hotel_owner");
+    const hotelId = await makeHotel();
+    await q("INSERT INTO hotel_staff (user_id, hotel_id, full_name, permission_level) VALUES ($1,$2,'Owner','owner')", [owner.id, hotelId]);
+
+    const response = await http_(api.base, "/api/hotel/payouts", { token: owner.token });
+    assert.equal(response.status, 200);
+    assert.equal(response.data.summary.pending_amount, "0.00");
+    assert.equal(response.data.summary.pending_gross_amount, "0.00");
+    assert.equal(response.data.summary.pending_payout_fee_amount, "0.00");
+    assert.equal(response.data.summary.pending_fractional_carry_amount, "0.00");
+    assert.equal(response.data.summary.pending_order_count, "0");
+    assert.equal(response.data.summary.paid_out_total, "0");
+    assert.deepEqual(response.data.payouts, []);
+  });
+
+  test("unpaid orders with no payout history match the underlying order records", async () => {
+    const owner = await makeUser("hotel_owner");
+    const student = await makeUser();
+    const hotelId = await makeHotel();
+    await q("INSERT INTO hotel_staff (user_id, hotel_id, full_name, permission_level) VALUES ($1,$2,'Owner','owner')", [owner.id, hotelId]);
+    await earnSplit(student.id, hotelId, 50);
+    await earnSplit(student.id, hotelId, 25);
+
+    const [dbBalance] = await q(
+      `SELECT COALESCE(SUM(hotel_amount), 0)::numeric(12,2)::text AS total,
+              COALESCE(SUM(COALESCE(hotel_amount, 0) + COALESCE(commission_amount, 0)), 0)::numeric(12,2)::text AS gross,
+              COALESCE(SUM(commission_amount), 0)::numeric(12,2)::text AS payout_fee,
+              COUNT(*)::text AS order_count
+         FROM orders
+        WHERE hotel_id = $1 AND redeemed = true AND payout_id IS NULL`,
+      [hotelId]
+    );
+    const response = await http_(api.base, "/api/hotel/payouts", { token: owner.token });
+    assert.equal(response.status, 200);
+    assert.equal(response.data.summary.pending_amount, dbBalance.total);
+    assert.equal(response.data.summary.pending_gross_amount, dbBalance.gross);
+    assert.equal(response.data.summary.pending_payout_fee_amount, dbBalance.payout_fee);
+    assert.equal(response.data.summary.pending_order_count, dbBalance.order_count);
+    assert.equal(response.data.summary.pending_amount, "67.50");
+    assert.equal(response.data.summary.pending_order_count, "2");
+    assert.equal(response.data.summary.pending_fractional_carry_amount, "0.00");
+    assert.equal(response.data.payouts.length, 0);
+  });
+
+  test("outstanding orders remain separate from multiple historical payouts", async () => {
+    const owner = await makeUser("hotel_owner");
+    const student = await makeUser();
+    const hotelId = await makeHotel();
+    await q("INSERT INTO hotel_staff (user_id, hotel_id, full_name, permission_level) VALUES ($1,$2,'Owner','owner')", [owner.id, hotelId]);
+
+    await earnSplit(student.id, hotelId, 100);
+    const firstOrder = (await q("SELECT id FROM orders WHERE hotel_id=$1 ORDER BY created_at DESC LIMIT 1", [hotelId]))[0];
+    const [firstPayout] = await q(
+      `INSERT INTO hotel_payouts (hotel_id, amount, gross_amount, payout_fee_amount, status, transfer_reference)
+       VALUES ($1, 90, 100, 10, 'successful', $2) RETURNING id`,
+      [hotelId, `PAYOUT-BALANCE-${crypto.randomBytes(6).toString("hex")}-1`]
+    );
+    await q("UPDATE orders SET payout_id=$1 WHERE id=$2", [firstPayout.id, firstOrder.id]);
+
+    await earnSplit(student.id, hotelId, 66.67);
+    const secondOrder = (await q("SELECT id FROM orders WHERE hotel_id=$1 AND payout_id IS NULL ORDER BY created_at DESC LIMIT 1", [hotelId]))[0];
+    const [secondPayout] = await q(
+      `INSERT INTO hotel_payouts (hotel_id, amount, gross_amount, payout_fee_amount, status, transfer_reference)
+       VALUES ($1, 60, 66.67, 6.67, 'successful', $2) RETURNING id`,
+      [hotelId, `PAYOUT-BALANCE-${crypto.randomBytes(6).toString("hex")}-2`]
+    );
+    await q("UPDATE orders SET payout_id=$1 WHERE id=$2", [secondPayout.id, secondOrder.id]);
+
+    const paidOnly = await http_(api.base, "/api/hotel/payouts", { token: owner.token });
+    assert.equal(paidOnly.status, 200);
+    assert.equal(paidOnly.data.summary.pending_amount, "0.00");
+    assert.equal(paidOnly.data.summary.paid_out_total, "150.00");
+    assert.equal(paidOnly.data.payouts.length, 2);
+
+    await earnSplit(student.id, hotelId, 50);
+    await earnSplit(student.id, hotelId, 25);
+    const [dbBalance] = await q(
+      `SELECT COALESCE(SUM(hotel_amount), 0)::numeric(12,2)::text AS total,
+              COALESCE(SUM(COALESCE(hotel_amount, 0) + COALESCE(commission_amount, 0)), 0)::numeric(12,2)::text AS gross,
+              COALESCE(SUM(commission_amount), 0)::numeric(12,2)::text AS payout_fee,
+              COUNT(*)::text AS order_count
+         FROM orders
+        WHERE hotel_id = $1 AND redeemed = true AND payout_id IS NULL`,
+      [hotelId]
+    );
+    const response = await http_(api.base, "/api/hotel/payouts", { token: owner.token });
+    assert.equal(response.status, 200);
+    assert.equal(response.data.summary.pending_amount, dbBalance.total);
+    assert.equal(response.data.summary.pending_gross_amount, dbBalance.gross);
+    assert.equal(response.data.summary.pending_payout_fee_amount, dbBalance.payout_fee);
+    assert.equal(response.data.summary.pending_order_count, dbBalance.order_count);
+    assert.equal(response.data.summary.pending_amount, "67.50");
+    assert.equal(response.data.summary.pending_gross_amount, "75.00");
+    assert.equal(response.data.summary.pending_payout_fee_amount, "7.50");
+    assert.equal(response.data.summary.pending_order_count, "2");
+    assert.equal(response.data.summary.paid_out_total, "150.00");
+    assert.equal(response.data.summary.paid_out_gross_total, "166.67");
+    assert.equal(response.data.summary.paid_out_fee_total, "16.67");
+    assert.equal(response.data.payouts.length, 2);
+  });
+
+  test("fractional carry from a previous payout remains payable with and without new orders", async () => {
+    const owner = await makeUser("hotel_owner");
+    const student = await makeUser();
+    const hotelId = await makeHotel();
+    await q("INSERT INTO hotel_staff (user_id, hotel_id, full_name, permission_level) VALUES ($1,$2,'Owner','owner')", [owner.id, hotelId]);
+
+    await earnSplit(student.id, hotelId, 333.53);
+    const [historicalOrder] = await q("SELECT id FROM orders WHERE hotel_id=$1 ORDER BY created_at DESC LIMIT 1", [hotelId]);
+    const [payout] = await q(
+      `INSERT INTO hotel_payouts
+         (hotel_id, amount, gross_amount, payout_fee_amount, fractional_carry_out, provider, status, transfer_reference)
+       VALUES ($1, 300, 333.53, 33.35, 0.18, 'cyzora', 'successful', $2)
+       RETURNING id`,
+      [hotelId, `PAYOUT-CARRY-${crypto.randomBytes(6).toString("hex")}`]
+    );
+    await q("UPDATE orders SET payout_id=$1 WHERE id=$2", [payout.id, historicalOrder.id]);
+
+    const carriedOnly = await http_(api.base, "/api/hotel/payouts", { token: owner.token });
+    assert.equal(carriedOnly.status, 200);
+    assert.equal(carriedOnly.data.summary.pending_amount, "0.18");
+    assert.equal(carriedOnly.data.summary.pending_fractional_carry_amount, "0.18");
+    assert.equal(carriedOnly.data.summary.pending_order_count, "0");
+
+    await earnSplit(student.id, hotelId, 100);
+    const carryWithOrder = await http_(api.base, "/api/hotel/payouts", { token: owner.token });
+    assert.equal(carryWithOrder.status, 200);
+    assert.equal(carryWithOrder.data.summary.pending_amount, "90.18");
+    assert.equal(carryWithOrder.data.summary.pending_fractional_carry_amount, "0.18");
+    assert.equal(carryWithOrder.data.summary.pending_order_count, "1");
+
+    const [dbBalance] = await q(
+      `SELECT (COALESCE(SUM(hotel_amount), 0) + 0.18)::numeric(12,2)::text AS payable_total
+         FROM orders
+        WHERE hotel_id=$1 AND redeemed=true AND payout_id IS NULL`,
+      [hotelId]
+    );
+    assert.equal(carryWithOrder.data.summary.pending_amount, dbBalance.payable_total);
+  });
+
+  test("a missing hotel is an explicit error, not a fabricated zero balance", async () => {
+    const missingHotelId = crypto.randomUUID();
+    await assert.rejects(m.model.getUnpaidBalance(missingHotelId), /was not found/);
+  });
+
+  test("authorization and database failures remain visible", async () => {
+    const owner = await makeUser("hotel_owner");
+    const student = await makeUser();
+    const hotelId = await makeHotel();
+    await q("INSERT INTO hotel_staff (user_id, hotel_id, full_name, permission_level) VALUES ($1,$2,'Owner','owner')", [owner.id, hotelId]);
+
+    const unauthorized = await http_(api.base, "/api/hotel/payouts", { token: student.token });
+    assert.equal(unauthorized.status, 403);
+
+    const dbPool = m.db.pool as any;
+    const originalQuery = dbPool.query;
+    const databaseError = new Error("simulated unpaid-balance query failure");
+    dbPool.query = function (query: unknown, ...args: unknown[]) {
+      if (typeof query === "string" && query.includes("FROM hotels h") && query.includes("LEFT JOIN orders o")) {
+        return Promise.reject(databaseError);
+      }
+      return originalQuery.apply(this, [query, ...args]);
+    };
+    try {
+      const failed = await http_(api.base, "/api/hotel/payouts", { token: owner.token });
+      assert.equal(failed.status, 500);
+      assert.equal(failed.data.error.code, "INTERNAL_ERROR");
+    } finally {
+      dbPool.query = originalQuery;
+    }
+  });
+});
+
 // ============================================================ daily
 describe("Daily Payout", { skip }, () => {
   // Hotels left over from earlier tests would also come due at 21:00 and
@@ -261,15 +436,13 @@ describe("Daily Payout", { skip }, () => {
     await q("UPDATE hotels SET payout_mode = 'daily', payout_time = '23:59'");
   });
 
-  test("redemption never pays immediately; the configured daily run is the only automatic settlement path", async () => {
+  test("redemption never pays immediately; the configured daily run settles accumulated earnings", async () => {
     mock.reset();
     const s = await makeUser(); const h = await makeHotel({ time: "21:00" });
     await redeem(h, 100); // 90 net, well over 40
     assert.equal((await payoutsOf(h)).length, 0);
     assert.equal(mock.count("POST", "/transfer"), 0);
     await earn(s.id, h, [40]);
-    const removedTrigger = await http_(api.base, "/api/admin/payouts/trigger", { method: "POST", body: { hotelId: h } });
-    assert.equal(removedTrigger.status, 404);
     assert.equal((await payoutsOf(h)).length, 0);
     assert.equal(await unpaid(h), 130);
   });
@@ -376,6 +549,7 @@ describe("Daily Payout", { skip }, () => {
     await m.daily.runDailyPayouts({ now: NAIROBI_2100 });
     const [failed] = await payoutsOf(h);
 
+    mock.transferInitialStatus = "success";
     const retry = await http_(api.base, `/api/admin/payouts/${failed.id}/retry`, { method: "POST", token: admin.token });
     assert.equal(retry.status, 201, JSON.stringify(retry.data));
     assert.equal(retry.data.payout.status, "successful");
@@ -393,7 +567,7 @@ describe("Daily Payout", { skip }, () => {
     const admin = await makeUser("mealvest_admin");
     const s = await makeUser();
     const h = await makeHotel({ time: "21:00" });
-    await earn(s.id, h, [300]);
+    await earnSplit(s.id, h, 300);
 
     const payout = await m.model.claimPendingOrdersForPayout(h, "PO-fee-shortfall-" + crypto.randomBytes(3).toString("hex"), null, "paystack", { perPayoutMaxKes: 5000, dailyMaxKes: 1000000 }, 40);
     assert.ok(payout);
@@ -408,7 +582,8 @@ describe("Daily Payout", { skip }, () => {
     assert.equal(Number(accepted.provider_fee_shortfall_amount), 10);
 
     const retry = await http_(api.base, `/api/admin/payouts/${payout.id}/retry`, { method: "POST", token: admin.token });
-    assert.equal(retry.status, 404);
+    assert.equal(retry.status, 409);
+    assert.equal(retry.data.error.code, "INVALID_TRANSITION");
     assert.equal(Number((await m.model.getPayoutById(payout.id))?.amount ?? 0), 270);
   });
 
@@ -546,23 +721,29 @@ describe("Cyzora payout accounting and recovery", { skip }, () => {
     const admin = await makeUser("mealvest_admin");
     const student = await makeUser();
     const hotelId = await makeHotel();
-    await earnSplit(student.id, hotelId, 33.89); // 30.50 hotel entitlement
-    cyzora.nextPayoutError = { status: 400, error: "Insufficient wallet funds" };
+    const originalThreshold = m.env.env.autoPayoutThresholdKes;
+    m.env.env.autoPayoutThresholdKes = 30;
+    try {
+      await earnSplit(student.id, hotelId, 33.89); // 30.50 hotel entitlement
+      cyzora.nextPayoutError = { status: 400, error: "Insufficient wallet funds" };
 
-    const failed = await m.payout.triggerPayout(hotelId, admin.id);
-    assert.equal(failed.status, "failed");
-    assert.equal((await m.model.getUnpaidBalance(hotelId)).total, "30.50");
+      const failed = await m.payout.triggerPayout(hotelId, admin.id);
+      assert.equal(failed.status, "failed");
+      assert.equal((await m.model.getUnpaidBalance(hotelId)).total, "30.50");
 
-    const retry = await m.payout.retryFailedPayout(failed.id, admin.id);
-    assert.equal(retry.status, "processing");
-    assert.equal(Number(retry.amount), 30);
-    assert.equal(Number(retry.fractional_carry_out), 0.5);
-    assert.equal(cyzora.count("POST", "/api/v1/payouts"), 2);
-    await assert.rejects(
-      m.payout.retryFailedPayout(failed.id, admin.id),
-      (error: any) => error.code === "PAYOUT_ALREADY_PENDING"
-    );
-    assert.equal(cyzora.count("POST", "/api/v1/payouts"), 2);
+      const retry = await m.payout.retryFailedPayout(failed.id, admin.id);
+      assert.equal(retry.status, "processing");
+      assert.equal(Number(retry.amount), 30);
+      assert.equal(Number(retry.fractional_carry_out), 0.5);
+      assert.equal(cyzora.count("POST", "/api/v1/payouts"), 2);
+      await assert.rejects(
+        m.payout.retryFailedPayout(failed.id, admin.id),
+        (error: any) => error.code === "PAYOUT_ALREADY_PENDING"
+      );
+      assert.equal(cyzora.count("POST", "/api/v1/payouts"), 2);
+    } finally {
+      m.env.env.autoPayoutThresholdKes = originalThreshold;
+    }
   });
 
   test("submits and records the full hotel amount while an over-commission actual fee becomes negative Mealvest net", async () => {

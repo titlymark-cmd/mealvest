@@ -24,6 +24,7 @@ export function PrimaryButton({
   type,
   icon,
   ariaLabel,
+  dataTour,
 }: {
   children: React.ReactNode;
   onPress?: () => void;
@@ -35,6 +36,7 @@ export function PrimaryButton({
   type?: "button" | "submit";
   icon?: React.ReactNode;
   ariaLabel?: string;
+  dataTour?: string;
 }) {
   const isDisabled = disabled || loading;
   const v = variants[variant];
@@ -45,6 +47,7 @@ export function PrimaryButton({
       disabled={isDisabled}
       aria-label={ariaLabel}
       aria-busy={loading || undefined}
+      data-tour={dataTour}
       className={`mv-btn mv-btn-${variant}`}
       style={{ ...styles.base, ...v, ...(isDisabled ? styles.disabled : null), ...style }}
     >

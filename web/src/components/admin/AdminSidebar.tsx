@@ -1,11 +1,13 @@
-import React from "react";
-import { NavLink } from "react-router-dom";
-import { TrendingUp, Building2, Users, ShoppingBag, CreditCard, LogOut, BarChart3, Megaphone, Wallet, UtensilsCrossed } from "lucide-react";
-import { COLORS, FONTS, RADIUS } from "../../styles/theme";
+import React, { useState } from "react";
+import { NavLink, Link, useLocation } from "react-router-dom";
+import { TrendingUp, Building2, Users, ShoppingBag, CreditCard, LogOut, BarChart3, Megaphone, Wallet, UtensilsCrossed, Ellipsis, ShieldCheck } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { useWindowSize } from "../../hooks/useWindowSize";
 import { SIDEBAR_WIDTH, SIDEBAR_MOBILE_BREAKPOINT } from "../layout/sidebarConfig";
 import logo from "../../assets/mealvest-logo.png";
+import "../../styles/hotel.css";
+import "../../styles/admin.css";
+import { Modal } from "../ui/Modal";
 
 const NAV_ITEMS = [
   { to: "/admin/home", label: "Overview", icon: TrendingUp, end: true },
@@ -17,6 +19,14 @@ const NAV_ITEMS = [
   { to: "/admin/payments", label: "Payments", icon: CreditCard },
   { to: "/admin/payouts", label: "Payouts", icon: Wallet },
   { to: "/admin/notifications", label: "Notifications", icon: Megaphone },
+  { to: "/admin/security", label: "Security", icon: ShieldCheck },
+];
+
+const NAV_GROUPS = [
+  { label: "Workspace", items: NAV_ITEMS.slice(0, 2) },
+  { label: "Partners & users", items: NAV_ITEMS.slice(2, 6) },
+  { label: "Finance", items: NAV_ITEMS.slice(6, 8) },
+  { label: "Platform", items: NAV_ITEMS.slice(8) },
 ];
 
 // Re-exported under admin-specific names for existing call sites —
@@ -28,137 +38,75 @@ export const ADMIN_SIDEBAR_WIDTH = SIDEBAR_WIDTH;
 export function AdminSidebar() {
   const { logout } = useAuth();
   const { width } = useWindowSize();
+  const { pathname } = useLocation();
+  const [moreOpen, setMoreOpen] = useState(false);
   const isMobile = width < ADMIN_MOBILE_BREAKPOINT;
 
   if (isMobile) {
-    // No "Log out" item here — with 5 nav items already, a 6th tab
-    // would crowd the bar. Logout instead lives on the Overview
-    // banner (see AdminOverviewScreen), reachable from every screen
-    // via the Overview tab.
+    const primary = NAV_ITEMS.filter((item) => ["/admin/home", "/admin/hotels", "/admin/students", "/admin/orders"].includes(item.to));
+    const more = NAV_ITEMS.filter((item) => !primary.includes(item));
+    const moreActive = more.some((item) => pathname.startsWith(item.to));
     return (
-      <nav style={mobileStyles.bar}>
-        {NAV_ITEMS.map(({ to, label, icon: Icon, end }) => (
+      <>
+      <nav className="hd-tabbar" aria-label="Admin navigation" data-tour="admin-nav">
+        {primary.map(({ to, label, icon: Icon, end }) => (
           <NavLink
             key={to}
             to={to}
             end={end}
-            style={({ isActive }) => ({
-              ...mobileStyles.item,
-              ...(isActive ? mobileStyles.itemActive : null),
-            })}
+            className="hd-tab"
           >
-            <Icon size={18} color={COLORS.textOnDark} />
-            <span style={mobileStyles.label}>{label}</span>
+            <Icon size={18} aria-hidden="true" />
+            {label}
           </NavLink>
         ))}
+        <button type="button" className="hd-tab" data-active={moreActive} aria-haspopup="dialog" onClick={() => setMoreOpen(true)}>
+          <Ellipsis size={18} aria-hidden="true" /> More
+        </button>
       </nav>
+      <Modal open={moreOpen} title="More" onClose={() => setMoreOpen(false)}>
+        <ul className="hd-more-list">
+          {more.map(({ to, label, icon: Icon }) => (
+            <li key={to}>
+              <Link to={to} onClick={() => setMoreOpen(false)}>
+                <Icon size={20} aria-hidden="true" /> {label}
+              </Link>
+            </li>
+          ))}
+          <li><button type="button" className="hd-more-out" onClick={() => logout()}><LogOut size={20} aria-hidden="true" /> Log out</button></li>
+        </ul>
+      </Modal>
+      </>
     );
   }
 
   return (
-    <div style={styles.sidebar}>
-      <div style={styles.brandRow}>
-        <img src={logo} alt="" style={styles.logo} />
-        <span style={styles.brandText}>MEALVEST</span>
+    <aside className="hd-side admin-side" style={{ width: ADMIN_SIDEBAR_WIDTH }} data-tour="admin-nav">
+      <div className="hd-side-brand">
+        <img src={logo} alt="" />
+        <b>MEALVEST</b>
       </div>
-      <span style={styles.tagline}>Platform overview</span>
+      <span className="hd-side-tag">Administration</span>
 
-      <nav style={styles.nav}>
-        {NAV_ITEMS.map(({ to, label, icon: Icon, end }) => (
-          <NavLink
-            key={to}
-            to={to}
-            end={end}
-            style={({ isActive }) => ({
-              ...styles.navItem,
-              ...(isActive ? styles.navItemActive : null),
-            })}
-          >
-            <Icon size={17} color={COLORS.textOnDark} />
-            <span style={styles.navLabel}>{label}</span>
-          </NavLink>
+      <nav className="hd-nav admin-nav" aria-label="Admin navigation">
+        {NAV_GROUPS.map((group) => (
+          <div className="admin-nav-group" key={group.label}>
+            <span className="admin-nav-label">{group.label}</span>
+            {group.items.map(({ to, label, icon: Icon, end }) => (
+              <NavLink key={to} to={to} end={end}>
+                <Icon size={17} aria-hidden="true" />
+                {label}
+              </NavLink>
+            ))}
+          </div>
         ))}
       </nav>
 
-      <button onClick={() => logout()} style={styles.logoutRow}>
-        <LogOut size={16} color={COLORS.danger} />
-        <span style={styles.logoutText}>Log out</span>
+      <nav className="hd-nav" style={{ flex: "none" }} aria-label="Account">
+      <button type="button" className="hd-side-out" onClick={() => logout()}>
+        <LogOut size={16} aria-hidden="true" /> Log out
       </button>
-    </div>
+      </nav>
+    </aside>
   );
 }
-
-const styles: Record<string, React.CSSProperties> = {
-  sidebar: {
-    position: "fixed",
-    top: 0,
-    left: 0,
-    width: ADMIN_SIDEBAR_WIDTH,
-    height: "100vh",
-    zIndex: 40,
-    backgroundColor: COLORS.bgDeep,
-    borderRight: "1px solid var(--mv-hairline)",
-    boxShadow: "8px 0 24px rgba(0,0,0,0.35)",
-    display: "flex",
-    flexDirection: "column",
-    padding: 20,
-  },
-  brandRow: { display: "flex", flexDirection: "row", alignItems: "center", gap: 10 },
-  logo: { width: 36, height: 36, borderRadius: RADIUS.sm, objectFit: "cover" },
-  brandText: { fontFamily: FONTS.displayBold, fontWeight: 800, fontSize: 16, color: COLORS.textOnDark, letterSpacing: 0.5 },
-  tagline: { display: "block", fontFamily: FONTS.body, fontSize: 12, color: COLORS.textOnDarkMuted, marginTop: 8, marginBottom: 20 },
-  nav: { display: "flex", flexDirection: "column", gap: 4, flex: 1 },
-  navItem: {
-    display: "flex",
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-    padding: "10px 12px",
-    borderRadius: RADIUS.sm,
-    textDecoration: "none",
-  },
-  navItemActive: {
-    backgroundColor: "var(--mv-espresso)",
-    boxShadow: "var(--neu-dark-pressed)",
-  },
-  navLabel: { fontFamily: FONTS.bodySemibold, fontWeight: 600, fontSize: 13, color: COLORS.textOnDark },
-  logoutRow: { display: "flex", flexDirection: "row", alignItems: "center", gap: 10, padding: "10px 12px", marginTop: "auto" },
-  logoutText: { fontFamily: FONTS.bodySemibold, fontWeight: 600, fontSize: 13, color: COLORS.danger },
-};
-
-// Floating pill bar pinned to the bottom of the viewport — sized to
-// its content (icon + label per item), not stretched edge to edge.
-const mobileStyles: Record<string, React.CSSProperties> = {
-  bar: {
-    position: "fixed",
-    left: 14,
-    right: 14,
-    bottom: "calc(14px + var(--safe-bottom))",
-    zIndex: 50,
-    backgroundColor: "var(--mv-surface-dark)",
-    border: "1px solid var(--mv-hairline)",
-    borderRadius: 999,
-    display: "flex",
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-evenly",
-    padding: "8px 6px",
-    boxShadow: "var(--neu-dark-raised)",
-    overflowX: "auto",
-  },
-  item: {
-    display: "flex",
-    flexDirection: "column",
-    alignItems: "center",
-    gap: 3,
-    padding: "6px 10px",
-    borderRadius: 12,
-    textDecoration: "none",
-    flexShrink: 0,
-  },
-  itemActive: {
-    backgroundColor: "var(--mv-espresso)",
-    boxShadow: "var(--neu-dark-pressed)",
-  },
-  label: { fontFamily: FONTS.bodySemibold, fontWeight: 600, fontSize: 10, color: COLORS.textOnDark },
-};

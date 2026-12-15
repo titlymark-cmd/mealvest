@@ -1,10 +1,11 @@
 import React, { useEffect, useState } from "react";
-import { X, ShieldCheck } from "lucide-react";
-import { COLORS, FONTS, RADIUS } from "../../styles/theme";
+import { X, ShieldCheck, Eye, Mail, Users } from "lucide-react";
+import { COLORS } from "../../styles/theme";
 import { useAuth } from "../../context/AuthContext";
 import { Spinner } from "../Spinner";
 import { badgeColorFor, formatKsh } from "./adminFormat";
 import { fetchStudentDetail, StudentDetail } from "../../services/adminApi";
+import "../../styles/admin.css";
 
 function fmtDate(v: string | null): string {
   if (!v) return "—";
@@ -12,14 +13,30 @@ function fmtDate(v: string | null): string {
   return isNaN(d.getTime()) ? "—" : d.toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
 }
 
-function Row({ label, value }: { label: string; value: React.ReactNode }) {
+/** Same rule the server uses for withdrawals: a plan has ended once end_date <= today (campus day, Africa/Nairobi). */
+function hasPlanEnded(endDate: string | null | undefined): boolean {
+  if (!endDate) return false;
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Nairobi", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+  return endDate.slice(0, 10) <= today;
+}
+
+function Group({ title, rows }: { title: string; rows: [string, React.ReactNode][] }) {
   return (
-    <div style={styles.row}>
-      <span style={styles.rowLabel}>{label}</span>
-      <span style={styles.rowValue}>{value}</span>
-    </div>
+    <section className={title === "Recent orders" ? "hm-group hm-orders" : "hm-group"}>
+      <h3>{title}</h3>
+      <dl>
+        {rows.map(([label, value]) => (
+          <div key={label}>
+            <dt>{label}</dt>
+            <dd>{value}</dd>
+          </div>
+        ))}
+      </dl>
+    </section>
   );
 }
+
+const TABS = [["overview", "Overview"], ["plan", "Plan details"], ["activity", "Activity"], ["orders", "Orders"]] as const;
 
 export function StudentDetailModal({
   userId,
@@ -44,223 +61,157 @@ export function StudentDetailModal({
     };
   }, [authFetch, userId]);
 
+  const [tab, setTab] = useState<(typeof TABS)[number][0]>("overview");
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
   const s = data?.student;
   const name = s?.full_name || fallbackName || "Student";
 
-  return (
-    <div style={styles.overlay} onClick={onClose}>
-      <div style={styles.panel} onClick={(e) => e.stopPropagation()}>
-        <div style={styles.header}>
-          <div style={styles.headerIdentity}>
-            {s?.avatar_url ? (
-              <img src={s.avatar_url} alt="" style={styles.avatarImg} />
-            ) : (
-              <div style={{ ...styles.avatar, backgroundColor: badgeColorFor(userId) }}>
-                <span style={styles.avatarText}>{name.trim().charAt(0).toUpperCase()}</span>
-              </div>
-            )}
-            <div>
-              <h2 style={styles.title}>{name}</h2>
-              <span style={styles.subtitle}>Student profile</span>
-            </div>
-          </div>
-          <button onClick={onClose} style={styles.closeBtn} aria-label="Close">
-            <X size={18} color={COLORS.textMuted} />
-          </button>
-        </div>
+  const budget = data?.currentBudget ?? null;
+  const planEnded = budget ? hasPlanEnded(budget.end_date) : false;
+  const endedNote = budget && planEnded ? (
+    <div className="hm-callout" role="status">
+      <span>
+        This plan reached its end date on {fmtDate(budget.end_date)}, but the student hasn&apos;t withdrawn their remaining savings yet.
+        It stays active until they do.
+      </span>
+    </div>
+  ) : null;
+  const planRows: [string, React.ReactNode][] = budget
+    ? [
+        ["Plan amount", formatKsh(budget.total_amount)],
+        ["Remaining", formatKsh(budget.remaining_amount)],
+        ["Daily allowance", formatKsh(budget.daily_allowance)],
+        ["Duration", `${budget.number_of_days} days`],
+        ["Hotel", budget.hotel_name || "—"],
+        ["Window", `${fmtDate(budget.start_date)} → ${fmtDate(budget.end_date)}`],
+      ]
+    : [];
 
-        <div style={styles.body}>
-          {error && <p style={styles.errorText}>{error}</p>}
+  return (
+    <div className="hm" onClick={onClose}>
+      <div className="hm-panel hm-wide" role="dialog" aria-modal="true" aria-labelledby="hm-student-title" onClick={(e) => e.stopPropagation()}>
+        <header className="hm-bar">
+          <Users size={28} aria-hidden="true" />
+          <div>
+            <h2 id="hm-student-title">Student profile</h2>
+            <p>Account, plan and order history</p>
+          </div>
+          <button type="button" className="hm-close" onClick={onClose} aria-label="Close" autoFocus>
+            <X size={18} aria-hidden="true" />
+          </button>
+        </header>
+
+        <div className="hm-body">
+          {error && <p className="hm-notice" role="alert">{error}</p>}
           {!data && !error && (
-            <div style={styles.center}>
+            <div className="hm-loading">
               <Spinner color={COLORS.primary} />
             </div>
           )}
 
           {data && s && (
-            <>
-              <span style={styles.sectionLabel}>Account</span>
-              <Row label="Email" value={s.email} />
-              <Row label="Phone" value={s.phone_number || "—"} />
-              <Row label="Alternate phone" value={s.alternate_phone_number || "—"} />
-              <Row label="Institution" value={s.institution || "—"} />
-              <Row label="Admission number" value={s.admission_number || "—"} />
-              <Row
-                label="Status"
-                value={<span style={{ textTransform: "capitalize" }}>{s.account_status}</span>}
-              />
-              <Row label="Sign-in method" value={s.auth_provider === "google" ? "Google" : "Password"} />
-              <Row label="Email verified" value={s.email_verified ? "Yes" : "No"} />
-              <Row label="Member since" value={fmtDate(s.created_at)} />
+            <div className="hm-profile">
+              <aside className="hm-card">
+                <span className="ah-pill" data-tone={s.account_status === "active" ? "good" : "warn"}>{s.account_status}</span>
+                {s.avatar_url ? (
+                  <img className="hm-face" src={s.avatar_url} alt="" />
+                ) : (
+                  <span className="hm-face" style={{ backgroundColor: badgeColorFor(userId) }} aria-hidden="true">{name.trim().charAt(0).toUpperCase()}</span>
+                )}
+                <strong>{name}</strong>
+                <span className="hm-mail"><Mail size={14} aria-hidden="true" />{s.email}</span>
+                <dl className="hm-facts">
+                  <div><dt>Joined</dt><dd>{fmtDate(s.created_at)}</dd></div>
+                  <div><dt>Balance</dt><dd>{budget ? formatKsh(budget.remaining_amount) : "—"}</dd></div>
+                  <div><dt>Plan</dt><dd>{budget ? `${budget.number_of_days} days` : "None"}</dd></div>
+                </dl>
+                <button type="button" className="hm-btn hm-btn-primary" onClick={() => setTab("plan")}>
+                  <Eye size={16} aria-hidden="true" /> View plan
+                </button>
+              </aside>
 
-              <span style={{ ...styles.sectionLabel, marginTop: 18 }}>Current plan</span>
-              {data.currentBudget ? (
-                <div style={styles.planBox}>
-                  <Row label="Plan amount" value={formatKsh(data.currentBudget.total_amount)} />
-                  <Row label="Remaining" value={formatKsh(data.currentBudget.remaining_amount)} />
-                  <Row label="Daily allowance" value={formatKsh(data.currentBudget.daily_allowance)} />
-                  <Row label="Duration" value={`${data.currentBudget.number_of_days} days`} />
-                  <Row label="Hotel" value={data.currentBudget.hotel_name || "—"} />
-                  <Row
-                    label="Window"
-                    value={`${fmtDate(data.currentBudget.start_date)} → ${fmtDate(data.currentBudget.end_date)}`}
-                  />
+              <div className="hm-stack">
+                <div className="hm-tabs" role="tablist" aria-label="Student sections">
+                  {TABS.map(([key, label]) => (
+                    <button key={key} type="button" role="tab" aria-selected={tab === key} onClick={() => setTab(key)}>{label}</button>
+                  ))}
                 </div>
-              ) : (
-                <p style={styles.muted}>No active plan.</p>
-              )}
 
-              <span style={{ ...styles.sectionLabel, marginTop: 18 }}>Activity</span>
-              <Row label="Total orders" value={data.stats.total_orders} />
-              <Row label="Meals redeemed" value={data.stats.redeemed_orders} />
-              <Row label="Total spent" value={formatKsh(data.stats.total_spent)} />
-              <Row label="Last order" value={fmtDate(data.stats.last_order_at)} />
-
-              {data.recentOrders.length > 0 && (
-                <>
-                  <span style={{ ...styles.sectionLabel, marginTop: 18 }}>Recent orders</span>
-                  <div style={styles.ordersList}>
-                    {data.recentOrders.map((o) => (
-                      <div key={o.id} style={styles.orderRow}>
-                        <div style={{ flex: 1, minWidth: 0 }}>
-                          <span style={styles.orderHotel}>{o.hotel_name || "—"}</span>
-                          <span style={styles.orderDate}>{fmtDate(o.created_at)}</span>
+                {tab === "overview" && (
+                  <>
+                    <Group
+                      title="Account information"
+                      rows={[
+                        ["Email", s.email],
+                        ["Phone", s.phone_number || "—"],
+                        ["Alternate phone", s.alternate_phone_number || "—"],
+                        ["Institution", s.institution || "—"],
+                        ["Admission number", s.admission_number || "—"],
+                        ["Status", <span className="hm-cap">{s.account_status}</span>],
+                        ["Sign-in method", s.auth_provider === "google" ? "Google" : "Password"],
+                        ["Email verified", s.email_verified ? "Yes" : "No"],
+                        ["Member since", fmtDate(s.created_at)],
+                      ]}
+                    />
+                    <section className="hm-group">
+                      <h3>Current plan</h3>
+                      {endedNote}
+                      {budget ? (
+                        <div className="hm-current">
+                          <span>
+                            <b>{formatKsh(budget.total_amount)}</b>
+                            <small>{budget.number_of_days} days{budget.hotel_name ? ` · ${budget.hotel_name}` : ""}</small>
+                          </span>
+                          <button type="button" className="hm-btn" onClick={() => setTab("plan")}>View plan details</button>
                         </div>
-                        <span style={{ ...styles.orderStatus, textTransform: "capitalize" }}>{o.status}</span>
-                        <span style={styles.orderAmount}>{formatKsh(o.amount)}</span>
-                      </div>
-                    ))}
-                  </div>
-                </>
-              )}
-
-              <div style={styles.privacyNote}>
-                <ShieldCheck size={13} color={COLORS.success} />
-                <span>Passwords and PINs are never shown.</span>
+                      ) : <p className="hm-muted">No active plan.</p>}
+                    </section>
+                  </>
+                )}
+                {tab === "plan" && (budget ? <>{endedNote}<Group title="Plan details" rows={planRows} /></> : <div className="ah-empty">No active plan.</div>)}
+                {tab === "activity" && (
+                  <Group
+                    title="Activity"
+                    rows={[
+                      ["Total orders", data.stats.total_orders],
+                      ["Meals redeemed", data.stats.redeemed_orders],
+                      ["Total spent", formatKsh(data.stats.total_spent)],
+                      ["Last order", fmtDate(data.stats.last_order_at)],
+                    ]}
+                  />
+                )}
+                {tab === "orders" && (data.recentOrders.length > 0 ? (
+                  <Group
+                    title="Recent orders"
+                    rows={data.recentOrders.map((o): [string, React.ReactNode] => [
+                      o.id,
+                      <span className="hm-order">
+                        <span>{o.hotel_name || "—"}<small>{fmtDate(o.created_at)} · <span className="hm-cap">{o.status}</span></small></span>
+                        <b>{formatKsh(o.amount)}</b>
+                      </span>,
+                    ])}
+                  />
+                ) : <div className="ah-empty">No orders yet.</div>)}
               </div>
-            </>
+            </div>
           )}
+
+          <footer className="hm-foot">
+            <ShieldCheck size={20} aria-hidden="true" />
+            <span>
+              {data ? (budget ? (planEnded ? "Student's plan has ended; savings not yet withdrawn. " : "Student is currently on an active meal plan. ") : "Student has no active meal plan. ") : ""}
+              Passwords and PINs are never shown.
+            </span>
+            <button type="button" className="hm-btn" onClick={onClose}>Close</button>
+          </footer>
         </div>
       </div>
     </div>
   );
 }
-
-const styles: Record<string, React.CSSProperties> = {
-  overlay: {
-    position: "fixed",
-    inset: 0,
-    backgroundColor: "rgba(29,21,17,0.7)",
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "center",
-    padding: 20,
-    zIndex: 200,
-  },
-  panel: {
-    backgroundColor: COLORS.card,
-    borderRadius: RADIUS.lg,
-    width: "100%",
-    maxWidth: 460,
-    maxHeight: "90vh",
-    overflowY: "auto",
-    boxShadow: "0 24px 64px rgba(0,0,0,0.5)",
-    display: "flex",
-    flexDirection: "column",
-  },
-  header: {
-    display: "flex",
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "flex-start",
-    gap: 12,
-    padding: "22px 24px 0 24px",
-  },
-  headerIdentity: { display: "flex", flexDirection: "row", alignItems: "center", gap: 12, minWidth: 0 },
-  avatar: {
-    width: 44,
-    height: 44,
-    borderRadius: RADIUS.pill,
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "center",
-    flexShrink: 0,
-  },
-  avatarImg: { width: 44, height: 44, borderRadius: RADIUS.pill, objectFit: "cover", flexShrink: 0 },
-  avatarText: { fontFamily: FONTS.displayBold, fontWeight: 800, fontSize: 17, color: "#fff" },
-  title: { fontFamily: FONTS.displayBold, fontWeight: 800, fontSize: 18, color: COLORS.text, margin: 0 },
-  subtitle: { fontFamily: FONTS.body, fontSize: 12, color: COLORS.textMuted },
-  closeBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: RADIUS.pill,
-    backgroundColor: "rgba(44,22,16,0.06)",
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "center",
-    flexShrink: 0,
-    border: "none",
-    cursor: "pointer",
-  },
-  body: { padding: 24, display: "flex", flexDirection: "column" },
-  center: { display: "flex", justifyContent: "center", padding: 30 },
-  errorText: { fontFamily: FONTS.bodySemibold, fontWeight: 600, fontSize: 13, color: COLORS.danger },
-  sectionLabel: {
-    display: "block",
-    fontFamily: FONTS.bodySemibold,
-    fontWeight: 700,
-    fontSize: 11,
-    letterSpacing: 0.6,
-    textTransform: "uppercase",
-    color: COLORS.textFaint,
-    marginBottom: 8,
-  },
-  row: {
-    display: "flex",
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "baseline",
-    gap: 16,
-    padding: "6px 0",
-    borderBottom: `1px solid ${COLORS.borderSoft}`,
-  },
-  rowLabel: { fontFamily: FONTS.body, fontSize: 12, color: COLORS.textMuted, flexShrink: 0 },
-  rowValue: {
-    fontFamily: FONTS.bodyMedium,
-    fontWeight: 500,
-    fontSize: 13,
-    color: COLORS.text,
-    textAlign: "right",
-    wordBreak: "break-word",
-  },
-  planBox: {
-    backgroundColor: COLORS.accentSoft,
-    borderRadius: RADIUS.sm,
-    padding: "4px 12px",
-  },
-  muted: { fontFamily: FONTS.body, fontSize: 13, color: COLORS.textFaint, fontStyle: "italic", margin: 0 },
-  ordersList: { display: "flex", flexDirection: "column", gap: 6 },
-  orderRow: {
-    display: "flex",
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-    backgroundColor: COLORS.cardWhite,
-    borderRadius: RADIUS.sm,
-    padding: "8px 12px",
-  },
-  orderHotel: { display: "block", fontFamily: FONTS.bodySemibold, fontWeight: 600, fontSize: 12, color: COLORS.text },
-  orderDate: { display: "block", fontFamily: FONTS.body, fontSize: 10, color: COLORS.textFaint },
-  orderStatus: { fontFamily: FONTS.bodyMedium, fontWeight: 500, fontSize: 11, color: COLORS.textMuted },
-  orderAmount: { fontFamily: FONTS.displayBold, fontWeight: 800, fontSize: 12, color: COLORS.text },
-  privacyNote: {
-    display: "flex",
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    marginTop: 18,
-    fontFamily: FONTS.body,
-    fontSize: 11,
-    color: COLORS.textMuted,
-  },
-};

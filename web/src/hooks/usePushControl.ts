@@ -67,6 +67,7 @@ export function usePushControl(): PushControl {
     setError(null);
     try {
       await disablePushOnThisDevice(authFetch);
+      await updatePreferences(authFetch, { pushEnabled: false }).catch(() => {});
       setStatus("off");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not turn off notifications on this device.");

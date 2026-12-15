@@ -1,0 +1,162 @@
+/* Admin Analytics: soft-UI (neumorphism). Every surface is lit from the
+   top left: warm highlight on that side, deep shadow on the bottom right.
+   Raised = something to read or press. Inset = a well that holds data.
+   All rules are scoped to .an2 so no other screen is affected. */
+
+.an2 {
+  --raised: 10px 12px 24px rgba(0, 0, 0, 0.6), -7px -7px 18px rgba(255, 138, 61, 0.11),
+    inset 1px 1px 0 rgba(255, 225, 199, 0.16), inset -1px -2px 0 rgba(0, 0, 0, 0.35);
+  --raised-sm: 5px 6px 12px rgba(0, 0, 0, 0.55), -3px -3px 9px rgba(255, 138, 61, 0.11),
+    inset 1px 1px 0 rgba(255, 225, 199, 0.14);
+  --inset: inset 6px 6px 14px rgba(0, 0, 0, 0.6), inset -4px -4px 10px rgba(255, 138, 61, 0.09);
+  --surface: linear-gradient(145deg, #4a261a, #2b160e);
+  --ink-soft: #dcc3b2;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  color: #fcf4ea;
+}
+.an2 *,
+.an2 *::before,
+.an2 *::after { box-sizing: border-box; }
+.an2 :is(h1, h2, p, ul, ol) { margin: 0; padding: 0; }
+.an2 ul, .an2 ol { list-style: none; }
+.an2-center { min-height: 60vh; align-items: center; justify-content: center; }
+
+/* The screen brings its own title, so hide the shell's on this route only. */
+.admin-content:has(.an2) .admin-page-header { display: none; }
+.admin-shell:has(.an2) a.hd-iconbtn {
+  width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center;
+  background: linear-gradient(145deg, #4a261a, #2b160e); color: #ffe1c7;
+  box-shadow: 5px 6px 12px rgba(0, 0, 0, 0.55), -3px -3px 9px rgba(255, 138, 61, 0.14), inset 1px 1px 0 rgba(255, 225, 199, 0.16);
+}
+
+/* Header. The right padding leaves room for the fixed bell and tour buttons. */
+.an2-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 16px; padding-right: 160px; min-height: 96px; }
+.an2-kicker { color: #f5a623; font-size: 11px; font-weight: 800; letter-spacing: 0.14em; text-transform: uppercase; }
+.an2 .an2-head h1 { font-size: 30px; line-height: 1.2; }
+.an2 .an2-head p { color: var(--ink-soft); font-size: 14px; }
+.an2-range { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+.an2-range small { color: var(--ink-soft); font-size: 11px; }
+
+.admin-page-shell .an2 .an2-select,
+.admin-page-shell .an2 .an2-custom input {
+  min-height: 46px; padding: 0 18px; cursor: pointer; font-weight: 600; color-scheme: dark;
+  background: var(--surface) !important; border-radius: 999px !important; box-shadow: var(--raised-sm) !important;
+}
+.admin-page-shell .an2 .an2-custom input { box-shadow: var(--inset) !important; }
+.an2-select option { background: #2b160e; color: #fcf4ea; }
+.an2-custom { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: flex-end; gap: 14px; }
+.an2-custom label { display: flex; flex-direction: column; gap: 6px; font-size: 12px; font-weight: 600; color: var(--ink-soft); }
+
+.admin-page-shell .an2 :is(.an2-apply, .an2-viewall) {
+  min-height: 44px; padding: 0 22px; border: 0; border-radius: 999px; font-weight: 700; font-size: 13px;
+  cursor: pointer; color: #fcf4ea; background: var(--surface); box-shadow: var(--raised-sm);
+}
+.admin-page-shell .an2 .an2-apply { background: linear-gradient(145deg, #ff7a3d, #d93d24); }
+.admin-page-shell .an2 button:not(:disabled):active { box-shadow: var(--inset) !important; }
+.admin-page-shell .an2 .an2-error { color: #ff9b8a; font-weight: 600; }
+
+/* Top cards: convex cream slabs */
+.an2-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: 22px; }
+.an2-stat {
+  position: relative; overflow: hidden; display: flex; align-items: center; gap: 14px;
+  min-height: 122px; padding: 18px; border-radius: 24px; color: #2c1610;
+  background: linear-gradient(145deg, #fff3e6 0%, #ffe1c7 55%, #f8cda6 100%);
+  box-shadow: 10px 12px 24px rgba(0, 0, 0, 0.6), -6px -6px 18px rgba(255, 150, 80, 0.2),
+    inset 3px 3px 6px rgba(255, 255, 255, 0.95), inset -4px -5px 10px rgba(170, 95, 45, 0.32);
+}
+.an2-orb {
+  flex: none; display: grid; place-items: center; width: 60px; height: 60px; border-radius: 50%; color: #2c1610;
+  background: linear-gradient(145deg, #ffa25c, #f0672a);
+  box-shadow: 6px 7px 12px rgba(150, 70, 25, 0.45), -4px -4px 9px #fff,
+    inset 3px 3px 5px rgba(255, 220, 180, 0.7), inset -3px -4px 7px rgba(150, 45, 10, 0.4);
+}
+.an2-orb svg { width: 28px; height: 28px; }
+.an2-stat-body { position: relative; z-index: 1; display: flex; flex-direction: column; min-width: 0; }
+.an2-stat-label { font-size: 13px; font-weight: 600; }
+.an2-stat-body strong { font-size: 24px; line-height: 1.25; font-weight: 800; white-space: nowrap; }
+.an2-stat-body small { font-size: 11.5px; color: #6e432f; font-weight: 500; }
+.an2-spark { position: absolute; right: 14px; top: 10px; width: 24%; height: 24px; opacity: 0.65; pointer-events: none; }
+.an2-spark path { fill: none; stroke: #e5482e; stroke-width: 2.5; vector-effect: non-scaling-stroke; }
+
+/* Panels */
+.an2-row { display: grid; grid-template-columns: minmax(0, 1.9fr) minmax(0, 1fr); gap: 24px; }
+.an2-row-low { grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); }
+.an2-panel {
+  display: flex; flex-direction: column; gap: 16px; min-width: 0; padding: 22px; border-radius: 26px;
+  background: var(--surface); border: 1px solid rgba(255, 160, 100, 0.16); box-shadow: var(--raised);
+}
+.an2 .an2-panel h2 { font-size: 18px; font-weight: 700; }
+.an2-panel-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.an2-headline { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+.an2-headline strong { font-size: 30px; font-weight: 800; }
+.an2-headline span { font-size: 13px; color: var(--ink-soft); }
+
+/* Chart sits in a recessed well */
+.an2-chart { display: flex; flex-direction: column; gap: 12px; }
+.an2-legend { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 12px; color: var(--ink-soft); }
+.an2-legend span { display: inline-flex; align-items: center; gap: 8px; }
+.an2-legend i { width: 18px; border-top: 3px solid #ff8a3d; }
+.an2-legend i.fee { border-top: 3px dashed #ffe1c7; }
+.an2-plot { position: relative; padding: 12px 8px 6px; border-radius: 20px; background: #26130b; box-shadow: var(--inset); }
+.an2-plot svg { display: block; width: 100%; height: auto; touch-action: pan-y; }
+.an2-plot text { fill: var(--ink-soft); font-size: 11px; }
+.an2-grid { stroke: rgba(255, 225, 199, 0.1); }
+.an2-line { fill: none; stroke: #ff8a3d; stroke-width: 3; stroke-linecap: round; }
+.an2-line.gross { filter: drop-shadow(0 0 5px rgba(255, 138, 61, 0.7)); }
+.an2-line.fee { stroke: #ffe1c7; stroke-width: 2; stroke-dasharray: 6 5; }
+.an2-dot { fill: #fff; stroke: #ff8a3d; stroke-width: 3; }
+.an2-dot.fee { fill: #ffe1c7; stroke: #2c1610; stroke-width: 2; }
+.an2-cross { stroke: rgba(255, 225, 199, 0.4); }
+.an2-tooltip {
+  position: absolute; top: 14px; display: flex; flex-direction: column; gap: 2px; padding: 10px 14px;
+  border-radius: 14px; white-space: nowrap; pointer-events: none; font-size: 12px;
+  background: var(--surface); box-shadow: var(--raised-sm);
+}
+
+/* Key insights: raised tiles that share the panel's height */
+.an2-insight {
+  flex: 1; display: flex; flex-direction: column; justify-content: center; padding: 14px 18px; border-radius: 18px;
+  background: var(--surface); box-shadow: var(--raised-sm);
+}
+.an2-insight span { font-size: 13px; font-weight: 600; }
+.an2-insight strong { font-size: 24px; font-weight: 800; color: #ffb071; }
+.an2-insight small, .an2-note { font-size: 11.5px; color: var(--ink-soft); }
+
+/* Donut: raised ring around a pressed centre */
+.an2-breakdown { flex: 1; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 24px; }
+.an2-donut {
+  width: 164px; height: 164px; flex: none; border-radius: 50%; display: grid; place-items: center;
+  background: conic-gradient(#ffe1c7 0 calc(var(--fee) * 1%), #ff7a2e 0 calc(var(--all) * 1%), #1f0f08 0);
+  box-shadow: 9px 10px 20px rgba(0, 0, 0, 0.6), -6px -6px 14px rgba(255, 138, 61, 0.14);
+}
+.an2-donut span {
+  display: grid; place-items: center; width: 108px; height: 108px; border-radius: 50%; padding: 8px;
+  text-align: center; font-size: 16px; font-weight: 800; background: #2f180f; box-shadow: var(--inset);
+}
+.an2-breakdown ul { flex: 1; min-width: 160px; display: flex; flex-direction: column; gap: 14px; font-size: 14px; }
+.an2-breakdown li { display: flex; align-items: center; gap: 10px; }
+.an2-breakdown li b { margin-left: auto; }
+.an2-breakdown i { width: 14px; height: 14px; border-radius: 50%; background: #ff7a2e; box-shadow: var(--raised-sm); }
+.an2-breakdown i.fee { background: #ffe1c7; }
+
+/* Top hotels */
+.an2-hotels { display: flex; flex-direction: column; gap: 12px; max-height: 300px; overflow-y: auto; padding: 4px 12px 12px 4px !important; }
+.an2-hotels li { display: flex; align-items: center; gap: 14px; padding: 10px 16px; border-radius: 16px; background: var(--surface); box-shadow: var(--raised-sm); font-size: 14px; }
+.an2-rank { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; font-weight: 800; background: #26130b; box-shadow: var(--inset); }
+.an2-hotel-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.an2 .an2-empty { flex: 1; display: grid; place-items: center; min-height: 140px; padding: 20px; text-align: center; font-size: 13px; color: var(--ink-soft); border-radius: 18px; box-shadow: var(--inset); background: #26130b; }
+
+@media (max-width: 1180px) {
+  .an2-row, .an2-row-low { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 767px) {
+  .an2 { gap: 20px; }
+  .an2-head { padding-right: 0; padding-top: 112px; }
+  .an2-range { align-items: flex-start; }
+  .an2-custom { justify-content: flex-start; }
+  .an2-panel { padding: 16px; }
+  .an2-plot { padding: 8px 2px 2px; }
+  .an2-plot text { font-size: 18px; }
+}

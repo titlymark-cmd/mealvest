@@ -31,6 +31,26 @@ export function payoutFeeSql(): string {
   return String(PAYOUT_FEE_PERCENT);
 }
 
+export async function getHotelOrderCommissionPercent(
+  client: Pick<import("pg").Pool, "query">
+): Promise<number> {
+  const result = await client.query(
+    "SELECT value FROM platform_settings WHERE key = 'hotel_order_commission_percent'"
+  );
+  const value = result.rows[0] ? Number(result.rows[0].value) : PAYOUT_FEE_PERCENT;
+  if (!Number.isFinite(value) || value < 0 || value > 100) return PAYOUT_FEE_PERCENT;
+  return value;
+}
+
+export function splitOrderAmountAtRate(amount: number, commissionPercent: number): { payoutFeeAmount: number; hotelAmount: number } {
+  const grossCents = Math.round(amount * 100);
+  const payoutFeeCents = Math.round((grossCents * commissionPercent) / 100);
+  return {
+    payoutFeeAmount: payoutFeeCents / 100,
+    hotelAmount: (grossCents - payoutFeeCents) / 100,
+  };
+}
+
 /** Splits a redeemed meal amount using integer cents to keep the 10% fee precise. */
 export function splitOrderAmount(amount: number): { payoutFeeAmount: number; hotelAmount: number } {
   const grossCents = Math.round(amount * 100);

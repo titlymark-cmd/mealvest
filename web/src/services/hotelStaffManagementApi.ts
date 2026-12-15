@@ -24,6 +24,8 @@ export interface CreateStaffInput {
   fullName: string;
   email: string;
   phoneNumber: string;
+  password?: string;
+  passwordConfirmation?: string;
 }
 
 async function parse<T>(res: Response, fallback: string): Promise<T> {

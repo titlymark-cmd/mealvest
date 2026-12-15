@@ -1,6 +1,7 @@
+import { cols, dot, panel, pill, well, skin } from "../../components/admin/adminSkin";
 import React, { useEffect, useState, useCallback, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
-import { Building2, Users, ShoppingBag, DollarSign, Wallet, AlertTriangle, TrendingUp, CheckCircle2, ChevronRight, LogOut, Phone, Megaphone, Trash2 } from "lucide-react";
+import { Building2, Users, ShoppingBag, Wallet, AlertTriangle, TrendingUp, Zap, CreditCard, UtensilsCrossed, ChevronRight, LogOut, Phone, Megaphone, Trash2 } from "lucide-react";
 import { Card } from "../../components/Card";
 import { Spinner } from "../../components/Spinner";
 import { COLORS, FONTS, RADIUS, GRADIENT } from "../../styles/theme";
@@ -27,61 +28,29 @@ import {
   deleteAnnouncement,
   AdminAnnouncement,
 } from "../../services/announcementsApi";
+import "../../styles/admin.css";
 
-function StatCard({ icon, label, value, sub }: { icon: React.ReactNode; label: string; value: string; sub?: string }) {
+function Stat({ icon, label, value, sub, tone }: { icon: React.ReactNode; label: string; value: string; sub: string; tone: "cream" | "fire" }) {
   return (
-    <Card style={styles.statCard}>
-      <div style={styles.statIcon}>{icon}</div>
-      <span style={styles.statLabel}>{label}</span>
-      <span style={styles.statValue}>{value}</span>
-      {sub && <span style={styles.statSub}>{sub}</span>}
-    </Card>
+    <article className="nm ov2-stat">
+      <span className={`ov2-orb ${tone}`}>{icon}</span>
+      <div><span>{label}</span><strong>{value}</strong><small>{sub}</small></div>
+    </article>
   );
 }
 
-/**
- * Stat-tile trend sparkline per the dataviz skill's figure spec:
- * de-emphasized track, current period in the accent hue, no axes —
- * this is a glance-level trend indicator, not an interactive chart
- * (the full drill-down chart lives on the Analytics tab).
- */
-function Sparkline({ values, color }: { values: number[]; color: string }) {
-  const W = 160;
-  const H = 40;
+function AreaChart({ values }: { values: number[] }) {
   const max = Math.max(1, ...values);
-  const min = Math.min(0, ...values);
-  const range = Math.max(1, max - min);
-  const points = values.map((v, i) => {
-    const x = values.length <= 1 ? 0 : (i / (values.length - 1)) * W;
-    const y = H - ((v - min) / range) * H;
-    return `${x.toFixed(1)},${y.toFixed(1)}`;
-  });
+  const pts = values.map((v, i) => `${(i / Math.max(1, values.length - 1)) * 600},${190 - (v / max) * 170}`).join(" ");
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} style={{ width: "100%", height: 40, display: "block" }}>
-      <polyline points={points.join(" ")} fill="none" stroke={color} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  );
-}
-
-function RevenueTrendBlock({
-  label,
-  totalRevenue,
-  totalCommission,
-  values,
-}: {
-  label: string;
-  totalRevenue: number;
-  totalCommission: number;
-  values: number[];
-}) {
-  return (
-    <div style={styles.trendBlock}>
-      <span style={styles.trendBlockLabel}>{label}</span>
-      <span style={styles.trendBlockValue}>{formatKsh(totalRevenue)}</span>
-      <span style={styles.trendBlockSub}>{formatKsh(totalCommission)} payout fee</span>
-      <div style={styles.trendSparkline}>
-        <Sparkline values={values} color={COLORS.primary} />
-      </div>
+    <div className="nm-in ov2-chart">
+      <span>{formatKsh(max === 1 ? 0 : max)} peak day</span>
+      <svg viewBox="0 0 600 200" preserveAspectRatio="none" role="img" aria-label="Daily gross revenue">
+        <defs><linearGradient id="ov2fill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#FF8A3D" stopOpacity=".65" /><stop offset="1" stopColor="#E5482E" stopOpacity="0" /></linearGradient></defs>
+        {[20, 62, 105, 147, 190].map((y) => <line key={y} x1="0" x2="600" y1={y} y2={y} stroke="rgba(255,225,199,.1)" />)}
+        <polygon points={`0,190 ${pts} 600,190`} fill="url(#ov2fill)" />
+        <polyline points={pts} fill="none" stroke="#FF8A3D" strokeWidth="3" vectorEffect="non-scaling-stroke" />
+      </svg>
     </div>
   );
 }
@@ -109,6 +78,8 @@ export default function AdminOverviewScreen() {
   const [postingAnnouncement, setPostingAnnouncement] = useState(false);
   const [announcementError, setAnnouncementError] = useState<string | null>(null);
   const [announcementBusyId, setAnnouncementBusyId] = useState<string | null>(null);
+
+  const [days, setDays] = useState(30);
 
   const load = useCallback(async () => {
     try {
@@ -250,176 +221,97 @@ export default function AdminOverviewScreen() {
   const needsAttentionCount = alerts?.totalCount ?? 0;
   const maxRevenue = Math.max(1, ...topHotels.map((h) => Number(h.revenue)));
 
+  const trend = days === 7 ? weekTrend : monthTrend;
+  const actions = [
+    { label: "Students", to: "/admin/students", Icon: Users },
+    { label: "Hotels", to: "/admin/hotels", Icon: Building2 },
+    { label: "Manage Menu", to: "/admin/default-menu", Icon: UtensilsCrossed },
+    { label: "View Payments", to: "/admin/payments", Icon: CreditCard },
+  ];
+
   return (
-    <div style={styles.container}>
-      {error && <p style={styles.errorText}>{error}</p>}
+    <div className="admin-overview ov2">
+      {error && <p role="alert">{error}</p>}
+      <header className="ov2-hello">
+        <div><h1>Welcome back, Admin</h1><p>Here’s what’s happening with Mealvest today.</p></div>
+        <button type="button" className="nm ov2-pill" onClick={() => logout()}><LogOut size={16} /> Log out</button>
+      </header>
 
-      <div style={styles.banner}>
-        <div style={styles.bannerTint} />
-        <div style={styles.bannerContent}>
-          <span style={styles.bannerEyebrow}>PLATFORM OVERVIEW</span>
-          <h1 style={styles.bannerTitle}>Mealvest Admin</h1>
-          <div style={styles.chipRow}>
-            {overview && (
-              <span style={styles.chip}>
-                <Building2 size={12} color={COLORS.text} /> {overview.hotels.total} hotels
-              </span>
-            )}
-            {needsAttentionCount > 0 ? (
-              <span style={{ ...styles.chip, backgroundColor: "#FFE1C7" }}>
-                <AlertTriangle size={12} color={COLORS.primaryDark} /> {needsAttentionCount} need attention
-              </span>
-            ) : (
-              <span style={{ ...styles.chip, backgroundColor: COLORS.successSoft }}>
-                <CheckCircle2 size={12} color={COLORS.successDark} /> All caught up
-              </span>
-            )}
-          </div>
-        </div>
-        <div style={styles.bannerRightGroup}>
-          {ledger && (
-            <div style={styles.collectedPill}>
-              <span style={styles.collectedLabel}>Collected today</span>
-              <span style={styles.collectedValue}>{formatKsh(ledger.plansCollected.amount)}</span>
-            </div>
-          )}
-          <button onClick={() => logout()} style={styles.bannerLogoutBtn} aria-label="Log out">
-            <LogOut size={16} color="#fff" />
-          </button>
-        </div>
+      <div className="ov2-stats">
+        {overview && <Stat tone="cream" icon={<Users />} label="Total Students" value={String(overview.students)} sub="Registered" />}
+        {overview && <Stat tone="fire" icon={<Building2 />} label="Total Hotels" value={String(overview.hotels.total)} sub={`${needsAttentionCount} waiting on you`} />}
+        {ledger && <Stat tone="cream" icon={<ShoppingBag />} label="Meals redeemed" value={String(ledger.mealsRedeemed.count)} sub="Today" />}
+        {ledger && <Stat tone="fire" icon={<Wallet />} label="Revenue today" value={formatKsh(ledger.mealsRedeemed.amount)} sub={`${formatKsh(ledger.commissionEarned.amount)} payout fee`} />}
       </div>
 
-      <div style={styles.statsGrid}>
-        {ledger && (
-          <StatCard
-            icon={<DollarSign size={16} color={COLORS.primary} />}
-            label="Revenue today"
-            value={formatKsh(ledger.mealsRedeemed.amount)}
-            sub={`${ledger.mealsRedeemed.count} meals redeemed`}
-          />
-        )}
-        {overview && (
-          <StatCard
-            icon={<Users size={16} color={COLORS.primary} />}
-            label="Students"
-            value={String(overview.students)}
-            sub="Registered with MEALVEST"
-          />
-        )}
-        {ledger && (
-          <StatCard
-            icon={<TrendingUp size={16} color={COLORS.success} />}
-            label="Payout fee today"
-            value={formatKsh(ledger.commissionEarned.amount)}
-          />
-        )}
-        {ledger && (
-          <StatCard
-            icon={<Wallet size={16} color={COLORS.accent} />}
-            label="Plans collected"
-            value={formatKsh(ledger.plansCollected.amount)}
-            sub={`${ledger.plansCollected.count} payments`}
-          />
-        )}
+      <div className="ov2-row">
+        <section className="nm">
+          <div className="ov2-head">
+            <h2><TrendingUp size={22} /> Overview Analytics</h2>
+            <select className="nm ov2-pill" aria-label="Chart range" value={days} onChange={(e) => setDays(Number(e.target.value))}>
+              <option value={7}>Last 7 days</option>
+              <option value={30}>Last 30 days</option>
+            </select>
+          </div>
+          {trend && <p><b>{formatKsh(trend.revenue)}</b> gross meal revenue · {formatKsh(trend.commission)} payout fee</p>}
+          {trend && <AreaChart values={trend.values} />}
+          {ledger && <p>Plans collected today: <b>{formatKsh(ledger.plansCollected.amount)}</b> ({ledger.plansCollected.count} payments)</p>}
+        </section>
+
+        <nav className="nm" aria-label="Quick actions">
+          <div className="ov2-head"><h2><Zap size={22} /> Quick Actions</h2></div>
+          <div className="ov2-actions">
+            {actions.map(({ label, to, Icon }) => (
+              <button key={to} type="button" className="nm" onClick={() => navigate(to)}>
+                <Icon size={28} /><span>{label}</span><i aria-hidden="true">→</i>
+              </button>
+            ))}
+          </div>
+        </nav>
       </div>
 
-      {weekTrend && monthTrend && (
-        <Card style={styles.trendCard}>
-          <div style={styles.panelHeaderRow}>
-            <TrendingUp size={16} color={COLORS.primary} />
-            <div>
-              <span style={styles.panelTitle}>Revenue trend</span>
-              <span style={styles.panelSubtitle}>
-                Gross meal revenue, with payout fees earned · full breakdown on the Analytics tab
-              </span>
-            </div>
+      <div className="ov2-row">
+        <section className="nm">
+          <div className="ov2-head">
+            <h2><AlertTriangle size={22} /> Needs attention</h2>
+            <button type="button" className="nm ov2-pill" onClick={() => navigate("/admin/orders")}>View all orders <ChevronRight size={14} /></button>
           </div>
-          <div style={styles.trendRow}>
-            <RevenueTrendBlock label="This week" totalRevenue={weekTrend.revenue} totalCommission={weekTrend.commission} values={weekTrend.values} />
-            <div style={styles.trendDivider} />
-            <RevenueTrendBlock label="This month" totalRevenue={monthTrend.revenue} totalCommission={monthTrend.commission} values={monthTrend.values} />
-          </div>
-        </Card>
-      )}
-
-      <div style={styles.twoCol}>
-        <Card style={styles.panelCard}>
-          <div style={styles.panelHeaderRow}>
-            <AlertTriangle size={16} color={COLORS.warning} />
-            <div>
-              <span style={styles.panelTitle}>Needs attention</span>
-              <span style={styles.panelSubtitle}>{needsAttentionCount} item{needsAttentionCount === 1 ? "" : "s"} waiting on you</span>
-            </div>
-          </div>
-
-          {needsAttentionCount === 0 && <p style={styles.emptyText}>Nothing needs attention right now.</p>}
-
-          {visibleAlerts.map((item) =>
-            item.kind === "hotel" ? (
-              <div key={`hotel-${item.hotel.id}`} style={styles.attentionRow}>
-                <div style={{ flex: 1 }}>
-                  <span style={styles.attentionName}>{item.hotel.name}</span>
-                  <span style={styles.attentionMeta}>
-                    {item.hotel.location || "No location set"} · Requested {timeAgo(item.hotel.created_at)}
-                  </span>
+          {needsAttentionCount === 0 && <p>Nothing needs attention right now.</p>}
+          {visibleAlerts.map((item) => {
+            const hotel = item.kind === "hotel" ? item.hotel : null;
+            const pay = item.kind === "payment" ? item.payment : null;
+            return (
+              <div className="ov2-item" key={hotel ? `h-${hotel.id}` : `p-${pay!.id}`}>
+                <span className={`ov2-orb small ${hotel ? "cream" : "fire"}`}>{hotel ? <Building2 size={18} /> : <CreditCard size={18} />}</span>
+                <div>
+                  <b>{hotel ? hotel.name : `Failed payment · ${pay!.student_name || pay!.student_email}`}</b>
+                  <small>{hotel ? `${hotel.location || "No location set"} · Requested ${timeAgo(hotel.created_at)}` : `${formatKsh(pay!.amount)} · ${pay!.hotel_name || "No hotel"} · ${timeAgo(pay!.created_at)}`}</small>
                 </div>
-                <button
-                  onClick={() => handleApprove(item.hotel.id)}
-                  disabled={actingOn === item.hotel.id}
-                  style={{ ...styles.attentionBtn, backgroundColor: COLORS.success }}
-                >
-                  <span style={styles.attentionBtnText}>Approve</span>
-                </button>
+                {hotel ? (
+                  <button type="button" className="ov2-pill ov2-go" disabled={actingOn === hotel.id} onClick={() => handleApprove(hotel.id)}>Approve</button>
+                ) : (
+                  <button type="button" className="nm ov2-pill" onClick={() => navigate("/admin/payments")}>Follow up</button>
+                )}
               </div>
-            ) : (
-              <div key={`payment-${item.payment.id}`} style={styles.attentionRow}>
-                <div style={{ flex: 1 }}>
-                  <span style={styles.attentionName}>
-                    Failed payment · {item.payment.student_name || item.payment.student_email}
-                  </span>
-                  <span style={styles.attentionMeta}>
-                    {formatKsh(item.payment.amount)} · {item.payment.hotel_name || "No hotel"} · {timeAgo(item.payment.created_at)}
-                  </span>
-                </div>
-                <button onClick={() => navigate("/admin/payments")} style={{ ...styles.attentionBtn, backgroundColor: COLORS.bgDeep }}>
-                  <span style={styles.attentionBtnText}>Follow up</span>
-                </button>
-              </div>
-            )
-          )}
+            );
+          })}
+        </section>
 
-          <button onClick={() => navigate("/admin/orders")} style={styles.viewAllRow}>
-            <span style={styles.viewAllText}>View all orders</span>
-            <ChevronRight size={14} color={COLORS.primary} />
-          </button>
-        </Card>
-
-        <Card style={styles.panelCard}>
-          <div style={styles.panelHeaderRow}>
-            <ShoppingBag size={16} color={COLORS.primary} />
-            <div>
-              <span style={styles.panelTitle}>Busiest partners today</span>
-              <span style={styles.panelSubtitle}>By redeemed order value</span>
-            </div>
-          </div>
-
-          {topHotels.length === 0 && <p style={styles.emptyText}>No meals have been redeemed yet today.</p>}
-
+        <section className="nm">
+          <div className="ov2-head"><h2><ShoppingBag size={22} /> Busiest partners today</h2></div>
+          {topHotels.length === 0 && <p>No meals have been redeemed yet today.</p>}
           {topHotels.map((h, i) => (
-            <div key={h.id} style={styles.topHotelRow}>
-              <div style={styles.topHotelHeader}>
-                <span style={styles.topHotelRank}>{i + 1}</span>
-                <span style={styles.topHotelName}>{h.name}</span>
-                <span style={styles.topHotelValue}>{formatKsh(h.revenue)}</span>
-              </div>
-              <div style={styles.topHotelBarTrack}>
-                <div style={{ ...styles.topHotelBarFill, width: `${(Number(h.revenue) / maxRevenue) * 100}%` }} />
-              </div>
+            <div className="ov2-item" key={h.id}>
+              <span className="ov2-orb small cream">{i + 1}</span>
+              <div><b>{h.name}</b><meter min={0} max={maxRevenue} value={Number(h.revenue)} /></div>
+              <b>{formatKsh(h.revenue)}</b>
             </div>
           ))}
-        </Card>
+        </section>
+      </div>
 
-        <Card style={styles.panelCard}>
+      <div className="admin-v2-grid" style={styles.twoCol}>
+        <Card className="admin-v2-panel" style={styles.panelCard}>
           <div style={styles.panelHeaderRow}>
             <Phone size={16} color={COLORS.primary} />
             <div>
@@ -466,7 +358,7 @@ export default function AdminOverviewScreen() {
           )}
         </Card>
 
-        <Card style={styles.panelCard}>
+        <Card className="admin-v2-panel" style={styles.panelCard}>
           <div style={styles.panelHeaderRow}>
             <Megaphone size={16} color={COLORS.primary} />
             <div>
@@ -718,3 +610,11 @@ const styles: Record<string, React.CSSProperties> = {
     flexShrink: 0,
   },
 };
+
+skin(styles, {
+  statsGrid: cols(220), statIcon: dot, statValue: { fontSize: 28 },
+  twoCol: cols(360), trendCard: panel, panelCard: panel,
+  trendRow: cols(220), trendBlock: well, trendDivider: { display: "none" },
+  attentionRow: { ...well, marginBottom: 10 }, attentionBtn: pill,
+  topHotelRow: { ...well, marginBottom: 10 }, announcementRow: { ...well, marginBottom: 10 },
+});

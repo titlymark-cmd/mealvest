@@ -1,6 +1,6 @@
 import React from "react";
 import { NavLink, Link } from "react-router-dom";
-import { Home, ShoppingBag, QrCode, Settings, LogOut } from "lucide-react";
+import { Home, ShoppingBag, QrCode, Settings, LogOut, UtensilsCrossed } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { useWindowSize } from "../../hooks/useWindowSize";
 import { SIDEBAR_WIDTH, SIDEBAR_MOBILE_BREAKPOINT } from "../layout/sidebarConfig";
@@ -23,7 +23,7 @@ export function StaffNav() {
 
   if (width < STAFF_MOBILE_BREAKPOINT) {
     return (
-      <nav className="hd-tabbar" aria-label="Staff navigation">
+      <nav className="hd-tabbar" aria-label="Staff navigation" data-tour="hotel-nav">
         <NavLink to="/hotel-staff/home" className="hd-tab">
           <Home size={18} aria-hidden="true" />
           Home
@@ -35,6 +35,10 @@ export function StaffNav() {
         <Link to={SCANNER} className="hd-tab hd-tab-scan" aria-label="Scan QR code">
           <QrCode size={24} aria-hidden="true" />
         </Link>
+        <NavLink to="/hotel-staff/menu" className="hd-tab">
+          <UtensilsCrossed size={18} aria-hidden="true" />
+          Menu
+        </NavLink>
         <NavLink to="/hotel-staff/settings" className="hd-tab">
           <Settings size={18} aria-hidden="true" />
           Settings
@@ -44,7 +48,7 @@ export function StaffNav() {
   }
 
   return (
-    <aside className="hd-side" style={{ width: STAFF_SIDEBAR_WIDTH }}>
+    <aside className="hd-side" style={{ width: STAFF_SIDEBAR_WIDTH }} data-tour="hotel-nav">
       <div className="hd-side-brand">
         <img src={logo} alt="" />
         <b>MEALVEST</b>
@@ -61,6 +65,10 @@ export function StaffNav() {
         <NavLink to="/hotel-staff/orders">
           <ShoppingBag size={17} aria-hidden="true" />
           Orders
+        </NavLink>
+        <NavLink to="/hotel-staff/menu">
+          <UtensilsCrossed size={17} aria-hidden="true" />
+          Menu
         </NavLink>
         <NavLink to="/hotel-staff/settings">
           <Settings size={17} aria-hidden="true" />

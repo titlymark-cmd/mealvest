@@ -45,7 +45,7 @@ export default function HotelListScreen() {
   return (
     <div className="ob-bg">
       <div className="ob-wrap">
-        <header className="ob-head ob-rise">
+        <header className="ob-head ob-rise" data-tour="student-browse">
           <div>
             <h1 className="sv-title">Choose a hotel</h1>
             <p className="sv-lede">Hotels registered with MEALVEST. Open one to see its menu and reviews.</p>

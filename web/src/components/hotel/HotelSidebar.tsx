@@ -39,7 +39,7 @@ export function HotelSidebar() {
     const moreActive = MORE_ITEMS.some((i) => pathname.startsWith(i.to));
     return (
       <>
-        <nav className="hd-tabbar" aria-label="Hotel navigation">
+        <nav className="hd-tabbar" aria-label="Hotel navigation" data-tour="hotel-nav">
           <NavLink to="/hotel-owner/home" className="hd-tab">
             <TrendingUp size={18} aria-hidden="true" />
             Home
@@ -82,7 +82,7 @@ export function HotelSidebar() {
   }
 
   return (
-    <aside className="hd-side" style={{ width: HOTEL_SIDEBAR_WIDTH }}>
+    <aside className="hd-side" style={{ width: HOTEL_SIDEBAR_WIDTH }} data-tour="hotel-nav">
       <div className="hd-side-brand">
         <img src={logo} alt="" />
         <b>MEALVEST</b>

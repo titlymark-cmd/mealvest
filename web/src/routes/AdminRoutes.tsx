@@ -15,8 +15,7 @@ import AdminPayoutsScreen from "../pages/admin/AdminPayoutsScreen";
 import AdminSecurityScreen from "../pages/admin/AdminSecurityScreen";
 import { VerificationBanner } from "../components/account/VerificationBanner";
 import { VerifyEmailScreen } from "../pages/VerifyEmailScreen";
-import { Link } from "react-router-dom";
-import { ShieldCheck } from "lucide-react";
+import { useLocation } from "react-router-dom";
 
 /**
  * The sidebar (desktop) / tab bar (mobile) is always position:fixed —
@@ -33,16 +32,30 @@ import { ShieldCheck } from "lucide-react";
 function AdminShell({ children }: { children: React.ReactNode }) {
   const { width } = useWindowSize();
   const isMobile = width < ADMIN_MOBILE_BREAKPOINT;
+  const { pathname } = useLocation();
+  const pageLabel = (() => {
+    const labels: Record<string, string> = {
+      "/admin/home": "Overview",
+      "/admin/analytics": "Analytics",
+      "/admin/hotels": "Hotels",
+      "/admin/default-menu": "Default menu",
+      "/admin/students": "Students",
+      "/admin/orders": "Orders",
+      "/admin/payments": "Payments",
+      "/admin/notifications": "Notifications",
+      "/admin/payouts": "Payouts",
+      "/admin/security": "Account & security",
+    };
+    return labels[pathname] ?? "Administration";
+  })();
   return (
-    <div style={{ width: "100%", height: "100%", overflow: "hidden" }}>
+    <div className="admin-shell" style={{ width: "100%", height: "100%", overflow: "hidden" }}>
       <AdminSidebar />
       <div style={{ position: "fixed", top: 16, right: 16, zIndex: 60, display: "flex", alignItems: "center", gap: 8 }}>
-        <Link to="/admin/security" aria-label="Account and security" className="hd-iconbtn" title="Account & security">
-          <ShieldCheck size={18} aria-hidden="true" />
-        </Link>
         <NotificationBell />
       </div>
       <div
+        className="admin-content"
         style={{
           height: "100%",
           overflowY: "auto",
@@ -52,7 +65,13 @@ function AdminShell({ children }: { children: React.ReactNode }) {
         }}
       >
         <VerificationBanner skin="hotel" to="/admin/security" />
-        {children}
+        <header className="admin-page-header" data-mobile={isMobile ? "true" : "false"}>
+          <div>
+            <span className="admin-page-kicker">Central administration</span>
+            <h1>{pageLabel}</h1>
+          </div>
+        </header>
+        <main className="admin-page-shell">{children}</main>
       </div>
     </div>
   );

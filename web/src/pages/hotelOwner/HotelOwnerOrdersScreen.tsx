@@ -44,7 +44,7 @@ const EMPTY_COPY: Record<string, { title: string; text: string }> = {
 const PROGRESS = ["Paid", "Ready", "Redeemed"];
 const PROGRESS_INDEX: Record<string, number> = { paid: 0, ready: 1, redeemed: 2 };
 
-export default function HotelOwnerOrdersScreen() {
+export default function HotelOwnerOrdersScreen({ scannerPath = "/hotel-owner/scanner" }: { scannerPath?: string } = {}) {
   const { authFetch } = useAuth();
   const { notice, notify } = useNotice();
 
@@ -127,7 +127,7 @@ export default function HotelOwnerOrdersScreen() {
         title="Orders"
         subtitle="Prepare paid orders, then scan the student's QR code to hand a meal over."
         actions={
-          <Link to="/hotel-owner/scanner" className="hd-btn hd-btn-primary">
+          <Link to={scannerPath} className="hd-btn hd-btn-primary">
             <QrCode size={18} aria-hidden="true" /> Scan QR
           </Link>
         }
@@ -189,7 +189,7 @@ export default function HotelOwnerOrdersScreen() {
                           </button>
                         )}
                         {o.status === "ready" && (
-                          <Link to="/hotel-owner/scanner" className="hd-btn hd-btn-dark hd-btn-sm">
+                          <Link to={scannerPath} className="hd-btn hd-btn-dark hd-btn-sm">
                             <QrCode size={15} aria-hidden="true" /> Scan to redeem
                           </Link>
                         )}
@@ -217,7 +217,7 @@ export default function HotelOwnerOrdersScreen() {
                 </button>
               )}
               {selected.status === "ready" && (
-                <Link to="/hotel-owner/scanner" className="hd-btn hd-btn-primary">
+                <Link to={scannerPath} className="hd-btn hd-btn-primary">
                   <QrCode size={18} aria-hidden="true" /> Scan QR to redeem
                 </Link>
               )}

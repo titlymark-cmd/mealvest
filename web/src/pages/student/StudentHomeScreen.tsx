@@ -192,7 +192,7 @@ export default function StudentHomeScreen() {
               )}
 
               <div style={styles.heroActions}>
-                <PrimaryButton type="button" onPress={() => navigate("/student/menu")} showArrow={false} icon={<UtensilsCrossed size={18} color="#fff" aria-hidden />}>
+                <PrimaryButton type="button" onPress={() => navigate("/student/menu")} showArrow={false} icon={<UtensilsCrossed size={18} color="#fff" aria-hidden />} dataTour="student-order">
                   Order today's meal
                 </PrimaryButton>
               </div>
@@ -244,7 +244,7 @@ export default function StudentHomeScreen() {
               )}
             </Card>
 
-            <button type="button" className="mv-action" style={styles.tile} onClick={() => navigate("/student/withdraw")}>
+            <button type="button" className="mv-action" style={styles.tile} onClick={() => navigate("/student/withdraw")} data-tour="student-savings">
               <span style={{ ...styles.tileIcon, background: `linear-gradient(160deg, ${COLORS.accent}, ${COLORS.primaryLight})` }}>
                 {savingsOpen ? <PiggyBank size={18} color="#fff" aria-hidden /> : <Lock size={18} color="#fff" aria-hidden />}
               </span>
@@ -265,7 +265,7 @@ export default function StudentHomeScreen() {
               <ChevronRight size={18} color={COLORS.textOnDarkMuted} aria-hidden />
             </button>
 
-            <button type="button" className="mv-action" style={styles.tile} onClick={() => navigate("/student/meal-boost")}>
+            <button type="button" className="mv-action" style={styles.tile} onClick={() => navigate("/student/meal-boost")} data-tour="student-meal-boost">
               <span style={{ ...styles.tileIcon, background: `linear-gradient(160deg, ${COLORS.primaryLight}, ${COLORS.primary})` }}>
                 <Zap size={18} color="#fff" aria-hidden />
               </span>

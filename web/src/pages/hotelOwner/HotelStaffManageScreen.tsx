@@ -22,7 +22,7 @@ const STATUS: Record<StaffStatus, { label: string; tone: Tone }> = {
   deactivated: { label: "Deactivated", tone: "muted" },
 };
 
-const EMPTY_FORM = { fullName: "", email: "", phoneNumber: "" };
+const EMPTY_FORM = { fullName: "", email: "", phoneNumber: "", password: "", passwordConfirmation: "" };
 
 type Confirm = { kind: "deactivate" | "reactivate"; member: StaffMember } | null;
 
@@ -85,20 +85,30 @@ export default function HotelStaffManageScreen() {
     const email = form.email.trim();
     const phoneNumber = form.phoneNumber.trim();
     if (fullName.length < 2) return setFormError("Enter the staff member's full name.");
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return setFormError("Enter a valid email address — the invitation is sent there.");
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return setFormError("Enter a valid email address.");
     if (phoneNumber.replace(/\D/g, "").length < 9) return setFormError("Enter a valid Kenyan phone number.");
+    if (form.password || form.passwordConfirmation) {
+      if (form.password.length < 8) return setFormError("Password must be at least 8 characters.");
+      if (form.password !== form.passwordConfirmation) return setFormError("Passwords do not match.");
+    }
 
     setSubmitting(true);
     try {
-      const result = await createStaff(authFetch, { fullName, email, phoneNumber });
+      const input = form.password
+        ? { fullName, email, phoneNumber, password: form.password, passwordConfirmation: form.passwordConfirmation }
+        : { fullName, email, phoneNumber };
+      const result = await createStaff(authFetch, input);
       setAdding(false);
       setForm(EMPTY_FORM);
       await load();
       if (result.inviteSent) {
         setWarning(null);
         notify(`Invitation sent to ${result.staff.email}.`);
+      } else if (result.inviteError) {
+        setWarning(result.inviteError);
       } else {
-        setWarning(result.inviteError ?? "The account was created, but the invitation email couldn't be sent. Use “Resend invite”.");
+        setWarning(null);
+        notify("Staff account created. They can sign in now.");
       }
     } catch (err) {
       setFormError(err instanceof ApiError || err instanceof Error ? err.message : "Could not create this account.");
@@ -190,7 +200,7 @@ export default function HotelStaffManageScreen() {
       {warning && <Banner tone="warn" title="Invitation not sent">{warning}</Banner>}
 
       <Banner tone="good" title="Staff can scan, redeem and view orders">
-        They can't change your menu, payouts, settlement details or other staff. They set their own password from an emailed link.
+        They can't change your menu, payouts, settlement details or other staff. Their account is ready for immediate login.
       </Banner>
 
       {!loading && counts.all > 0 && (
@@ -266,13 +276,13 @@ export default function HotelStaffManageScreen() {
           <div className="hd-modal-actions">
             <button type="button" className="hd-btn hd-btn-quiet" onClick={() => setAdding(false)} disabled={submitting}>Cancel</button>
             <button type="submit" form="add-staff-form" className="hd-btn hd-btn-primary" disabled={submitting}>
-              {submitting ? "Sending invite…" : "Send invitation"}
+              {submitting ? "Creating account…" : "Create account"}
             </button>
           </div>
         }
       >
         <form id="add-staff-form" className="hd-form" onSubmit={submit} noValidate>
-          <p className="hd-hint">They'll get an email with a link to set their own password. You never see or share a password.</p>
+          <p className="hd-hint">Create secure login credentials for this staff member. They can sign in immediately.</p>
           {formError && <p className="hd-err" role="alert">{formError}</p>}
           <div className="hd-field">
             <label htmlFor="staff-name">Full name</label>
@@ -285,6 +295,14 @@ export default function HotelStaffManageScreen() {
           <div className="hd-field">
             <label htmlFor="staff-phone">Phone number</label>
             <input id="staff-phone" className="hd-input" type="tel" autoComplete="off" inputMode="tel" placeholder="07XX XXX XXX" value={form.phoneNumber} onChange={(e) => setForm({ ...form, phoneNumber: e.target.value })} />
+          </div>
+          <div className="hd-field">
+            <label htmlFor="staff-password">Password</label>
+            <input id="staff-password" className="hd-input" type="password" autoComplete="new-password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} />
+          </div>
+          <div className="hd-field">
+            <label htmlFor="staff-password-confirmation">Confirm password</label>
+            <input id="staff-password-confirmation" className="hd-input" type="password" autoComplete="new-password" value={form.passwordConfirmation} onChange={(e) => setForm({ ...form, passwordConfirmation: e.target.value })} />
           </div>
         </form>
       </Modal>

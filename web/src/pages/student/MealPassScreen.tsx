@@ -18,6 +18,7 @@ interface MealPassRouteState {
   hotelName?: string;
   itemId?: string;
   itemPrice?: string | number;
+  items?: Array<{ itemId: string; quantity: number; itemName?: string; itemPrice?: string | number }>;
 }
 
 /**
@@ -29,7 +30,8 @@ export default function MealPassScreen() {
   const { authFetch } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
-  const { orderId, hotelId, hotelName, itemId, itemPrice } = (location.state as MealPassRouteState | null) ?? {};
+  const state = (location.state as MealPassRouteState | null) ?? {};
+  const { orderId, hotelId, hotelName, itemId, itemPrice, items } = state;
   const [stage, setStage] = useState<Stage>(orderId ? "loading-order" : "creating");
   const [order, setOrder] = useState<Order | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -38,13 +40,18 @@ export default function MealPassScreen() {
 
   // Keep the same idempotent retry behavior for the actual create-and-reserve
   // operation. Revealing an existing order never reads or writes this key.
-  const idempotencyStorageKey = `mealvest_order_key:${hotelId}:${itemId}`;
+  const idempotencyStorageKey = `mealvest_order_key:${hotelId}:${items?.map((item) => `${item.itemId}:${item.quantity}`).join("|") || itemId}`;
 
   const runFlow = useCallback(async () => {
     setStage("creating");
     setError(null);
     try {
-      if (!hotelId || !itemId) {
+      const orderItems = items?.length
+        ? items.map((item) => ({ itemId: item.itemId, quantity: item.quantity }))
+        : itemId
+          ? [{ itemId, quantity: 1 }]
+          : null;
+      if (!hotelId || !orderItems) {
         throw new Error("This meal selection is incomplete. Return to the menu and choose it again.");
       }
 
@@ -54,7 +61,7 @@ export default function MealPassScreen() {
         sessionStorage.setItem(idempotencyStorageKey, idempotencyKey);
       }
 
-      const created = await createOrder(authFetch, hotelId, [{ itemId, quantity: 1 }], idempotencyKey);
+      const created = await createOrder(authFetch, hotelId, orderItems, idempotencyKey);
       setStage("paying");
       const paid = await payOrder(authFetch, created.id);
       setOrder(paid);
@@ -64,7 +71,7 @@ export default function MealPassScreen() {
       setError(err instanceof Error ? err.message : "Something went wrong.");
       setStage("error");
     }
-  }, [authFetch, hotelId, idempotencyStorageKey, itemId]);
+  }, [authFetch, hotelId, idempotencyStorageKey, itemId, items]);
 
   useEffect(() => {
     if (!orderId) {

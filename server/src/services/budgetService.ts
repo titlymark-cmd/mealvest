@@ -593,13 +593,17 @@ export async function applyBoostInTx(client: DbClient, budgetId: string, amount:
 export const DEFAULT_WITHDRAWAL_FEE_PERCENT = STUDENT_WITHDRAWAL_FEE_PERCENT;
 
 export async function getWithdrawalFeePercent(client: Pick<import("pg").Pool, "query"> = pool): Promise<number> {
-  // Student withdrawals are a fixed 5% product rule, not a configurable hotel payout fee.
-  return DEFAULT_WITHDRAWAL_FEE_PERCENT;
+  const result = await client.query(
+    "SELECT value FROM platform_settings WHERE key = 'savings_withdrawal_fee_percent'"
+  );
+  const value = result.rows[0] ? Number(result.rows[0].value) : DEFAULT_WITHDRAWAL_FEE_PERCENT;
+  if (!Number.isFinite(value) || value < 0 || value > 100) return DEFAULT_WITHDRAWAL_FEE_PERCENT;
+  return value;
 }
 
 /** Cent-precise split; the fee is rounded to the cent and the student gets the exact remainder, so the two always sum to gross. */
 export function computeWithdrawalSplit(grossSavings: number, feePercent: number): { feeAmount: number; studentAmount: number } {
-  const cents = computeStudentWithdrawalSplit(toCents(grossSavings));
+  const cents = computeStudentWithdrawalSplit(toCents(grossSavings), feePercent);
   const feeAmount = centsToNumber(cents.feeCents);
   const studentAmount = centsToNumber(cents.netCents);
   return { feeAmount, studentAmount };

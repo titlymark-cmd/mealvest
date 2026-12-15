@@ -1,11 +1,10 @@
 import React, { useEffect, useState } from "react";
 import { Send, Megaphone, FlaskConical } from "lucide-react";
-import { Card } from "../../components/Card";
 import { Switch } from "../../components/Switch";
-import { COLORS, FONTS, RADIUS } from "../../styles/theme";
 import { useAuth } from "../../context/AuthContext";
 import { fetchAdminHotels, fetchAdminStudents, AdminHotel, AdminStudent } from "../../services/adminApi";
 import { adminBroadcast, adminTestSend, BroadcastAudience } from "../../services/notificationsApi";
+import "../../styles/admin.css";
 
 type AudienceType = BroadcastAudience["type"];
 
@@ -140,29 +139,31 @@ export default function AdminNotificationsScreen() {
   };
 
   return (
-    <div style={styles.container}>
-      <div style={styles.titleRow}>
-        <Megaphone size={20} color={COLORS.primary} />
-        <h1 style={styles.title}>Notifications</h1>
-      </div>
-      <p style={styles.subtitle}>Broadcast a message to students or hotel owners, or send a one-off test to a single account.</p>
+    <div className="ah">
+      <header className="ah-head ah-head-plain">
+        <div className="ah-title">
+          <span className="an2-kicker">Central administration</span>
+          <h1>Notifications</h1>
+          <p>Broadcast a message to students or hotel owners, or send a one-off test to a single account.</p>
+        </div>
+      </header>
 
-      <Card style={styles.card}>
-        <span style={styles.cardTitle}>Send a broadcast</span>
+      <section className="an-card">
+        <span className="an-title"><Megaphone size={20} aria-hidden="true" /> Send a broadcast</span>
 
-        <div style={styles.field}>
-          <span style={styles.fieldLabel}>Title</span>
-          <input style={styles.input} value={title} onChange={(e) => setTitle(e.target.value)} maxLength={120} placeholder="e.g. Planned maintenance tonight" />
+        <div className="an-field">
+          <span className="an-label">Title</span>
+          <input aria-label="Title" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={120} placeholder="e.g. Planned maintenance tonight" />
         </div>
 
-        <div style={styles.field}>
-          <span style={styles.fieldLabel}>Message</span>
-          <textarea style={styles.textarea} value={body} onChange={(e) => setBody(e.target.value)} maxLength={500} rows={3} placeholder="What do you want to tell them?" />
+        <div className="an-field">
+          <span className="an-label">Message</span>
+          <textarea aria-label="Message" value={body} onChange={(e) => setBody(e.target.value)} maxLength={500} rows={3} placeholder="What do you want to tell them?" />
         </div>
 
-        <div style={styles.field}>
-          <span style={styles.fieldLabel}>Audience</span>
-          <select style={styles.select} value={audienceType} onChange={(e) => setAudienceType(e.target.value as AudienceType)}>
+        <div className="an-field">
+          <span className="an-label">Audience</span>
+          <select aria-label="Audience" value={audienceType} onChange={(e) => setAudienceType(e.target.value as AudienceType)}>
             {AUDIENCE_OPTIONS.map((opt) => (
               <option key={opt.value} value={opt.value}>{opt.label}</option>
             ))}
@@ -170,16 +171,16 @@ export default function AdminNotificationsScreen() {
         </div>
 
         {audienceType === "university" && (
-          <div style={styles.field}>
-            <span style={styles.fieldLabel}>Institution name</span>
-            <input style={styles.input} value={institution} onChange={(e) => setInstitution(e.target.value)} placeholder="e.g. University of Nairobi" />
+          <div className="an-field">
+            <span className="an-label">Institution name</span>
+            <input aria-label="Institution name" value={institution} onChange={(e) => setInstitution(e.target.value)} placeholder="e.g. University of Nairobi" />
           </div>
         )}
 
         {audienceType === "hotel" && (
-          <div style={styles.field}>
-            <span style={styles.fieldLabel}>Hotel</span>
-            <select style={styles.select} value={hotelId} onChange={(e) => setHotelId(e.target.value)}>
+          <div className="an-field">
+            <span className="an-label">Hotel</span>
+            <select aria-label="Hotel" value={hotelId} onChange={(e) => setHotelId(e.target.value)}>
               <option value="">Select a hotel…</option>
               {hotels.map((h) => (
                 <option key={h.id} value={h.id}>{h.name}</option>
@@ -189,50 +190,50 @@ export default function AdminNotificationsScreen() {
         )}
 
         {audienceType === "selected_users" && (
-          <div style={styles.field}>
-            <span style={styles.fieldLabel}>Search students by name</span>
-            <input style={styles.input} value={studentSearch} onChange={(e) => setStudentSearch(e.target.value)} placeholder="Type at least 2 letters…" />
+          <div className="an-field">
+            <span className="an-label">Search students by name</span>
+            <input aria-label="Search students by name" value={studentSearch} onChange={(e) => setStudentSearch(e.target.value)} placeholder="Type at least 2 letters…" />
             {students.length > 0 && (
-              <div style={styles.pickerList}>
+              <div className="an-picker">
                 {students.map((s) => (
-                  <button key={s.id} onClick={() => toggleSelectedUser(s.id)} style={styles.pickerRow}>
-                    <span style={{ ...styles.pickerCheckbox, backgroundColor: selectedUserIds.includes(s.id) ? COLORS.primary : "transparent" }} />
-                    <span style={styles.pickerName}>{s.full_name}</span>
-                    <span style={styles.pickerEmail}>{s.email}</span>
+                  <button key={s.id} onClick={() => toggleSelectedUser(s.id)} type="button" className="an-pick">
+                    <span className="an-dot" data-on={selectedUserIds.includes(s.id)} />
+                    <b>{s.full_name}</b>
+                    <small>{s.email}</small>
                   </button>
                 ))}
               </div>
             )}
-            {selectedUserIds.length > 0 && <span style={styles.selectedCount}>{selectedUserIds.length} selected</span>}
+            {selectedUserIds.length > 0 && <small>{selectedUserIds.length} selected</small>}
           </div>
         )}
 
-        <div style={styles.channelsRow}>
+        <div className="an-wide an-row">
           <ChannelToggle label="Push" checked={channels.push} onChange={() => setChannels((c) => ({ ...c, push: !c.push }))} />
           <ChannelToggle label="SMS" checked={channels.sms} onChange={() => setChannels((c) => ({ ...c, sms: !c.sms }))} />
           <ChannelToggle label="In-app" checked={channels.inApp} onChange={() => setChannels((c) => ({ ...c, inApp: !c.inApp }))} />
         </div>
 
-        {error && <p style={styles.errorText}>{error}</p>}
-        {result && <p style={styles.successText}>{result}</p>}
+        {error && <p className="an-bad" role="alert">{error}</p>}
+        {result && <p className="an-good" role="status">{result}</p>}
 
-        <button className="mv-action" onClick={handleSend} disabled={sending} style={styles.sendBtn}>
-          <Send size={14} color="#fff" />
-          <span style={styles.sendBtnText}>{sending ? "Sending…" : "Send broadcast"}</span>
+        <button onClick={handleSend} disabled={sending} className="an-send">
+          <Send size={15} aria-hidden="true" />
+          <span>{sending ? "Sending…" : "Send broadcast"}</span>
         </button>
-      </Card>
+      </section>
 
-      <Card style={styles.card}>
-        <span style={styles.cardTitle}>
-          <FlaskConical size={14} color={COLORS.primary} style={{ marginRight: 6, verticalAlign: "middle" }} />
+      <section className="an-card">
+        <span className="an-title">
+          <FlaskConical size={20} aria-hidden="true" />
           Send a test notification
         </span>
 
-        <div style={styles.field}>
-          <span style={styles.fieldLabel}>Recipient</span>
-          <input style={styles.input} value={testSearch} onChange={(e) => setTestSearch(e.target.value)} placeholder="Search students by name…" />
+        <div className="an-field">
+          <span className="an-label">Recipient</span>
+          <input aria-label="Recipient" value={testSearch} onChange={(e) => setTestSearch(e.target.value)} placeholder="Search students by name…" />
           {students.length > 0 && testSearch.trim().length >= 2 && (
-            <div style={styles.pickerList}>
+            <div className="an-picker">
               {students.map((s) => (
                 <button
                   key={s.id}
@@ -240,135 +241,47 @@ export default function AdminNotificationsScreen() {
                     setTestUserId(s.id);
                     setTestSearch(s.full_name);
                   }}
-                  style={styles.pickerRow}
+                  type="button" className="an-pick"
                 >
-                  <span style={{ ...styles.pickerCheckbox, backgroundColor: testUserId === s.id ? COLORS.primary : "transparent" }} />
-                  <span style={styles.pickerName}>{s.full_name}</span>
-                  <span style={styles.pickerEmail}>{s.email}</span>
+                  <span className="an-dot" data-on={testUserId === s.id} />
+                  <b>{s.full_name}</b>
+                  <small>{s.email}</small>
                 </button>
               ))}
             </div>
           )}
         </div>
 
-        <div style={styles.field}>
-          <span style={styles.fieldLabel}>Channel</span>
-          <select style={styles.select} value={testChannel} onChange={(e) => setTestChannel(e.target.value as "push" | "sms" | "both")}>
+        <div className="an-field">
+          <span className="an-label">Channel</span>
+          <select aria-label="Channel" value={testChannel} onChange={(e) => setTestChannel(e.target.value as "push" | "sms" | "both")}>
             <option value="push">Push only</option>
             <option value="sms">SMS only</option>
             <option value="both">Push and SMS</option>
           </select>
         </div>
 
-        <div style={styles.field}>
-          <span style={styles.fieldLabel}>Message</span>
-          <textarea style={styles.textarea} value={testMessage} onChange={(e) => setTestMessage(e.target.value)} maxLength={500} rows={2} />
+        <div className="an-field">
+          <span className="an-label">Message</span>
+          <textarea aria-label="Test message" value={testMessage} onChange={(e) => setTestMessage(e.target.value)} maxLength={500} rows={2} />
         </div>
 
-        {testError && <p style={styles.errorText}>{testError}</p>}
-        {testResult && <p style={styles.successText}>{testResult}</p>}
+        {testError && <p className="an-bad" role="alert">{testError}</p>}
+        {testResult && <p className="an-good" role="status">{testResult}</p>}
 
-        <button className="mv-action" onClick={handleTestSend} disabled={testSending} style={styles.testBtn}>
-          <span style={styles.testBtnText}>{testSending ? "Sending…" : "Send test"}</span>
+        <button onClick={handleTestSend} disabled={testSending} className="an-send">
+          <span>{testSending ? "Sending…" : "Send test"}</span>
         </button>
-      </Card>
+      </section>
     </div>
   );
 }
 
 function ChannelToggle({ label, checked, onChange }: { label: string; checked: boolean; onChange: () => void }) {
   return (
-    <div style={styles.channelToggle}>
-      <span style={styles.channelLabel}>{label}</span>
+    <div className="an-channel">
+      <span>{label}</span>
       <Switch value={checked} onValueChange={onChange} />
     </div>
   );
 }
-
-const styles: Record<string, React.CSSProperties> = {
-  container: { minHeight: "100vh", backgroundColor: COLORS.bg, padding: 24, maxWidth: 640, display: "flex", flexDirection: "column" },
-  titleRow: { display: "flex", flexDirection: "row", alignItems: "center", gap: 8 },
-  title: { fontFamily: FONTS.displayBold, fontWeight: 800, fontSize: 22, color: COLORS.textOnDark, margin: 0 },
-  subtitle: { fontFamily: FONTS.body, fontSize: 13, color: COLORS.textOnDarkMuted, marginTop: 4, marginBottom: 18 },
-  card: { display: "flex", flexDirection: "column", gap: 14, marginBottom: 18 },
-  cardTitle: { fontFamily: FONTS.displaySemibold, fontWeight: 700, fontSize: 15, color: COLORS.text },
-  field: { display: "flex", flexDirection: "column", gap: 6 },
-  fieldLabel: { fontSize: 11, fontFamily: FONTS.bodySemibold, fontWeight: 600, color: COLORS.textFaint, textTransform: "uppercase", letterSpacing: 0.4 },
-  input: {
-    backgroundColor: COLORS.cardWhite,
-    borderRadius: RADIUS.sm,
-    border: `1px solid ${COLORS.borderSoft}`,
-    padding: "11px 14px",
-    fontSize: 14,
-    fontFamily: FONTS.bodyMedium,
-    fontWeight: 500,
-    color: COLORS.text,
-    outline: "none",
-    width: "100%",
-  },
-  textarea: {
-    backgroundColor: COLORS.cardWhite,
-    borderRadius: RADIUS.sm,
-    border: `1px solid ${COLORS.borderSoft}`,
-    padding: "11px 14px",
-    fontSize: 14,
-    fontFamily: FONTS.bodyMedium,
-    fontWeight: 500,
-    color: COLORS.text,
-    outline: "none",
-    width: "100%",
-    resize: "vertical",
-  },
-  select: {
-    backgroundColor: COLORS.cardWhite,
-    borderRadius: RADIUS.sm,
-    border: `1px solid ${COLORS.borderSoft}`,
-    padding: "11px 14px",
-    fontSize: 14,
-    fontFamily: FONTS.bodyMedium,
-    fontWeight: 500,
-    color: COLORS.text,
-    outline: "none",
-    width: "100%",
-  },
-  pickerList: {
-    display: "flex",
-    flexDirection: "column",
-    maxHeight: 180,
-    overflowY: "auto",
-    border: `1px solid ${COLORS.borderSoft}`,
-    borderRadius: RADIUS.sm,
-  },
-  pickerRow: {
-    display: "flex",
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    width: "100%",
-    padding: "8px 10px",
-    borderBottom: `1px solid ${COLORS.borderSoft}`,
-    textAlign: "left",
-  },
-  pickerCheckbox: { width: 14, height: 14, borderRadius: 4, border: `1px solid ${COLORS.borderSoft}`, flexShrink: 0 },
-  pickerName: { fontFamily: FONTS.bodySemibold, fontWeight: 600, fontSize: 12, color: COLORS.text },
-  pickerEmail: { fontFamily: FONTS.body, fontSize: 11, color: COLORS.textMuted, marginLeft: "auto" },
-  selectedCount: { fontFamily: FONTS.bodySemibold, fontWeight: 600, fontSize: 11, color: COLORS.primary },
-  channelsRow: { display: "flex", flexDirection: "row", gap: 20 },
-  channelToggle: { display: "flex", flexDirection: "column", alignItems: "center", gap: 6 },
-  channelLabel: { fontFamily: FONTS.bodySemibold, fontWeight: 600, fontSize: 11, color: COLORS.textMuted },
-  errorText: { fontFamily: FONTS.bodySemibold, fontWeight: 600, fontSize: 12, color: COLORS.danger, margin: 0 },
-  successText: { fontFamily: FONTS.bodySemibold, fontWeight: 600, fontSize: 12, color: COLORS.success, margin: 0 },
-  sendBtn: {
-    display: "flex",
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 8,
-    backgroundColor: COLORS.primary,
-    borderRadius: RADIUS.sm,
-    padding: "12px 14px",
-  },
-  sendBtnText: { fontFamily: FONTS.bodySemibold, fontWeight: 600, fontSize: 13, color: "#fff" },
-  testBtn: { backgroundColor: "rgba(0,0,0,0.05)", borderRadius: RADIUS.sm, padding: "11px 12px" },
-  testBtnText: { fontFamily: FONTS.bodySemibold, fontWeight: 600, fontSize: 13, color: COLORS.primary, textAlign: "center", display: "block" },
-};

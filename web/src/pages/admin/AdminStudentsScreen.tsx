@@ -1,43 +1,53 @@
 import React, { useEffect, useState, useCallback, useMemo } from "react";
-import { Search, Mail, Wallet, Store, GraduationCap } from "lucide-react";
-import { Card } from "../../components/Card";
+import { Search, Mail, Store, Users, Layers, Calendar, Eye, RotateCcw, Send } from "lucide-react";
+import { useNavigate } from "react-router-dom";
 import { Spinner } from "../../components/Spinner";
-import { COLORS, FONTS, RADIUS } from "../../styles/theme";
+import { COLORS } from "../../styles/theme";
 import { useAuth } from "../../context/AuthContext";
-import { useWindowSize } from "../../hooks/useWindowSize";
-import { ADMIN_MOBILE_BREAKPOINT } from "../../components/admin/AdminSidebar";
 import { badgeColorFor, formatKsh } from "../../components/admin/adminFormat";
 import { StudentDetailModal } from "../../components/admin/StudentDetailModal";
-import { fetchAdminStudents, AdminStudent } from "../../services/adminApi";
+import { fetchAdminStudents, fetchAdminHotels, AdminStudent, AdminHotel } from "../../services/adminApi";
+import "../../styles/admin.css";
 
 export default function AdminStudentsScreen() {
   const { authFetch } = useAuth();
-  const { width } = useWindowSize();
-  const isMobile = width < ADMIN_MOBILE_BREAKPOINT;
+  const navigate = useNavigate();
 
   const [students, setStudents] = useState<AdminStudent[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState("");
-  const [searchFocused, setSearchFocused] = useState(false);
+  const [registrationSort, setRegistrationSort] = useState<"latest" | "earliest">("latest");
+  const [planStatus, setPlanStatus] = useState<"all" | "active" | "inactive">("all");
+  const [hotelId, setHotelId] = useState("");
+  const [hotels, setHotels] = useState<AdminHotel[]>([]);
   const [detail, setDetail] = useState<{ userId: string; name: string } | null>(null);
 
   const DISPLAY_LIMIT = 30;
 
   const load = useCallback(async () => {
     try {
-      const data = await fetchAdminStudents(authFetch);
+      const data = await fetchAdminStudents(authFetch, {
+        search: query,
+        registrationSort,
+        planStatus: planStatus === "all" ? undefined : planStatus,
+        hotelId: hotelId || undefined,
+      });
       setStudents(data);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not load students.");
     } finally {
       setLoading(false);
     }
-  }, [authFetch]);
+  }, [authFetch, query, registrationSort, planStatus, hotelId]);
 
   useEffect(() => {
     load();
   }, [load]);
+
+  useEffect(() => {
+    fetchAdminHotels(authFetch).then(setHotels).catch(() => setHotels([]));
+  }, [authFetch]);
 
   const matched = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -50,98 +60,106 @@ export default function AdminStudentsScreen() {
 
   if (loading) {
     return (
-      <div style={styles.center}>
+      <div className="ah ah-center">
         <Spinner size="large" color={COLORS.primary} />
       </div>
     );
   }
 
+  const joined = (student: AdminStudent) => {
+    // The list endpoint returns created_at alongside the typed fields.
+    const value = (student as AdminStudent & { created_at?: string }).created_at;
+    return value ? new Date(value).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" }) : null;
+  };
+
   return (
-    <div style={styles.container}>
-      <h1 style={styles.title}>Students</h1>
-      <p style={styles.subtitle}>
+    <div className="ah">
+      <header className="ah-head ah-head-plain">
+        <div className="ah-title">
+          <span className="an2-kicker">Central administration</span>
+          <h1>Students</h1>
+        </div>
+      </header>
+
+      {error && <p className="ah-toast" data-tone="bad" role="alert">{error}</p>}
+
+      <div className="ao-bar ah-bar">
+        <label className="ao-search">
+          <Search size={18} aria-hidden="true" />
+          <input aria-label="Search students" placeholder="Search students by name" value={query} onChange={(e) => setQuery(e.target.value)} autoCapitalize="none" />
+        </label>
+        <select aria-label="Registration date sort" value={registrationSort} onChange={(e) => setRegistrationSort(e.target.value as "latest" | "earliest")}>
+          <option value="latest">Latest to earliest</option>
+          <option value="earliest">Earliest to latest</option>
+        </select>
+        <select aria-label="Plan status" value={planStatus} onChange={(e) => setPlanStatus(e.target.value as "all" | "active" | "inactive")}>
+          <option value="all">All plan statuses</option>
+          <option value="active">Active plan</option>
+          <option value="inactive">No active plan</option>
+        </select>
+        <select aria-label="Hotel" value={hotelId} onChange={(e) => setHotelId(e.target.value)}>
+          <option value="">All hotels</option>
+          {hotels.map((hotel) => <option key={hotel.id} value={hotel.id}>{hotel.name}</option>)}
+        </select>
+        <button type="button" className="ah-reset" onClick={() => { setQuery(""); setRegistrationSort("latest"); setPlanStatus("all"); setHotelId(""); }}>
+          <RotateCcw size={15} aria-hidden="true" /> Reset filters
+        </button>
+      </div>
+
+      <p className="ah-count">
+        <Users size={22} aria-hidden="true" />
         {students.length} student{students.length === 1 ? "" : "s"} registered with MEALVEST.
       </p>
 
-      {error && <p style={styles.errorText}>{error}</p>}
-
-      <div style={{ ...styles.searchBar, borderColor: searchFocused ? "#ff8a3d" : COLORS.borderSoft }}>
-        <Search size={16} color={searchFocused ? "#ff8a3d" : COLORS.textMuted} />
-        <input
-          className="mv-input-plain"
-          style={styles.searchInput}
-          placeholder="Search students by name"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          onFocus={() => setSearchFocused(true)}
-          onBlur={() => setSearchFocused(false)}
-          autoCapitalize="none"
-        />
-      </div>
-
       {hiddenCount > 0 && (
-        <p style={styles.cropNote}>
+        <p className="ah-muted">
           Showing {filtered.length} of {matched.length}{query ? " matching" : ""} students — search to find someone specific.
         </p>
       )}
 
       {filtered.length === 0 ? (
-        <Card style={styles.emptyCard}>
-          <GraduationCap size={22} color={COLORS.textFaint} />
-          <p style={styles.emptyText}>
-            {students.length === 0 ? "No students registered yet." : `No students match "${query}".`}
-          </p>
-        </Card>
+        <div className="ah-empty">
+          {students.length === 0 ? "No students registered yet." : `No students match "${query}".`}
+        </div>
       ) : (
-        <div style={{ ...styles.grid, gridTemplateColumns: isMobile ? "1fr" : "repeat(4, 1fr)" }}>
+        <div className="ah-cards">
           {filtered.map((s) => {
             const hasPlan = s.budget_status === "active" && !!s.total_amount;
+            const since = joined(s);
             return (
-              <div
-                key={s.id}
-                onClick={() => setDetail({ userId: s.id, name: s.full_name })}
-                style={{ cursor: "pointer" }}
-              >
-              <Card style={styles.studentCard}>
-                <div style={styles.avatarRow}>
-                  <div style={{ ...styles.avatar, backgroundColor: badgeColorFor(s.id) }}>
-                    <span style={styles.avatarText}>{s.full_name.trim().charAt(0).toUpperCase()}</span>
-                  </div>
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <span style={styles.studentName}>{s.full_name}</span>
-                    <div style={styles.emailRow}>
-                      <Mail size={11} color={COLORS.textMuted} />
-                      <span style={styles.studentEmail}>{s.email}</span>
-                    </div>
-                  </div>
-                </div>
-
-                {hasPlan ? (
-                  <div style={styles.planBox}>
-                    <div style={styles.planIcon}>
-                      <Wallet size={14} color={COLORS.primary} />
-                    </div>
-                    <div style={{ flex: 1, minWidth: 0 }}>
-                      <span style={styles.planAmount}>{formatKsh(s.total_amount as string)}</span>
-                      <span style={styles.planDays}>{s.number_of_days}-day plan</span>
-                    </div>
-                  </div>
-                ) : (
-                  <div style={styles.noPlanBox}>
-                    <span style={styles.noPlanText}>No active plan</span>
-                  </div>
-                )}
-
-                <div style={styles.hotelRow}>
-                  <Store size={13} color={COLORS.textMuted} />
-                  <span style={styles.hotelText}>{s.hotel_name || "No hotel contract"}</span>
-                </div>
-              </Card>
-              </div>
+              <article key={s.id} className="ah-cream ah-student">
+                <header>
+                  <span className="ah-avatar" aria-hidden="true" style={{ background: badgeColorFor(s.id) }}>{s.full_name.trim().charAt(0).toUpperCase()}</span>
+                  <span className="ah-grow">
+                    <strong>{s.full_name}</strong>
+                    <span><Mail size={13} aria-hidden="true" />{s.email}</span>
+                    <span><Store size={13} aria-hidden="true" />{s.hotel_name || "No hotel contract"}</span>
+                  </span>
+                  <span className="ah-pill" data-tone={hasPlan ? "good" : undefined}>{hasPlan ? "Active" : "No plan"}</span>
+                </header>
+                <footer>
+                  <span><Layers size={14} aria-hidden="true" />{hasPlan ? `Plan: ${formatKsh(s.total_amount as string)} · ${s.number_of_days} days` : "Plan: none"}</span>
+                  {since && <span><Calendar size={14} aria-hidden="true" />Since: {since}</span>}
+                  <button type="button" className="ah-eye" aria-label={`View profile of ${s.full_name}`} title="View profile" onClick={() => setDetail({ userId: s.id, name: s.full_name })}>
+                    <Eye size={18} />
+                  </button>
+                </footer>
+              </article>
             );
           })}
         </div>
       )}
+
+      <section className="ah-panel ah-cta">
+        <span className="ah-tile" aria-hidden="true"><Users size={24} /></span>
+        <div className="ah-grow">
+          <strong>Keep students in the loop</strong>
+          <small>Send an announcement to every student on MEALVEST.</small>
+        </div>
+        <button type="button" className="ah-btn ah-btn-primary" onClick={() => navigate("/admin/notifications")}>
+          <Send size={15} aria-hidden="true" /> Send notification
+        </button>
+      </section>
 
       {detail && (
         <StudentDetailModal
@@ -153,107 +171,3 @@ export default function AdminStudentsScreen() {
     </div>
   );
 }
-
-const styles: Record<string, React.CSSProperties> = {
-  container: { flex: 1, minHeight: "100vh", backgroundColor: COLORS.bg, padding: 24, display: "flex", flexDirection: "column" },
-  center: { flex: 1, minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", backgroundColor: COLORS.bg },
-  title: { fontFamily: FONTS.displayBold, fontWeight: 800, fontSize: 22, color: COLORS.textOnDark, margin: 0 },
-  subtitle: { fontFamily: FONTS.body, fontSize: 13, color: COLORS.textOnDarkMuted, marginTop: 4, marginBottom: 16 },
-  errorText: { fontFamily: FONTS.bodySemibold, fontWeight: 600, fontSize: 13, color: COLORS.danger, marginBottom: 12 },
-  searchBar: {
-    display: "flex",
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    backgroundColor: COLORS.cardWhite,
-    border: "1px solid",
-    borderRadius: RADIUS.pill,
-    padding: "10px 16px",
-    marginBottom: 12,
-    maxWidth: 360,
-    transition: "border-color 160ms ease",
-  },
-  searchInput: {
-    flex: 1,
-    fontFamily: FONTS.bodyMedium,
-    fontWeight: 500,
-    fontSize: 13,
-    color: COLORS.text,
-    border: "none",
-    outline: "none",
-    backgroundColor: "transparent",
-  },
-  cropNote: { fontFamily: FONTS.body, fontSize: 11, color: COLORS.textOnDarkMuted, marginTop: -4, marginBottom: 16 },
-  emptyCard: { display: "flex", flexDirection: "column", alignItems: "center", gap: 8, padding: 40 },
-  emptyText: { fontFamily: FONTS.body, fontSize: 13, color: COLORS.textFaint, margin: 0, textAlign: "center" },
-  grid: { display: "grid", gap: 16, paddingBottom: 24 },
-  studentCard: { display: "flex", flexDirection: "column", padding: 16, gap: 12 },
-  avatarRow: { display: "flex", flexDirection: "row", alignItems: "center", gap: 10 },
-  avatar: {
-    width: 42,
-    height: 42,
-    borderRadius: RADIUS.pill,
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "center",
-    flexShrink: 0,
-  },
-  avatarText: { fontFamily: FONTS.displayBold, fontWeight: 800, fontSize: 16, color: "#fff" },
-  studentName: {
-    display: "block",
-    fontFamily: FONTS.bodySemibold,
-    fontWeight: 600,
-    fontSize: 14,
-    color: COLORS.text,
-    whiteSpace: "nowrap",
-    overflow: "hidden",
-    textOverflow: "ellipsis",
-  },
-  emailRow: { display: "flex", flexDirection: "row", alignItems: "center", gap: 4, marginTop: 2, minWidth: 0 },
-  studentEmail: {
-    fontFamily: FONTS.body,
-    fontSize: 11,
-    color: COLORS.textMuted,
-    whiteSpace: "nowrap",
-    overflow: "hidden",
-    textOverflow: "ellipsis",
-  },
-  planBox: {
-    display: "flex",
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-    backgroundColor: COLORS.accentSoft,
-    borderRadius: RADIUS.sm,
-    padding: "10px 12px",
-  },
-  planIcon: {
-    width: 28,
-    height: 28,
-    borderRadius: RADIUS.sm,
-    backgroundColor: "rgba(255,255,255,0.6)",
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "center",
-    flexShrink: 0,
-  },
-  planAmount: { display: "block", fontFamily: FONTS.displayBold, fontWeight: 800, fontSize: 14, color: COLORS.text },
-  planDays: { display: "block", fontFamily: FONTS.body, fontSize: 11, color: COLORS.textMuted, marginTop: 1 },
-  noPlanBox: {
-    backgroundColor: "rgba(0,0,0,0.04)",
-    borderRadius: RADIUS.sm,
-    padding: "10px 12px",
-    border: `1px dashed ${COLORS.borderSoft}`,
-  },
-  noPlanText: { fontFamily: FONTS.body, fontSize: 12, color: COLORS.textFaint, fontStyle: "italic" },
-  hotelRow: { display: "flex", flexDirection: "row", alignItems: "center", gap: 6, paddingTop: 4, borderTop: `1px solid ${COLORS.borderSoft}` },
-  hotelText: {
-    fontFamily: FONTS.bodyMedium,
-    fontWeight: 500,
-    fontSize: 12,
-    color: COLORS.textMuted,
-    whiteSpace: "nowrap",
-    overflow: "hidden",
-    textOverflow: "ellipsis",
-  },
-};

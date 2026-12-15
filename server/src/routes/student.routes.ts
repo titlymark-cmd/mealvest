@@ -4,6 +4,7 @@ import { requireAuth, requireRole } from "../middleware/auth";
 import { MAX_IMAGE_BYTES } from "../services/storageService";
 import { financialActionRateLimiter } from "../middleware/rateLimit";
 import { requireVerifiedEmailForSensitiveOps, requireVerifiedPhoneForWithdrawal } from "../middleware/verification";
+import { getOnboardingStatus, updateOnboardingStatus } from "../controllers/settings.controller";
 import {
   getStudentProfile,
   updateStudentProfile,
@@ -29,6 +30,8 @@ export const studentRouter = Router();
 studentRouter.use(requireAuth, requireRole("student"));
 
 studentRouter.get("/profile", getStudentProfile);
+studentRouter.get("/onboarding", getOnboardingStatus);
+studentRouter.patch("/onboarding", updateOnboardingStatus);
 studentRouter.patch("/profile", updateStudentProfile);
 studentRouter.post("/profile/avatar", upload.single("image"), uploadAvatar);
 studentRouter.post("/budget", createBudget);

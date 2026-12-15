@@ -78,7 +78,7 @@ export function AmbassadorSidebar({
   if (isMobile) {
     return (
       <>
-        <nav aria-label="Ambassador navigation" style={styles.mobileNav}>
+        <nav aria-label="Ambassador navigation" style={styles.mobileNav} data-tour="ambassador-nav">
           {MOBILE_PRIMARY.map(({ to, label, icon: Icon }) => (
             <NavLink
               key={to}
@@ -142,6 +142,7 @@ export function AmbassadorSidebar({
 
   return (
     <aside
+      data-tour="ambassador-nav"
       style={{
         ...styles.sidebar,
         width: sidebarWidth,

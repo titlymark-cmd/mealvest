@@ -1,10 +1,11 @@
 import React, { useEffect, useState, useCallback } from "react";
-import { Wallet, CheckCircle2, XCircle, TrendingUp, Search, PiggyBank } from "lucide-react";
-import { Card } from "../../components/Card";
+import { Wallet, CheckCircle2, XCircle, TrendingUp, Search, PiggyBank, CreditCard, Hourglass, ArrowLeftRight, ArrowRight, Download, Eye, X } from "lucide-react";
+import { useNavigate } from "react-router-dom";
+import { fetchPendingPayoutsOverview } from "../../services/hotelPayoutsApi";
 import { Spinner } from "../../components/Spinner";
-import { COLORS, FONTS, RADIUS } from "../../styles/theme";
+import { COLORS } from "../../styles/theme";
 import { useAuth } from "../../context/AuthContext";
-import { timeAgo, formatKsh } from "../../components/admin/adminFormat";
+import { timeAgo, formatKsh, badgeColorFor } from "../../components/admin/adminFormat";
 import {
   fetchDailyLedger,
   fetchWithdrawals,
@@ -18,24 +19,10 @@ import {
   AdminTransactionTotals,
   TransactionFilters,
 } from "../../services/adminApi";
+import "../../styles/admin.css";
 
-const WITHDRAWAL_STATUS_COLOR: Record<string, string> = {
-  pending: COLORS.warning,
-  processing: COLORS.accent,
-  completed: COLORS.success,
-  failed: COLORS.danger,
-  rejected: COLORS.danger,
-};
-
-const TX_STATUS_COLOR: Record<string, string> = {
-  pending: COLORS.warning,
-  processing: COLORS.warning,
-  success: COLORS.success,
-  failed: COLORS.danger,
-  cancelled: COLORS.textFaint,
-  expired: COLORS.textFaint,
-  refunded: COLORS.textFaint,
-};
+const WITHDRAWAL_TONE: Record<string, string> = { pending: "warn", processing: "warn", completed: "good", failed: "bad", rejected: "bad" };
+const TX_TONE: Record<string, string> = { success: "good", pending: "warn", processing: "warn", failed: "bad" };
 
 const TX_TYPE_LABEL: Record<string, string> = {
   budget_topup: "Plan payment",
@@ -48,17 +35,81 @@ const todayIso = () => new Date().toISOString().slice(0, 10);
 const daysAgoIso = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString().slice(0, 10);
 const when = (iso: string) => new Date(iso).toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
-function LedgerTile({ icon, label, amount, count }: { icon: React.ReactNode; label: string; amount: string; count: string }) {
+function StatTile({ icon, label, value, sub }: { icon: React.ReactNode; label: string; value: string; sub: string }) {
   return (
-    <div style={styles.ledgerTile}>
-      <div style={styles.ledgerIcon}>{icon}</div>
-      <div style={{ flex: 1 }}>
-        <span style={styles.ledgerLabel}>{label}</span>
-        <span style={styles.ledgerCount}>
-          {count} {Number(count) === 1 ? "record" : "records"}
-        </span>
+    <article className="an2-stat">
+      <span className="an2-orb">{icon}</span>
+      <div className="an2-stat-body">
+        <span className="an2-stat-label">{label}</span>
+        <strong>{value}</strong>
+        <small>{sub}</small>
       </div>
-      <span style={styles.ledgerAmount}>{formatKsh(amount)}</span>
+    </article>
+  );
+}
+
+const records = (count: string) => `${count} ${Number(count) === 1 ? "record" : "records"}`;
+
+/** CSV cell, quoted; a leading =, +, - or @ is defused so spreadsheets don't run it as a formula. */
+const csvCell = (value: unknown) => {
+  const text = String(value ?? "");
+  return `"${(/^[=+\-@\t\r]/.test(text) ? `'${text}` : text).replace(/"/g, '""')}"`;
+};
+
+function downloadCsv(rows: AdminTransaction[]) {
+  const header = ["When", "Student", "Email", "Type", "Amount", "Status", "Provider", "Channel", "Reference", "Provider id", "Hotel"];
+  const lines = rows.map((t) =>
+    [t.created_at, t.student_name, t.student_email, TX_TYPE_LABEL[t.type] || t.type, t.amount, t.status, t.provider, t.provider_channel, t.provider_reference, t.provider_transaction_id, t.hotel_name]
+      .map(csvCell)
+      .join(",")
+  );
+  const url = URL.createObjectURL(new Blob([[header.map(csvCell).join(","), ...lines].join("\r\n")], { type: "text/csv;charset=utf-8" }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `mealvest-payments-${todayIso()}.csv`;
+  link.click();
+  URL.revokeObjectURL(url);
+}
+
+function TransactionDialog({ t, onClose }: { t: AdminTransaction; onClose: () => void }) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+  const rows: [string, React.ReactNode][] = [
+    ["When", when(t.created_at)],
+    ["Student", t.student_name || "—"],
+    ["Email", t.student_email],
+    ["Type", `${TX_TYPE_LABEL[t.type] || t.type}${t.number_of_days ? ` · ${t.number_of_days} days` : ""}`],
+    ["Amount", formatKsh(t.amount)],
+    ["Status", t.status],
+    ["Provider", `${t.provider}${t.provider_channel ? ` · ${t.provider_channel.replace("_", " ")}` : ""}`],
+    ["Reference", t.provider_reference || "—"],
+    ["Provider id", t.provider_transaction_id || "—"],
+    ["Hotel", t.hotel_name || "—"],
+    ...(t.result_description ? [["Result", t.result_description] as [string, React.ReactNode]] : []),
+  ];
+  return (
+    <div className="hm" onClick={onClose}>
+      <div className="hm-panel hm-narrow" role="dialog" aria-modal="true" aria-labelledby="tx-title" onClick={(e) => e.stopPropagation()}>
+        <header className="hm-bar">
+          <CreditCard size={26} aria-hidden="true" />
+          <div>
+            <h2 id="tx-title">Payment details</h2>
+            <p>{formatKsh(t.amount)}</p>
+          </div>
+          <button type="button" className="hm-close" onClick={onClose} aria-label="Close" autoFocus>
+            <X size={18} aria-hidden="true" />
+          </button>
+        </header>
+        <div className="hm-body">
+          <section className="hm-group">
+            <h3>Transaction</h3>
+            <dl>{rows.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
+          </section>
+        </div>
+      </div>
     </div>
   );
 }
@@ -73,6 +124,10 @@ function LedgerTile({ icon, label, amount, count }: { icon: React.ReactNode; lab
  */
 export default function AdminPaymentsScreen() {
   const { authFetch } = useAuth();
+  const navigate = useNavigate();
+  const [pendingPayouts, setPendingPayouts] = useState<number | null>(null);
+  const [exporting, setExporting] = useState(false);
+  const [openTx, setOpenTx] = useState<AdminTransaction | null>(null);
 
   const [ledgerDate, setLedgerDate] = useState(todayIso());
   const [ledger, setLedger] = useState<DailyLedger | null>(null);
@@ -151,6 +206,26 @@ export default function AdminPaymentsScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [filters]);
 
+  useEffect(() => {
+    // Read-only total for the top card; a failure just leaves a dash.
+    fetchPendingPayoutsOverview(authFetch)
+      .then((o) => setPendingPayouts(o.hotels.reduce((sum, h) => sum + Number(h.pending_amount ?? 0), 0)))
+      .catch(() => setPendingPayouts(null));
+  }, [authFetch]);
+
+  const exportCsv = async () => {
+    setExporting(true);
+    setError(null);
+    try {
+      // 500 is the most the endpoint returns in one request.
+      downloadCsv((await fetchTransactions(authFetch, { ...filters, limit: 500 })).transactions);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not export the payment ledger.");
+    } finally {
+      setExporting(false);
+    }
+  };
+
   const act = async (w: AdminWithdrawal, status: "processing" | "completed" | "failed" | "rejected") => {
     let payoutReference: string | undefined;
     let note: string | undefined;
@@ -193,132 +268,144 @@ export default function AdminPaymentsScreen() {
 
   if (loading) {
     return (
-      <div style={styles.center}>
+      <div className="ah ah-center">
         <Spinner size="large" color={COLORS.primary} />
       </div>
     );
   }
 
   return (
-    <div style={styles.container}>
-      <h1 style={styles.title}>Payments</h1>
-      <p style={styles.subtitle}>Daily ledger, every payment with its provider reference, and savings withdrawal follow-ups.</p>
+    <div className="ah">
+      <header className="ah-head ah-head-plain">
+        <div className="ah-title">
+          <span className="an2-kicker">Central administration</span>
+          <h1>Payments</h1>
+          <p>Manage payments, track transactions and handle withdrawals.</p>
+        </div>
+      </header>
 
-      {error && <p style={styles.errorText}>{error}</p>}
+      {error && <p className="ah-toast" data-tone="bad" role="alert">{error}</p>}
 
-      <div style={styles.twoCol}>
-        <Card style={styles.panelCard}>
-          <div style={styles.panelHeaderRow}>
-            <div>
-              <span style={styles.panelTitle}>Daily ledger</span>
-              <span style={styles.panelSubtitle}>Pick any day</span>
-            </div>
-            <input type="date" value={ledgerDate} max={todayIso()} onChange={(e) => setLedgerDate(e.target.value)} style={styles.dateInput} />
+      <div className="an2-stats">
+        <StatTile icon={<CreditCard />} label="Payments received" value={totals ? formatKsh(totals.success_amount) : "—"} sub="Successful, in the ledger filters below" />
+        <StatTile icon={<Hourglass />} label="Pending payouts" value={pendingPayouts === null ? "—" : formatKsh(pendingPayouts)} sub="Awaiting transfer to hotels" />
+        <StatTile icon={<ArrowLeftRight />} label="Total transactions" value={totals ? Number(totals.count).toLocaleString() : "—"} sub="In the ledger filters below" />
+      </div>
+
+      <section className="ah-panel">
+        <div className="ah-panel-head">
+          <div>
+            <h2>Daily ledger</h2>
+            <p>Pick any day</p>
           </div>
+          <input className="ah-input" style={{ width: "auto" }} type="date" aria-label="Ledger date" value={ledgerDate} max={todayIso()} onChange={(e) => setLedgerDate(e.target.value)} />
+        </div>
+        {ledger && (
+          <div className="an2-stats">
+            <StatTile icon={<Wallet />} label="Plans collected" value={formatKsh(ledger.plansCollected.amount)} sub={records(ledger.plansCollected.count)} />
+            <StatTile icon={<CheckCircle2 />} label="Meals redeemed" value={formatKsh(ledger.mealsRedeemed.amount)} sub={records(ledger.mealsRedeemed.count)} />
+            <StatTile icon={<XCircle />} label="Failed payments" value={formatKsh(ledger.failedPayments.amount)} sub={records(ledger.failedPayments.count)} />
+            <StatTile icon={<TrendingUp />} label="Payout fees earned" value={formatKsh(ledger.commissionEarned.amount)} sub={records(ledger.commissionEarned.count)} />
+          </div>
+        )}
+      </section>
 
-          {ledger && (
-            <div style={styles.ledgerList}>
-              <LedgerTile icon={<Wallet size={16} color={COLORS.accent} />} label="Plans collected" amount={ledger.plansCollected.amount} count={ledger.plansCollected.count} />
-              <LedgerTile icon={<CheckCircle2 size={16} color={COLORS.success} />} label="Meals redeemed" amount={ledger.mealsRedeemed.amount} count={ledger.mealsRedeemed.count} />
-              <LedgerTile icon={<XCircle size={16} color={COLORS.danger} />} label="Failed payments" amount={ledger.failedPayments.amount} count={ledger.failedPayments.count} />
-              <LedgerTile icon={<TrendingUp size={16} color={COLORS.primary} />} label="Payout fees earned" amount={ledger.commissionEarned.amount} count={ledger.commissionEarned.count} />
+      <div className="ah-split ah-split-flip">
+        <section className="ah-panel">
+          <div className="ah-panel-head">
+            <div>
+              <h2><PiggyBank size={18} aria-hidden="true" /> Savings withdrawals</h2>
+              <p>{withdrawalView === "unresolved" ? "Requests needing action" : "Completed payouts"}</p>
             </div>
-          )}
-        </Card>
-
-        <Card style={styles.panelCard}>
-          <div style={styles.panelHeaderRow}>
-            <div style={styles.followUpHeader}>
-              <PiggyBank size={16} color={COLORS.warning} />
-              <div>
-                <span style={styles.panelTitle}>Savings withdrawals</span>
-                <span style={styles.panelSubtitle}>
-                  {withdrawalView === "unresolved" ? "Requests needing action" : "Completed payouts"}
-                </span>
-              </div>
-            </div>
-            <div style={styles.segment}>
+            <div className="ah-segment">
               {(["unresolved", "completed"] as const).map((v) => (
-                <button key={v} onClick={() => setWithdrawalView(v)} style={{ ...styles.segmentBtn, ...(withdrawalView === v ? styles.segmentBtnActive : null) }}>
-                  <span style={{ ...styles.segmentText, ...(withdrawalView === v ? styles.segmentTextActive : null) }}>
-                    {v === "unresolved" ? "Open" : "Done"}
-                  </span>
+                <button type="button" key={v} aria-pressed={withdrawalView === v} onClick={() => setWithdrawalView(v)}>
+                  {v === "unresolved" ? "Open" : "Done"}
                 </button>
               ))}
             </div>
           </div>
 
           {withdrawals.length === 0 && (
-            <p style={styles.emptyText}>{withdrawalView === "unresolved" ? "No open withdrawal requests." : "No completed withdrawals yet."}</p>
+            <div className="ah-empty">{withdrawalView === "unresolved" ? "No open withdrawal requests." : "No completed withdrawals yet."}</div>
           )}
 
-          {withdrawals.map((w) => (
-            <div key={w.id} style={styles.withdrawalRow}>
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <span style={styles.withdrawalName}>{w.student_name || w.student_email}</span>
-                <span style={styles.withdrawalMeta}>
-                  {w.hotel_name || "No hotel"} · {timeAgo(w.created_at)} · to {w.payout_method} {w.payout_destination}
-                </span>
-                <span style={styles.withdrawalMeta}>
-                  Savings {formatKsh(w.gross_savings)} − MEALVEST fee {Number(w.platform_fee_percent ?? 0)}% ({formatKsh(w.platform_fee_amount ?? 0)})
-                  {w.payout_reference ? ` · ref ${w.payout_reference}` : ""}
-                  {w.admin_note ? ` · ${w.admin_note}` : ""}
-                  {w.failure_reason ? ` · ${w.failure_reason}` : ""}
-                </span>
-                {typeof w.submission_attempts === "number" && w.submission_attempts > 0 && (
-                  <span style={styles.withdrawalMeta}>
-                    {w.submission_attempts} payout {w.submission_attempts === 1 ? "attempt" : "attempts"}
-                    {w.provider ? ` · ${w.provider}` : ""}
-                    {w.provider_transaction_id ? ` · provider ref ${w.provider_transaction_id}` : ""}
-                  </span>
-                )}
-                {(w.status === "pending" || w.status === "processing" || w.status === "failed") && (
-                  <div style={styles.actionRow}>
-                    {w.status === "failed" && (
-                      <button className="mv-action" onClick={() => retryOrRefresh(w)} disabled={actingOn === w.id} style={{ ...styles.actionBtn, backgroundColor: COLORS.primary }}>
-                        <span style={styles.actionText}>Retry payout</span>
-                      </button>
-                    )}
-                    {w.status === "processing" && (
-                      <button className="mv-action" onClick={() => retryOrRefresh(w)} disabled={actingOn === w.id} style={styles.actionBtn}>
-                        <span style={styles.actionText}>Refresh status</span>
-                      </button>
-                    )}
-                    <button onClick={() => act(w, "rejected")} disabled={actingOn === w.id} style={styles.actionBtnGhost}>
-                      <span style={{ ...styles.actionText, color: COLORS.danger }}>Restore &amp; decline</span>
-                    </button>
-                  </div>
-                )}
-              </div>
-              <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 6, flexShrink: 0 }}>
-                <span style={styles.withdrawalAmount}>{formatKsh(w.student_amount)}</span>
-                <span style={{ ...styles.statusBadge, backgroundColor: WITHDRAWAL_STATUS_COLOR[w.status] || COLORS.textFaint }}>{w.status}</span>
-              </div>
-            </div>
-          ))}
-        </Card>
+          <ul className="ah-list">
+            {withdrawals.map((w) => (
+              <li key={w.id} className="ah-row ah-row-top">
+                <span className="ah-avatar" aria-hidden="true" style={{ background: badgeColorFor(w.id) }}>{(w.student_name || w.student_email || "?").charAt(0).toUpperCase()}</span>
+                <div className="ah-grow">
+                  <strong>{w.student_name || w.student_email}</strong>
+                  <small>
+                    {w.hotel_name || "No hotel"} · {timeAgo(w.created_at)} · to {w.payout_method} {w.payout_destination}
+                  </small>
+                  <small>
+                    Savings {formatKsh(w.gross_savings)} − MEALVEST fee {Number(w.platform_fee_percent ?? 0)}% ({formatKsh(w.platform_fee_amount ?? 0)})
+                    {w.payout_reference ? ` · ref ${w.payout_reference}` : ""}
+                    {w.admin_note ? ` · ${w.admin_note}` : ""}
+                    {w.failure_reason ? ` · ${w.failure_reason}` : ""}
+                  </small>
+                  {typeof w.submission_attempts === "number" && w.submission_attempts > 0 && (
+                    <small>
+                      {w.submission_attempts} payout {w.submission_attempts === 1 ? "attempt" : "attempts"}
+                      {w.provider ? ` · ${w.provider}` : ""}
+                      {w.provider_transaction_id ? ` · provider ref ${w.provider_transaction_id}` : ""}
+                    </small>
+                  )}
+                  {(w.status === "pending" || w.status === "processing" || w.status === "failed") && (
+                    <div className="ah-actions-row">
+                      {w.status === "failed" && (
+                        <button type="button" className="ah-btn ah-btn-primary" onClick={() => retryOrRefresh(w)} disabled={actingOn === w.id}>Retry payout</button>
+                      )}
+                      {w.status === "processing" && (
+                        <button type="button" className="ah-btn" onClick={() => retryOrRefresh(w)} disabled={actingOn === w.id}>Refresh status</button>
+                      )}
+                      <button type="button" className="ah-btn ah-btn-warn" onClick={() => act(w, "rejected")} disabled={actingOn === w.id}>Restore &amp; decline</button>
+                    </div>
+                  )}
+                </div>
+                <div className="ah-amount">
+                  <b>{formatKsh(w.student_amount)}</b>
+                  <span className="ah-pill" data-tone={WITHDRAWAL_TONE[w.status]}>{w.status}</span>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        <section className="ah-panel ah-promo">
+          <span className="ah-tile" aria-hidden="true"><Wallet size={26} /></span>
+          <h2>Handle payouts with ease</h2>
+          <p className="ah-muted">See what each hotel is owed, send payouts and track their status.</p>
+          <button type="button" className="ah-btn ah-btn-primary" onClick={() => navigate("/admin/payouts")}>
+            Go to Payouts <ArrowRight size={15} aria-hidden="true" />
+          </button>
+        </section>
       </div>
 
-      <Card style={{ ...styles.panelCard, marginTop: 16 }}>
-        <div style={styles.panelHeaderRow}>
+      <section className="ah-panel">
+        <div className="ah-panel-head">
           <div>
-            <span style={styles.panelTitle}>Payment ledger</span>
-            <span style={styles.panelSubtitle}>Every plan payment and boost attempt, with our reference and the provider's id</span>
+            <h2>Payment ledger</h2>
+            <p>Every plan payment and boost attempt, with our reference and the provider's id</p>
           </div>
+          <button type="button" className="ah-reset" onClick={exportCsv} disabled={exporting}>
+            <Download size={15} aria-hidden="true" /> {exporting ? "Exporting…" : "Export"}
+          </button>
         </div>
 
-        <div style={styles.filterRow}>
-          <label style={styles.filterLabel}>
+        <div className="ah-form">
+          <label className="ah-field">
             From
-            <input type="date" value={filters.from || ""} max={filters.to || todayIso()} onChange={(e) => setFilters((f) => ({ ...f, from: e.target.value || undefined }))} style={styles.dateInputLight} />
+            <input type="date" value={filters.from || ""} max={filters.to || todayIso()} onChange={(e) => setFilters((f) => ({ ...f, from: e.target.value || undefined }))} />
           </label>
-          <label style={styles.filterLabel}>
+          <label className="ah-field">
             To
-            <input type="date" value={filters.to || ""} min={filters.from} max={todayIso()} onChange={(e) => setFilters((f) => ({ ...f, to: e.target.value || undefined }))} style={styles.dateInputLight} />
+            <input type="date" value={filters.to || ""} min={filters.from} max={todayIso()} onChange={(e) => setFilters((f) => ({ ...f, to: e.target.value || undefined }))} />
           </label>
-          <label style={styles.filterLabel}>
+          <label className="ah-field">
             Status
-            <select value={filters.status || ""} onChange={(e) => setFilters((f) => ({ ...f, status: e.target.value || undefined }))} style={styles.select}>
+            <select value={filters.status || ""} onChange={(e) => setFilters((f) => ({ ...f, status: e.target.value || undefined }))}>
               <option value="">All</option>
               {["success", "pending", "processing", "failed", "cancelled", "expired", "refunded"].map((s) => (
                 <option key={s} value={s}>
@@ -327,33 +414,33 @@ export default function AdminPaymentsScreen() {
               ))}
             </select>
           </label>
-          <label style={styles.filterLabel}>
+          <label className="ah-field">
             Provider
-            <select value={filters.provider || ""} onChange={(e) => setFilters((f) => ({ ...f, provider: e.target.value || undefined }))} style={styles.select}>
+            <select value={filters.provider || ""} onChange={(e) => setFilters((f) => ({ ...f, provider: e.target.value || undefined }))}>
               <option value="">All</option>
               <option value="cyzora">Cyzora</option>
               <option value="paystack">Paystack</option>
               <option value="daraja">Daraja</option>
             </select>
           </label>
-          <label style={styles.filterLabel}>
+          <label className="ah-field">
             Type
-            <select value={filters.type || ""} onChange={(e) => setFilters((f) => ({ ...f, type: e.target.value || undefined }))} style={styles.select}>
+            <select value={filters.type || ""} onChange={(e) => setFilters((f) => ({ ...f, type: e.target.value || undefined }))}>
               <option value="">All</option>
               <option value="budget_topup">Plan payment</option>
               <option value="plan_boost">Meal Boost</option>
             </select>
           </label>
           <form
-            style={styles.searchWrap}
+            className="ah-search ah-field-wide"
             onSubmit={(e) => {
               e.preventDefault();
               setFilters((f) => ({ ...f, search: search.trim() || undefined }));
             }}
           >
-            <Search size={14} color={COLORS.textFaint} />
+            <Search size={15} aria-hidden="true" />
             <input
-              style={styles.searchInput}
+              aria-label="Search payments"
               placeholder="Reference, provider id, student email, name or phone"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
@@ -362,122 +449,59 @@ export default function AdminPaymentsScreen() {
         </div>
 
         {totals && (
-          <div style={styles.totalsRow}>
-            <span style={styles.totalsItem}>
-              <strong>{totals.count}</strong> records
-            </span>
-            <span style={styles.totalsItem}>
-              <strong>{formatKsh(totals.success_amount)}</strong> successful ({totals.success_count})
-            </span>
-            <span style={styles.totalsItem}>
-              <strong>{formatKsh(totals.failed_amount)}</strong> failed ({totals.failed_count})
-            </span>
-            <span style={styles.totalsItem}>
-              <strong>{totals.pending_count}</strong> pending
-            </span>
+          <div className="ah-totals">
+            <span><strong>{totals.count}</strong> records</span>
+            <span><strong>{formatKsh(totals.success_amount)}</strong> successful ({totals.success_count})</span>
+            <span><strong>{formatKsh(totals.failed_amount)}</strong> failed ({totals.failed_count})</span>
+            <span><strong>{totals.pending_count}</strong> pending</span>
           </div>
         )}
 
         {txLoading ? (
-          <div style={{ display: "flex", padding: 20 }}>
+          <div className="ah-empty">
             <Spinner color={COLORS.primary} />
           </div>
         ) : transactions.length === 0 ? (
-          <p style={styles.emptyText}>No payments match these filters.</p>
+          <div className="ah-empty">No payments match these filters.</div>
         ) : (
-          <div style={styles.tableWrap}>
-            <table style={styles.table}>
+          <div className="ah-scroll">
+            <table className="ah-table">
               <thead>
                 <tr>
-                  {["When", "Student", "Type", "Amount", "Status", "Provider", "Reference", "Provider id", "Hotel"].map((h) => (
-                    <th key={h} style={styles.th}>
-                      {h}
-                    </th>
+                  {["Date & time", "Student", "Amount", "Status", "Provider", "Reference", ""].map((h) => (
+                    <th key={h}>{h}</th>
                   ))}
                 </tr>
               </thead>
               <tbody>
                 {transactions.map((t) => (
                   <tr key={t.id}>
-                    <td style={styles.td}>{when(t.created_at)}</td>
-                    <td style={styles.td}>
-                      <span style={styles.tdStrong}>{t.student_name || "—"}</span>
-                      <span style={styles.tdSub}>{t.student_email}</span>
+                    <td className="ah-nowrap">{when(t.created_at)}</td>
+                    <td>
+                      {t.student_name || "—"}
+                      <small>{TX_TYPE_LABEL[t.type] || t.type}</small>
                     </td>
-                    <td style={styles.td}>
-                      {TX_TYPE_LABEL[t.type] || t.type}
-                      {t.number_of_days ? <span style={styles.tdSub}>{t.number_of_days} days</span> : null}
+                    <td className="ah-nowrap"><b>{formatKsh(t.amount)}</b></td>
+                    <td>
+                      <span className="ah-pill" data-tone={TX_TONE[t.status]}>{t.status}</span>
+                      {t.status === "failed" && t.result_description && <small>{t.result_description}</small>}
                     </td>
-                    <td style={{ ...styles.td, ...styles.tdStrong }}>{formatKsh(t.amount)}</td>
-                    <td style={styles.td}>
-                      <span style={{ ...styles.statusBadge, backgroundColor: TX_STATUS_COLOR[t.status] || COLORS.textFaint }}>{t.status}</span>
-                      {t.status === "failed" && t.result_description && <span style={styles.tdSub}>{t.result_description}</span>}
+                    <td>{t.provider}</td>
+                    <td className="ah-ref">{t.provider_reference || "—"}</td>
+                    <td>
+                      <button type="button" className="ah-ghost" onClick={() => setOpenTx(t)}>
+                        <Eye size={14} aria-hidden="true" /> View
+                      </button>
                     </td>
-                    <td style={styles.td}>
-                      {t.provider}
-                      {t.provider_channel ? <span style={styles.tdSub}>{t.provider_channel.replace("_", " ")}</span> : null}
-                    </td>
-                    <td style={{ ...styles.td, ...styles.mono }}>{t.provider_reference || "—"}</td>
-                    <td style={{ ...styles.td, ...styles.mono }}>{t.provider_transaction_id || "—"}</td>
-                    <td style={styles.td}>{t.hotel_name || "—"}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
         )}
-      </Card>
+      </section>
+
+      {openTx && <TransactionDialog t={openTx} onClose={() => setOpenTx(null)} />}
     </div>
   );
 }
-
-const styles: Record<string, React.CSSProperties> = {
-  container: { flex: 1, minHeight: "100vh", backgroundColor: COLORS.bg, padding: 24, display: "flex", flexDirection: "column" },
-  center: { flex: 1, minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", backgroundColor: COLORS.bg },
-  title: { fontFamily: FONTS.displayBold, fontWeight: 800, fontSize: 22, color: COLORS.textOnDark, margin: 0 },
-  subtitle: { fontFamily: FONTS.body, fontSize: 13, color: COLORS.textOnDarkMuted, marginTop: 4, marginBottom: 18 },
-  errorText: { fontFamily: FONTS.bodySemibold, fontWeight: 600, fontSize: 13, color: COLORS.danger, marginBottom: 12 },
-  twoCol: { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))", gap: 16, alignItems: "start" },
-  panelCard: { display: "flex", flexDirection: "column", padding: 18 },
-  panelHeaderRow: { display: "flex", flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", alignItems: "flex-start", gap: 10, marginBottom: 4 },
-  panelTitle: { display: "block", fontFamily: FONTS.displaySemibold, fontWeight: 700, fontSize: 15, color: COLORS.text },
-  panelSubtitle: { display: "block", fontFamily: FONTS.body, fontSize: 12, color: COLORS.textMuted, marginTop: 2 },
-  followUpHeader: { display: "flex", flexDirection: "row", alignItems: "flex-start", gap: 10 },
-  segment: { display: "flex", flexDirection: "row", gap: 4, backgroundColor: COLORS.borderSoft, borderRadius: RADIUS.pill, padding: 3 },
-  segmentBtn: { padding: "5px 12px", borderRadius: RADIUS.pill },
-  segmentBtnActive: { backgroundColor: COLORS.card },
-  segmentText: { fontFamily: FONTS.bodySemibold, fontWeight: 600, fontSize: 11, color: COLORS.textMuted },
-  segmentTextActive: { color: COLORS.text },
-  dateInput: { fontFamily: FONTS.body, fontSize: 12, color: COLORS.text, backgroundColor: COLORS.cardWhite, border: `1px solid ${COLORS.borderSoft}`, borderRadius: RADIUS.sm, padding: "6px 8px" },
-  dateInputLight: { fontFamily: FONTS.body, fontSize: 12, color: COLORS.text, backgroundColor: COLORS.cardWhite, border: `1px solid ${COLORS.borderSoft}`, borderRadius: RADIUS.sm, padding: "6px 8px" },
-  select: { fontFamily: FONTS.body, fontSize: 12, color: COLORS.text, backgroundColor: COLORS.cardWhite, border: `1px solid ${COLORS.borderSoft}`, borderRadius: RADIUS.sm, padding: "6px 8px" },
-  emptyText: { fontFamily: FONTS.body, fontSize: 13, color: COLORS.textFaint, textAlign: "center", padding: "20px 0" },
-  ledgerList: { display: "flex", flexDirection: "column", gap: 10, marginTop: 14 },
-  ledgerTile: { display: "flex", flexDirection: "row", alignItems: "center", gap: 10, borderTop: `1px solid ${COLORS.borderSoft}`, paddingTop: 10 },
-  ledgerIcon: { width: 32, height: 32, borderRadius: RADIUS.sm, backgroundColor: COLORS.accentSoft, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 },
-  ledgerLabel: { display: "block", fontFamily: FONTS.bodySemibold, fontWeight: 600, fontSize: 13, color: COLORS.text },
-  ledgerCount: { display: "block", fontFamily: FONTS.body, fontSize: 11, color: COLORS.textFaint, marginTop: 1 },
-  ledgerAmount: { fontFamily: FONTS.displayBold, fontWeight: 800, fontSize: 14, color: COLORS.text },
-  withdrawalRow: { display: "flex", flexDirection: "row", alignItems: "flex-start", gap: 10, padding: "10px 0", borderTop: `1px solid ${COLORS.borderSoft}` },
-  withdrawalName: { display: "block", fontFamily: FONTS.bodySemibold, fontWeight: 600, fontSize: 13, color: COLORS.text },
-  withdrawalMeta: { display: "block", fontFamily: FONTS.body, fontSize: 11, color: COLORS.textMuted, marginTop: 2, wordBreak: "break-word" },
-  withdrawalAmount: { fontFamily: FONTS.bodySemibold, fontWeight: 700, fontSize: 13, color: COLORS.text, flexShrink: 0 },
-  actionRow: { display: "flex", flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 8 },
-  actionBtn: { backgroundColor: COLORS.primary, borderRadius: RADIUS.pill, padding: "6px 12px" },
-  actionBtnGhost: { borderRadius: RADIUS.pill, padding: "6px 12px", border: `1px solid ${COLORS.borderSoft}` },
-  actionText: { fontFamily: FONTS.bodySemibold, fontWeight: 600, fontSize: 11, color: "#fff" },
-  statusBadge: { borderRadius: RADIUS.pill, padding: "4px 10px", fontFamily: FONTS.bodySemibold, fontWeight: 600, fontSize: 10, color: "#fff", textTransform: "capitalize", flexShrink: 0, display: "inline-block" },
-  filterRow: { display: "flex", flexDirection: "row", flexWrap: "wrap", alignItems: "flex-end", gap: 10, marginTop: 10, marginBottom: 10 },
-  filterLabel: { display: "flex", flexDirection: "column", gap: 4, fontFamily: FONTS.bodySemibold, fontWeight: 600, fontSize: 11, color: COLORS.textMuted },
-  searchWrap: { display: "flex", flexDirection: "row", alignItems: "center", gap: 6, flex: 1, minWidth: 220, backgroundColor: COLORS.cardWhite, border: `1px solid ${COLORS.borderSoft}`, borderRadius: RADIUS.sm, padding: "6px 10px" },
-  searchInput: { flex: 1, fontFamily: FONTS.body, fontSize: 12, color: COLORS.text, border: "none", outline: "none", backgroundColor: "transparent" },
-  totalsRow: { display: "flex", flexDirection: "row", flexWrap: "wrap", gap: 16, fontFamily: FONTS.body, fontSize: 12, color: COLORS.textMuted, marginBottom: 8 },
-  totalsItem: {},
-  tableWrap: { overflowX: "auto" },
-  table: { width: "100%", borderCollapse: "collapse", minWidth: 860 },
-  th: { textAlign: "left", fontFamily: FONTS.bodySemibold, fontWeight: 600, fontSize: 11, color: COLORS.textFaint, textTransform: "uppercase", letterSpacing: 0.4, padding: "8px 8px", borderBottom: `1px solid ${COLORS.borderSoft}` },
-  td: { fontFamily: FONTS.body, fontSize: 12, color: COLORS.text, padding: "8px 8px", borderBottom: `1px solid ${COLORS.borderSoft}`, verticalAlign: "top" },
-  tdStrong: { fontFamily: FONTS.bodySemibold, fontWeight: 600, display: "block" },
-  tdSub: { display: "block", fontFamily: FONTS.body, fontSize: 10, color: COLORS.textFaint, marginTop: 2 },
-  mono: { fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace", fontSize: 11, wordBreak: "break-all" },
-};

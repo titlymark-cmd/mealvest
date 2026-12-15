@@ -65,7 +65,7 @@ export function StudentTopBar() {
           </span>
         </NavLink>
 
-        <nav className="mv-topnav" aria-label="Main">
+        <nav className="mv-topnav" aria-label="Main" data-tour="student-nav">
           {STUDENT_NAV_ITEMS.map(({ to, label, icon: Icon }) => (
             <NavLink key={to} to={to} aria-label={label} title={label}>
               <Icon size={17} aria-hidden />
@@ -129,6 +129,7 @@ export function StudentBottomNav() {
   return (
     <nav
       className="mv-bottomnav"
+      data-tour="student-nav"
       aria-label="Main"
       style={{ ["--mv-nav-count" as string]: STUDENT_NAV_ITEMS.length, ["--mv-nav-index" as string]: Math.max(index, 0) } as React.CSSProperties}
     >

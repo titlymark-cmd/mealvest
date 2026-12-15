@@ -378,8 +378,32 @@ export interface AdminStudent {
   hotel_name: string | null;
 }
 
-export async function fetchAdminStudents(authFetch: AuthFetch, search?: string): Promise<AdminStudent[]> {
-  const qs = search ? `?search=${encodeURIComponent(search)}` : "";
+export interface AdminStudentFilters {
+  search?: string;
+  registrationSort?: "latest" | "earliest";
+  planStatus?: "active" | "inactive";
+  hotelId?: string;
+  institution?: string;
+  accountStatus?: string;
+  limit?: number;
+  offset?: number;
+}
+
+export async function fetchAdminStudents(
+  authFetch: AuthFetch,
+  searchOrFilters?: string | AdminStudentFilters
+): Promise<AdminStudent[]> {
+  const filters = typeof searchOrFilters === "string" ? { search: searchOrFilters } : (searchOrFilters ?? {});
+  const params = new URLSearchParams();
+  if (filters.search) params.set("search", filters.search);
+  if (filters.registrationSort) params.set("registrationSort", filters.registrationSort === "earliest" ? "oldest" : "latest");
+  if (filters.planStatus) params.set("planStatus", filters.planStatus);
+  if (filters.hotelId) params.set("hotelId", filters.hotelId);
+  if (filters.institution) params.set("institution", filters.institution);
+  if (filters.accountStatus) params.set("accountStatus", filters.accountStatus);
+  if (filters.limit) params.set("limit", String(filters.limit));
+  if (filters.offset) params.set("offset", String(filters.offset));
+  const qs = params.size ? `?${params.toString()}` : "";
   const res = await authFetch(`/api/admin/students${qs}`);
   const data = await parseOrError<{ students: AdminStudent[] }>(res, "Could not load students.");
   return data.students;

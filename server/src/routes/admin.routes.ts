@@ -31,7 +31,7 @@ import {
   retryStudentWithdrawal,
   refreshStudentWithdrawal,
 } from "../controllers/admin.controller";
-import { updateCustomerCarePhone } from "../controllers/settings.controller";
+import { getCommissionSettings, updateCommissionSettings, updateCustomerCarePhone } from "../controllers/settings.controller";
 import {
   listAnnouncements,
   createAnnouncement,
@@ -88,6 +88,8 @@ adminRouter.post("/withdrawals/:withdrawalId/retry", financialActionRateLimiter,
 adminRouter.post("/withdrawals/:withdrawalId/refresh", financialActionRateLimiter, refreshStudentWithdrawal);
 adminRouter.get("/transactions", listTransactions);
 adminRouter.patch("/settings/customer-care", updateCustomerCarePhone);
+adminRouter.get("/settings/commissions", getCommissionSettings);
+adminRouter.patch("/settings/commissions", financialActionRateLimiter, updateCommissionSettings);
 adminRouter.get("/announcements", listAnnouncements);
 adminRouter.post("/announcements", createAnnouncement);
 adminRouter.patch("/announcements/:id", updateAnnouncement);

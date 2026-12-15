@@ -977,15 +977,38 @@ export async function deleteHotel(req: AuthedRequest, res: Response, next: NextF
 export async function listStudents(req: AuthedRequest, res: Response, next: NextFunction) {
   try {
     const search = (req.query.search as string | undefined)?.trim();
+    const registrationSort = req.query.registrationSort === "oldest" ? "ASC" : "DESC";
+    const planStatus = (req.query.planStatus as string | undefined)?.trim();
+    const hotelId = (req.query.hotelId as string | undefined)?.trim();
+    const institution = (req.query.institution as string | undefined)?.trim();
+    const accountStatus = (req.query.accountStatus as string | undefined)?.trim();
+    const limit = Math.min(300, Math.max(1, Number(req.query.limit) || 300));
+    const offset = Math.max(0, Number(req.query.offset) || 0);
     const params: unknown[] = [];
     let searchClause = "";
+    let filterClauses = "";
     if (search) {
       params.push(`%${search}%`);
       searchClause = `AND s.full_name ILIKE $${params.length}`;
     }
+    if (planStatus === "active") filterClauses += " AND b.id IS NOT NULL";
+    if (planStatus === "inactive") filterClauses += " AND b.id IS NULL";
+    if (hotelId) {
+      params.push(hotelId);
+      filterClauses += ` AND b.hotel_id = $${params.length}`;
+    }
+    if (institution) {
+      params.push(`%${institution}%`);
+      filterClauses += ` AND s.institution ILIKE $${params.length}`;
+    }
+    if (accountStatus) {
+      params.push(accountStatus);
+      filterClauses += ` AND u.account_status = $${params.length}`;
+    }
+    params.push(limit, offset);
 
     const result = await pool.query(
-      `SELECT u.id, u.email, s.full_name, s.institution, s.admission_number,
+      `SELECT u.id, u.email, u.created_at, u.account_status, s.full_name, s.institution, s.admission_number,
               b.id AS budget_id, b.total_amount, b.remaining_amount, b.daily_allowance,
               b.number_of_days, b.start_date, b.end_date, b.status AS budget_status,
               h.id AS hotel_id, h.name AS hotel_name
@@ -996,9 +1019,9 @@ export async function listStudents(req: AuthedRequest, res: Response, next: Next
          ORDER BY budgets.created_at DESC LIMIT 1
        ) b ON true
        LEFT JOIN hotels h ON h.id = b.hotel_id
-       WHERE u.role = 'student' ${searchClause}
-       ORDER BY s.full_name ASC
-       LIMIT 300`,
+       WHERE u.role = 'student' ${searchClause} ${filterClauses}
+       ORDER BY u.created_at ${registrationSort}
+       LIMIT $${params.length - 1} OFFSET $${params.length}`,
       params
     );
 

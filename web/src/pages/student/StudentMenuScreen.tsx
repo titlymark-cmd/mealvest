@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Coffee, Sun, Moon, Cookie, GlassWater, UtensilsCrossed, Store, Search, X, RefreshCw, SearchX, Wallet, MapPin, CircleSlash } from "lucide-react";
+import { Coffee, Sun, Moon, Cookie, GlassWater, UtensilsCrossed, Store, Search, X, RefreshCw, SearchX, Wallet, MapPin, CircleSlash, Minus, Plus, Trash2, ShoppingCart } from "lucide-react";
 import { PrimaryButton } from "../../components/PrimaryButton";
 import { Chip } from "../../components/ui/Chip";
 import { EmptyState, FoodImage, StatusBadge, formatAmount } from "../../components/student/ui";
@@ -48,6 +48,7 @@ export default function StudentMenuScreen() {
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState<string>("all");
   const [onlyAvailable, setOnlyAvailable] = useState(false);
+  const [cart, setCart] = useState<Record<string, number>>({});
 
   const load = useCallback(async () => {
     setState({ kind: "loading" });
@@ -77,9 +78,20 @@ export default function StudentMenuScreen() {
     load();
   }, [load]);
 
-  const requestMeal = (item: MenuItem) => {
+  const addToCart = (item: MenuItem) => {
+    setCart((current) => ({ ...current, [item.id]: Math.min(20, (current[item.id] ?? 0) + 1) }));
+  };
+  const cartItems = menu.filter((item) => (cart[item.id] ?? 0) > 0);
+  const cartTotal = cartItems.reduce((sum, item) => sum + Number(item.price) * cart[item.id], 0);
+
+  const placeCartOrder = () => {
+    if (!hotel || cartItems.length === 0) return;
     navigate("/student/meal-pass", {
-      state: { hotelId: hotel?.id, hotelName: hotel?.name, itemId: item.id, itemName: item.name, itemPrice: item.price },
+      state: {
+        hotelId: hotel.id,
+        hotelName: hotel.name,
+        items: cartItems.map((item) => ({ itemId: item.id, quantity: cart[item.id], itemName: item.name, itemPrice: item.price })),
+      },
     });
   };
 
@@ -191,10 +203,10 @@ export default function StudentMenuScreen() {
                 className="sv-btn"
                 data-variant="primary"
                 disabled={blocked}
-                onClick={() => requestMeal(item)}
-                aria-label={blocked ? `${item.name} can't be ordered right now` : `Order ${item.name}`}
+                onClick={() => addToCart(item)}
+                aria-label={blocked ? `${item.name} can't be ordered right now` : `Add ${item.name} to order`}
               >
-                Order
+                {cart[item.id] ? `Added (${cart[item.id]})` : "Add"}
               </button>
             </div>
           </div>
@@ -290,6 +302,27 @@ export default function StudentMenuScreen() {
             </section>
           ))}
         </>
+      )}
+
+      {cartItems.length > 0 && (
+        <aside aria-label="Current order" style={{ position: "sticky", bottom: 86, zIndex: 20, background: "#fffaf2", border: "1px solid #d7cbbd", borderRadius: 18, padding: 12, display: "grid", gap: 10 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+            <ShoppingCart size={18} aria-hidden />
+            <strong>Order total: KSh {cartTotal.toLocaleString()}</strong>
+          </div>
+          <div style={{ display: "grid", gap: 6 }}>
+            {cartItems.map((item) => (
+              <div key={item.id} style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                <span style={{ flex: 1 }}>{item.name}</span>
+                <button type="button" aria-label={`Remove one ${item.name}`} onClick={() => setCart((c) => ({ ...c, [item.id]: Math.max(0, c[item.id] - 1) }))} className="sv-iconbtn"><Minus size={15} /></button>
+                <strong>{cart[item.id]}</strong>
+                <button type="button" aria-label={`Add one ${item.name}`} onClick={() => addToCart(item)} className="sv-iconbtn"><Plus size={15} /></button>
+                <button type="button" aria-label={`Remove ${item.name} from order`} onClick={() => setCart((c) => ({ ...c, [item.id]: 0 }))} className="sv-iconbtn"><Trash2 size={15} /></button>
+              </div>
+            ))}
+          </div>
+          <PrimaryButton type="button" onPress={placeCartOrder} showArrow={false}>Place order</PrimaryButton>
+        </aside>
       )}
 
       {hotel && <HotelReviews hotelId={hotel.id} hotelName={hotel.name} />}

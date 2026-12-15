@@ -148,7 +148,7 @@ export default function HotelMenuManageScreen() {
     setBusyId(item.id);
     try {
       replaceItem(await updateMenuItem(authFetch, item.id, { available: !item.available }));
-      notify(item.available ? `“${item.name}” hidden from students.` : `“${item.name}” is visible to students.`);
+      notify(item.available ? `“${item.name}” marked unavailable.` : `“${item.name}” marked available.`);
     } catch (err) {
       notify(err instanceof Error ? err.message : "Could not update this meal.", "bad");
     } finally {
@@ -206,7 +206,7 @@ export default function HotelMenuManageScreen() {
       <PageHeader
         eyebrow="Menu"
         title="Menu board"
-        subtitle={loading ? undefined : `${items.length} meal${items.length === 1 ? "" : "s"} · ${shownCount} visible to students`}
+        subtitle={loading ? undefined : `${items.length} meal${items.length === 1 ? "" : "s"} · ${shownCount} available`}
         actions={
           <button className="hd-btn hd-btn-primary" onClick={openNew}>
             <Plus size={18} aria-hidden="true" /> Add meal
@@ -267,7 +267,7 @@ export default function HotelMenuManageScreen() {
                       checked={item.available}
                       disabled={busyId === item.id}
                       onChange={() => toggleAvailable(item)}
-                      label={item.available ? "Visible to students" : "Hidden from students"}
+                      label={item.available ? "Available" : "Unavailable"}
                     />
                     <div className="hd-dish-actions">
                       <button className="hd-btn hd-btn-quiet hd-btn-sm" onClick={() => openEdit(item)} aria-label={`Edit ${item.name}`}>

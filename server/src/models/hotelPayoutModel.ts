@@ -579,13 +579,13 @@ export interface UnpaidBalance {
 /** Redeemed-but-unclaimed earnings plus any unreserved fractional payout carry. */
 export async function getUnpaidBalance(hotelId: string): Promise<UnpaidBalance> {
   const r = await pool.query<{ total: string; gross: string; payout_fee: string; carry: string; payable_total: string; n: string }>(
-    `SELECT COALESCE(SUM(hotel_amount), 0)::numeric(12,2)::text AS total,
-            COALESCE(SUM(COALESCE(hotel_amount, 0) + COALESCE(commission_amount, 0)), 0)::numeric(12,2)::text AS gross,
-            COALESCE(SUM(commission_amount), 0)::numeric(12,2)::text AS payout_fee,
+    `SELECT COALESCE(SUM(o.hotel_amount), 0)::numeric(12,2)::text AS total,
+            COALESCE(SUM(COALESCE(o.hotel_amount, 0) + COALESCE(o.commission_amount, 0)), 0)::numeric(12,2)::text AS gross,
+            COALESCE(SUM(o.commission_amount), 0)::numeric(12,2)::text AS payout_fee,
             carry.amount::numeric(12,2)::text AS carry,
-            (COALESCE(SUM(hotel_amount), 0) + carry.amount)::numeric(12,2)::text AS payable_total,
-            COUNT(*)::text AS n
-       FROM orders
+            (COALESCE(SUM(o.hotel_amount), 0) + carry.amount)::numeric(12,2)::text AS payable_total,
+            COUNT(o.id)::text AS n
+       FROM hotels h
        CROSS JOIN LATERAL (
          SELECT CASE WHEN EXISTS (
              SELECT 1 FROM hotel_payouts open_payout
@@ -601,16 +601,22 @@ export async function getUnpaidBalance(hotelId: string): Promise<UnpaidBalance> 
            ), 0)
          END AS amount
        ) carry
-      WHERE hotel_id = $1 AND redeemed = true AND payout_id IS NULL
+       LEFT JOIN orders o
+         ON o.hotel_id = h.id AND o.redeemed = true AND o.payout_id IS NULL
+      WHERE h.id = $1
       GROUP BY carry.amount`,
     [hotelId]
   );
+  const row = r.rows[0];
+  if (!row) {
+    throw new Error(`Cannot calculate unpaid balance: hotel ${hotelId} was not found.`);
+  }
   return {
-    total: r.rows[0].payable_total,
-    gross: r.rows[0].gross,
-    payoutFee: r.rows[0].payout_fee,
-    fractionalCarry: r.rows[0].carry,
-    orderCount: Number(r.rows[0].n),
+    total: row.payable_total,
+    gross: row.gross,
+    payoutFee: row.payout_fee,
+    fractionalCarry: row.carry,
+    orderCount: Number(row.n),
   };
 }
 

@@ -69,6 +69,10 @@ interface AuthContextValue {
   user: AuthUser | null;
   accessToken: string | null;
   isLoading: boolean; // true only during the initial silent-refresh check on launch
+  /** True only for the successful in-memory registration call that created this session. */
+  newRegistrationPending: boolean;
+  /** Consume the one-time automatic-tour trigger. Reloads and existing logins never set it. */
+  consumeNewRegistration: () => void;
   pendingLogin: PendingLogin | null;
   /**
    * True when a valid session exists on this device but the app is locked
@@ -120,6 +124,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [accessToken, setAccessToken] = useState<string | null>(null);
   const [refreshTokenValue, setRefreshTokenValue] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [newRegistrationPending, setNewRegistrationPending] = useState(false);
   const [pendingLogin, setPendingLogin] = useState<PendingLogin | null>(null);
   const [isLocked, setIsLocked] = useState(false);
   // Mirrors isLocked synchronously so a refresh that was already in flight
@@ -247,6 +252,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const result = await authApi.registerStudent(input);
       setPinLockMarker(true); // registration requires a PIN
       await applySession(result);
+      setNewRegistrationPending(true);
     },
     [applySession]
   );
@@ -256,9 +262,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const result = await authApi.registerHotel(input);
       setPinLockMarker(true); // registration requires a PIN
       await applySession(result);
+      setNewRegistrationPending(true);
     },
     [applySession]
   );
+
+  const consumeNewRegistration = useCallback(() => setNewRegistrationPending(false), []);
 
   const lockApp = useCallback(() => {
     if (!user) return;
@@ -412,6 +421,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       user,
       accessToken,
       isLoading,
+      newRegistrationPending,
+      consumeNewRegistration,
       pendingLogin,
       isLocked,
       lockApp,
@@ -430,6 +441,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       user,
       accessToken,
       isLoading,
+      newRegistrationPending,
+      consumeNewRegistration,
       pendingLogin,
       isLocked,
       lockApp,

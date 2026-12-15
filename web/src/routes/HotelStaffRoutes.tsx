@@ -7,7 +7,8 @@ import { useWindowSize } from "../hooks/useWindowSize";
 import HotelStaffHomeScreen from "../pages/hotelStaff/HotelStaffHomeScreen";
 import HotelStaffSettingsScreen from "../pages/hotelStaff/HotelStaffSettingsScreen";
 import HotelScannerScreen from "../pages/hotel/HotelScannerScreen";
-import HotelOrdersScreen from "../pages/hotel/HotelOrdersScreen";
+import HotelOwnerOrdersScreen from "../pages/hotelOwner/HotelOwnerOrdersScreen";
+import HotelStaffMenuScreen from "../pages/hotelStaff/HotelStaffMenuScreen";
 import { VerifyEmailScreen } from "../pages/VerifyEmailScreen";
 
 /**
@@ -46,7 +47,8 @@ export function HotelStaffRoutes() {
     <Routes>
       <Route path="/hotel-staff/home" element={<HotelStaffShell><HotelStaffHomeScreen /></HotelStaffShell>} />
       <Route path="/hotel-staff/scanner" element={<HotelScannerScreen />} />
-      <Route path="/hotel-staff/orders" element={<HotelStaffShell><HotelOrdersScreen /></HotelStaffShell>} />
+      <Route path="/hotel-staff/orders" element={<HotelStaffShell><HotelOwnerOrdersScreen scannerPath="/hotel-staff/scanner" /></HotelStaffShell>} />
+      <Route path="/hotel-staff/menu" element={<HotelStaffShell><HotelStaffMenuScreen /></HotelStaffShell>} />
       <Route path="/hotel-staff/settings" element={<HotelStaffShell><HotelStaffSettingsScreen /></HotelStaffShell>} />
       <Route path="/verify-email" element={<VerifyEmailScreen />} />
       <Route path="*" element={<Navigate to="/hotel-staff/home" replace />} />

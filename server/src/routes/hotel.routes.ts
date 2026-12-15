@@ -28,6 +28,7 @@ import {
 } from "../controllers/hotelStaff.controller";
 import { staffManagementRateLimiter } from "../middleware/rateLimit";
 import { requireVerifiedEmailForSensitiveOps } from "../middleware/verification";
+import { getOnboardingStatus, updateOnboardingStatus } from "../controllers/settings.controller";
 
 // Memory storage — files are small (4MB cap, enforced here AND again
 // in storageService as defense in depth) and are streamed straight
@@ -55,6 +56,8 @@ hotelRouter.use(requireAuth);
  *     supposed to distinguish the two.
  */
 hotelRouter.get("/dashboard", requireRole("hotel_staff", "hotel_owner", "mealvest_admin"), getHotelDashboard);
+hotelRouter.get("/onboarding", requireRole("hotel_owner"), getOnboardingStatus);
+hotelRouter.patch("/onboarding", requireRole("hotel_owner"), updateOnboardingStatus);
 hotelRouter.get("/revenue/weekly", requireRole("hotel_staff", "hotel_owner", "mealvest_admin"), getHotelWeeklyRevenue);
 hotelRouter.get("/orders", requireRole("hotel_staff", "hotel_owner", "mealvest_admin"), listHotelOrders);
 hotelRouter.get("/menu", requireRole("hotel_staff", "hotel_owner", "mealvest_admin"), listOwnMenu);
@@ -68,14 +71,14 @@ hotelRouter.post("/qr/redeem", requireRole("hotel_staff", "hotel_owner"), redeem
 hotelRouter.patch("/location", requireRole("hotel_owner"), updateHotelLocation);
 hotelRouter.post("/upload-image", requireRole("hotel_owner"), upload.single("image"), uploadImage);
 hotelRouter.post("/menu", requireRole("hotel_owner"), addMenuItem);
-hotelRouter.patch("/menu/:itemId", requireRole("hotel_owner"), updateMenuItem);
+hotelRouter.patch("/menu/:itemId", requireRole("hotel_staff", "hotel_owner"), updateMenuItem);
 hotelRouter.delete("/menu/:itemId", requireRole("hotel_owner"), deleteMenuItem);
 
 // Staff management — OWNER ONLY. Staff accounts can never reach any of these, and the hotel
 // is always resolved from the owner's own account (never from the request). Deactivation is
 // deliberately NOT behind the verified-email policy: removing someone's access must always work.
 hotelRouter.get("/staff", requireRole("hotel_owner"), listStaff);
-hotelRouter.post("/staff", requireRole("hotel_owner"), staffManagementRateLimiter, requireVerifiedEmailForSensitiveOps, createStaff);
+hotelRouter.post("/staff", requireRole("hotel_owner"), staffManagementRateLimiter, createStaff);
 hotelRouter.get("/staff/:staffUserId", requireRole("hotel_owner"), getStaffMember);
 hotelRouter.post("/staff/:staffUserId/resend-invite", requireRole("hotel_owner"), staffManagementRateLimiter, requireVerifiedEmailForSensitiveOps, resendStaffInvite);
 hotelRouter.post("/staff/:staffUserId/deactivate", requireRole("hotel_owner"), staffManagementRateLimiter, deactivateStaff);
