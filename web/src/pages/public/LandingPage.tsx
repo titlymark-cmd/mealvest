@@ -74,16 +74,13 @@ function Hero({ location, onLocationChange }: {
     let timer: ReturnType<typeof setTimeout>;
     let index = 0;
     let deleting = false;
-    let pauseAfterTyping = false;
 
     const tick = () => {
       if (!deleting) {
         index += 1;
         setTypedHeadline(phrase.slice(0, index));
         if (index >= phrase.length) {
-          pauseAfterTyping = true;
           timer = setTimeout(() => {
-            pauseAfterTyping = false;
             deleting = true;
             tick();
           }, 1500);
