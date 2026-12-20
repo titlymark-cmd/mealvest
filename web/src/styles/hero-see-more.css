@@ -4,10 +4,10 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: clamp(18px, 3vw, 30px);
-  min-height: 66px;
-  min-width: 248px;
-  padding: 7px 8px 7px 28px;
+  gap: 14px;
+  min-height: 48px;
+  min-width: 174px;
+  padding: 5px 6px 5px 19px;
   border: 1px solid rgba(255, 139, 62, .92);
   border-radius: 999px;
   color: #FFF1DF;
@@ -16,7 +16,7 @@
     0 0 9px rgba(255, 112, 27, .22),
     0 0 24px rgba(255, 89, 14, .15),
     inset 0 0 18px rgba(255, 111, 25, .045);
-  font-size: clamp(17px, 2vw, 21px);
+  font-size: clamp(13px, 1.45vw, 15px);
   font-weight: 650;
   letter-spacing: -.025em;
   cursor: pointer;
@@ -29,10 +29,10 @@
 }
 .mvp-root-landing .mvp-hero-description .mvp-hero-see-more svg {
   box-sizing: content-box;
-  flex: 0 0 25px;
-  width: 25px;
-  height: 25px;
-  padding: 13px;
+  flex: 0 0 17px;
+  width: 17px;
+  height: 17px;
+  padding: 9px;
   border: 1px solid rgba(255, 207, 160, .32);
   border-radius: 50%;
   color: #FFF1DF;
@@ -69,17 +69,17 @@
 }
 @media (max-width: 480px) {
   .mvp-root-landing .mvp-hero-description .mvp-hero-see-more {
-    min-width: 220px;
-    min-height: 58px;
-    gap: 18px;
-    padding: 6px 7px 6px 23px;
-    font-size: 17px;
+    min-width: 164px;
+    min-height: 44px;
+    gap: 12px;
+    padding: 5px 6px 5px 16px;
+    font-size: 13px;
   }
   .mvp-root-landing .mvp-hero-description .mvp-hero-see-more svg {
-    flex-basis: 21px;
-    width: 21px;
-    height: 21px;
-    padding: 11px;
+    flex-basis: 16px;
+    width: 16px;
+    height: 16px;
+    padding: 8px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
