@@ -105,7 +105,8 @@ export function StudentRoutes() {
       <Route path="/student/withdraw" element={<WithdrawSavingsScreen />} />
       <Route path="/student/payments" element={<StudentDashboardShell><StudentPaymentsScreen /></StudentDashboardShell>} />
       <Route path="/student/payments/statements" element={<StudentDashboardShell><StudentStatementsScreen /></StudentDashboardShell>} />
-      <Route path="/student/notifications" element={<StudentDashboardShell><StudentNotificationsScreen /></StudentDashboardShell>} />\n      <Route path="/student/family" element={<StudentDashboardShell><FamilyDashboardScreen /></StudentDashboardShell>} />
+      <Route path="/student/notifications" element={<StudentDashboardShell><StudentNotificationsScreen /></StudentDashboardShell>} />
+      <Route path="/student/family" element={<StudentDashboardShell><FamilyDashboardScreen /></StudentDashboardShell>} />
       <Route path="/payment/callback" element={<PaymentCallbackScreen />} />
       <Route path="/verify-email" element={<VerifyEmailScreen />} />
       <Route path="*" element={<Navigate to="/student" replace />} />
