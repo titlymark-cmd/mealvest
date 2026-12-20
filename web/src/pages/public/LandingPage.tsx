@@ -61,6 +61,41 @@ function Hero({ location, onLocationChange }: {
   onLocationChange: (location: SavedMealVestLocation | null) => void;
 }) {
   const [sheetOpen, setSheetOpen] = useState(false);
+  const [typedHeadline, setTypedHeadline] = useState("");
+  const [showFullIntro, setShowFullIntro] = useState(false);
+
+  useEffect(() => {
+    const phrase = "already planned.";
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      setTypedHeadline(phrase);
+      return;
+    }
+    let timer: ReturnType<typeof setTimeout>;
+    let index = 0;
+    let deleting = false;
+    const tick = () => {
+      if (!deleting) {
+        index += 1;
+        setTypedHeadline(phrase.slice(0, index));
+        if (index >= phrase.length) {
+          timer = setTimeout(() => { deleting = true; tick(); }, 1500);
+          return;
+        }
+        timer = setTimeout(tick, 105);
+        return;
+      }
+      index -= 1;
+      setTypedHeadline(phrase.slice(0, Math.max(0, index)));
+      if (index <= 0) {
+        deleting = false;
+        timer = setTimeout(tick, 650);
+        return;
+      }
+      timer = setTimeout(tick, 48);
+    };
+    timer = setTimeout(tick, 550);
+    return () => clearTimeout(timer);
+  }, []);
   const [manualOpen, setManualOpen] = useState(false);
   const [locating, setLocating] = useState(false);
   const [locationError, setLocationError] = useState<"denied" | "timeout" | "unavailable" | null>(null);
@@ -145,11 +180,25 @@ function Hero({ location, onLocationChange }: {
         <h1 id="mvp-hero-title" className="mealvest-title">
           <span className="your-food">Your food</span>
           <span className="money">MONEY</span>
-          <span className="already-planned">already planned.</span>
+          <span className="already-planned" aria-label="already planned">
+            <span aria-hidden="true">{typedHeadline}</span><span className="typewriter-caret" aria-hidden="true" />
+          </span>
         </h1>
-        <p className="mvp-hero-lead">
-          Choose a <strong>participating hotel</strong>, fund a meal plan, and MEALVEST turns it into a <strong>daily amount</strong> you can eat on. You redeem each meal with a <strong>QR meal pass</strong>.
-        </p>
+        <div className={`mvp-hero-description${showFullIntro ? " is-expanded" : ""}`}>
+          <p className="mvp-hero-lead">
+            Choose a <strong>participating hotel</strong>, fund a meal plan, and MEALVEST turns it into a <strong>daily amount</strong> you can eat on. You redeem each meal with a <strong>QR meal pass</strong>.
+            {showFullIntro && <> Your daily budget helps you pace food spending across the plan, while the app keeps your meal activity in one place. Explore participating hotels and their menus before deciding where to eat.</>}
+          </p>
+          <button
+            type="button"
+            className="mvp-hero-see-more"
+            aria-expanded={showFullIntro}
+            onClick={() => setShowFullIntro((current) => !current)}
+          >
+            <span>{showFullIntro ? "See less" : "See more"}</span>
+            <ArrowRight size={17} aria-hidden="true" />
+          </button>
+        </div>
         <div className="mvp-hero-ctas">
           <Link to="/register/student" className="mvp-cta mvp-cta--primary mvp-hero-primary">
             <span>Create student account</span><span className="mvp-hero-arrow"><ArrowRight size={22} aria-hidden /></span>
