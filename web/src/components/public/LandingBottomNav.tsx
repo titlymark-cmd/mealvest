@@ -15,6 +15,7 @@ export function LandingBottomNav() {
   const pathRef = useRef<SVGPathElement>(null);
   const circleRef = useRef<HTMLSpanElement>(null);
   const position = useRef(0);
+  const initialized = useRef(false);
   const velocity = useRef(0);
   const frame = useRef(0);
 
@@ -25,6 +26,7 @@ export function LandingBottomNav() {
     const draw = () => {
       const width = navEl.clientWidth;
       const target = width * (active + 0.5) / 3;
+      if (!initialized.current) { position.current = target; initialized.current = true; }
       if (reduced) { position.current = target; velocity.current = 0; }
       else {
         const step = () => {
