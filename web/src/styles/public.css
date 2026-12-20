@@ -530,7 +530,7 @@
   margin: 0 -20px;
   padding: 6px 20px 22px;
   overflow-x: auto;
-  scroll-snap-type: x mandatory;
+  scroll-snap-type: x proximity;
   scroll-padding-left: 20px;
   scroll-padding-right: 20px;
   -webkit-overflow-scrolling: touch;
@@ -552,7 +552,6 @@
 }
 .mvp-shelf {
   overscroll-behavior-x: contain;
-  scroll-behavior: smooth;
   cursor: grab;
   user-select: none;
 }
@@ -564,7 +563,7 @@
 }
 @media (min-width: 768px) {
   .mvp-shelf > * {
-    flex-basis: min(34vw, 340px);
+    flex-basis: min(40vw, 420px);
   }
 }
 @media (prefers-reduced-motion: reduce) {
