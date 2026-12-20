@@ -25,7 +25,7 @@ export function PublicShell({ children }: { children: React.ReactNode }) {
   }, [pathname]);
 
   return (
-    <div className="mvp-root" ref={scroller}>
+    <div className={"mvp-root" + (pathname === "/" ? " mvp-root-landing" : "")} ref={scroller}>
       <a
         className="mvp-skip"
         href="#mvp-main"
@@ -36,19 +36,19 @@ export function PublicShell({ children }: { children: React.ReactNode }) {
       >
         Skip to content
       </a>
-      <PublicTopBar />
-      <div className="mvp-mobilebrand">
+      {pathname !== "/" && <PublicTopBar />}
+      {pathname !== "/" && <div className="mvp-mobilebrand">
         <Link to="/" className="mv-brand" aria-label="MEALVEST home">
           <img src={logo} alt="" style={{ width: 36, height: 36, borderRadius: 10, objectFit: "cover" }} />
           <span style={{ fontFamily: FONTS.displayBold, fontSize: 16 }}>MEALVEST</span>
         </Link>
-      </div>
+      </div>}
       <main id="mvp-main" tabIndex={-1} style={{ outline: "none" }}>
         {children}
       </main>
       <PublicFooter />
       <div className="mvp-bottom-clear" aria-hidden />
-      <PublicBottomNav />
+      {pathname !== "/" && <PublicBottomNav />}
     </div>
   );
 }
