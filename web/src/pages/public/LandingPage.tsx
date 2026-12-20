@@ -142,7 +142,11 @@ function Hero({ location, onLocationChange }: {
       <img ref={logoRef} className="mvp-hero-bg-logo" src={require("../../assets/mealvest-logo.png")} alt="" aria-hidden="true" />
       <div className="mvp-hero-copy mvp-hero-content">
         <span className="mvp-eyebrow mvp-hero-eyebrow">✦ Student meal plans</span>
-        <h1 id="mvp-hero-title" className="mvp-h1">Your food money,<br /><em>already planned.</em></h1>
+        <h1 id="mvp-hero-title" className="mealvest-title">
+          <span className="your-food">Your food</span>
+          <span className="money">MONEY</span>
+          <span className="already-planned">already planned.</span>
+        </h1>
         <p className="mvp-hero-lead">
           Choose a <strong>participating hotel</strong>, fund a meal plan, and MEALVEST turns it into a <strong>daily amount</strong> you can eat on. You redeem each meal with a <strong>QR meal pass</strong>.
         </p>
