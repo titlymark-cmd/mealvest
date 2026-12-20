@@ -21,7 +21,8 @@ export const STUDENT_NAV_ITEMS = [
   { to: "/student/menu", label: "Menu", icon: UtensilsCrossed },
   { to: "/student/orders", label: "Orders", icon: Receipt },
   { to: "/student/payments", label: "Wallet", icon: Wallet },
-  { to: "/student/profile", label: "Profile", icon: User },\n  { to: "/student/family", label: "Family", icon: UsersRound },
+  { to: "/student/profile", label: "Profile", icon: User },
+  { to: "/student/family", label: "Family", icon: UsersRound },
 ] as const;
 
 /** Active index comes from the URL itself (not click history), so it is
