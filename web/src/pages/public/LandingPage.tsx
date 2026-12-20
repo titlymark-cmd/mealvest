@@ -241,6 +241,64 @@ function ParticipatingHotels({ location }: { location: SavedMealVestLocation | n
   const [hotels, setHotels] = useState<Hotel[] | null>(null);
   const [error, setError] = useState(false);
   const [previews, setPreviews] = useState<Record<string, MenuItem[]>>({});
+  const shelfRef = React.useRef<HTMLDivElement>(null);
+  const shelfPointerX = React.useRef<number | null>(null);
+  const shelfFrame = React.useRef<number | null>(null);
+
+  useEffect(() => {
+    const shelf = shelfRef.current;
+    if (!shelf) return;
+    const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (prefersReducedMotion) return;
+
+    const animate = () => {
+      const pointerX = shelfPointerX.current;
+      if (pointerX == null) {
+        shelfFrame.current = null;
+        return;
+      }
+      const bounds = shelf.getBoundingClientRect();
+      const ratio = Math.max(0, Math.min(1, (pointerX - bounds.left) / bounds.width));
+      const maxScroll = shelf.scrollWidth - shelf.clientWidth;
+      const target = ratio * maxScroll;
+      shelf.scrollLeft += (target - shelf.scrollLeft) * 0.075;
+      if (Math.abs(target - shelf.scrollLeft) > 0.5) {
+        shelfFrame.current = requestAnimationFrame(animate);
+      } else {
+        shelfFrame.current = null;
+      }
+    };
+
+    const startMotion = () => {
+      if (shelfFrame.current == null) shelfFrame.current = requestAnimationFrame(animate);
+    };
+    const stopMotion = () => {
+      shelfPointerX.current = null;
+      if (shelfFrame.current != null) cancelAnimationFrame(shelfFrame.current);
+      shelfFrame.current = null;
+    };
+    const onPointerEnter = (event: PointerEvent) => {
+      if (event.pointerType === "mouse") {
+        shelfPointerX.current = event.clientX;
+        startMotion();
+      }
+    };
+    const onPointerMove = (event: PointerEvent) => {
+      if (event.pointerType === "mouse" && shelfPointerX.current != null) {
+        shelfPointerX.current = event.clientX;
+        startMotion();
+      }
+    };
+    shelf.addEventListener("pointerenter", onPointerEnter);
+    shelf.addEventListener("pointermove", onPointerMove);
+    shelf.addEventListener("pointerleave", stopMotion);
+    return () => {
+      shelf.removeEventListener("pointerenter", onPointerEnter);
+      shelf.removeEventListener("pointermove", onPointerMove);
+      shelf.removeEventListener("pointerleave", stopMotion);
+      stopMotion();
+    };
+  }, []);
 
   const load = useCallback((force = false) => {
     setError(false);
@@ -312,7 +370,11 @@ function ParticipatingHotels({ location }: { location: SavedMealVestLocation | n
         )}
 
         {hotels && hotels.length > 0 && (
-          <div className="mvp-shelf">
+          <div
+            ref={shelfRef}
+            className="mvp-shelf"
+            aria-label="Participating hotels. Move your pointer across the shelf to browse."
+          >
             {featured.map((h) => <HotelCard key={h.id} hotel={h} preview={previews[h.id]} distanceKm={Number.isFinite(h.distance_km) ? h.distance_km : undefined} />)}
           </div>
         )}
