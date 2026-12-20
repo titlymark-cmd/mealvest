@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { ArrowRight, Heart, MapPin, Search, SlidersHorizontal, Star, Store, X } from "lucide-react";
 import { PublicShell } from "../../components/public/PublicShell";
 import logo from "../../assets/mealvest-logo.png";
+import nearMeLogo from "../../assets/nearme-logo.svg";
 import { HotelImage } from "../../components/public/HotelCard";
 import { Hotel } from "../../services/hotelsApi";
 import { loadPublicHotels } from "../../services/publicHotels";
@@ -142,7 +143,7 @@ export default function PublicHotelsPage() {
         {nearMeOpen && <div className="mvhotel-nearme-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setNearMeOpen(false); }}>
           <section className="mvhotel-nearme-dialog" role="dialog" aria-modal="true" aria-labelledby="mvhotel-nearme-title">
             <button type="button" className="mvhotel-nearme-close" onClick={() => setNearMeOpen(false)} aria-label="Close NearMe announcement"><X size={18} /></button>
-            <div className="mvhotel-nearme-logo" aria-hidden="true"><MapPin size={27} /><span>NearMe</span></div>
+            <img className="mvhotel-nearme-brand" src={nearMeLogo} alt="Near Me" />
             <span className="mvhotel-nearme-eyebrow">A NEW WAY TO DISCOVER</span>
             <h2 id="mvhotel-nearme-title">Your next meal, closer.</h2>
             <p>NearMe is coming soon to MealVest. You’ll be able to explore hotels on Google Maps, discover nearby meal partners and use location-powered discovery.</p>
