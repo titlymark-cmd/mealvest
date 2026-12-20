@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowRight, Heart, LocateFixed, MapPin, Search, SlidersHorizontal, Star, Store, X } from "lucide-react";
 import { PublicShell } from "../../components/public/PublicShell";
+import logo from "../../assets/mealvest-logo.png";
 import { HotelImage } from "../../components/public/HotelCard";
 import { Hotel } from "../../services/hotelsApi";
 import { loadPublicHotels } from "../../services/publicHotels";
@@ -46,8 +47,21 @@ export default function PublicHotelsPage() {
   useEffect(() => load(), [load]);
 
   useEffect(() => {
-    const root = document.querySelector(".mvp-root");
-    if (!root || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const root = document.querySelector(".mvp-root") as HTMLElement | null;
+    const watermark = document.querySelector(".mvhotel-watermark") as HTMLElement | null;
+    if (!root || !watermark || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    let frame = 0;
+    const updateWatermark = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        const progress = Math.min(root.scrollTop / 420, 1);
+        watermark.style.opacity = String(0.34 - progress * 0.23);
+        watermark.style.filter = "brightness(" + (1.15 - progress * 0.4) + ") saturate(1.15)";
+        watermark.style.transform = "translateY(" + (root.scrollTop * 0.12) + "px)";
+      });
+    };
+    root.addEventListener("scroll", updateWatermark, { passive: true });
+    updateWatermark();
     const nodes = Array.from(root.querySelectorAll<HTMLElement>(".mvhotel-reveal"));
     const observer = new IntersectionObserver((entries) => entries.forEach((entry) => {
       if (entry.isIntersecting) {
@@ -56,7 +70,7 @@ export default function PublicHotelsPage() {
       }
     }), { root, threshold: 0.08 });
     nodes.forEach((node) => observer.observe(node));
-    return () => observer.disconnect();
+    return () => { observer.disconnect(); root.removeEventListener("scroll", updateWatermark); cancelAnimationFrame(frame); };
   }, [hotels, query, filter]);
 
   const shown = useMemo(() => {
@@ -111,7 +125,7 @@ export default function PublicHotelsPage() {
               <LocateFixed size={15} className="mvhotel-gps" />
             </button>
           </div>
-          <div className="mvhotel-watermark" aria-hidden="true">MEALVEST</div>
+          <div className="mvhotel-watermark" aria-hidden="true"><img src={logo} alt="" /></div>
           <h1 id="mvhotel-title" className="mvhotel-title"><span>Where you</span><em>can eat.</em></h1>
           <div className="mvhotel-underline" />
           <p className="mvhotel-subtitle">Participating hotels near you, sorted by distance.</p>
@@ -127,7 +141,7 @@ export default function PublicHotelsPage() {
           </div>
           <div className="mvhotel-chips" role="group" aria-label="Hotel filters">
             <button className={filter === "all" ? "active" : ""} onClick={() => setFilter("all")} type="button">All</button>
-            <button className={filter === "nearest" ? "active" : ""} onClick={() => setFilter("nearest")} type="button" disabled={!location?.lat || !location?.lng} title={!location?.lat || !location?.lng ? "Set GPS location to sort by distance" : "Sort by distance"}>Nearest</button>
+            <button className={filter === "nearest" ? "active" : ""} onClick={() => setFilter("nearest")} type="button" disabled={location?.lat == null || location?.lng == null} title={location?.lat == null || location?.lng == null ? "Set GPS location to sort by distance" : "Sort by distance"}>Nearest</button>
             <button className={filter === "top" ? "active" : ""} onClick={() => setFilter("top")} type="button">Top rated</button>
             <button type="button" disabled title="Daily plan pricing is not included in the current public hotel listing">Under KSh 250</button>
             <button type="button" disabled title="Opening hours are not included in the current public hotel listing">Open now</button>
@@ -150,7 +164,7 @@ export default function PublicHotelsPage() {
           {shown.map((hotel, index) => {
             const distance = location ? distanceKm(location, hotel) : null;
             const rating = hotel.average_rating == null ? null : Number(hotel.average_rating);
-            return <article className="mvhotel-card mvhotel-reveal" key={hotel.id} style={{ ["--reveal-index" as string]: Math.min(index, 8) }}>
+            return <article className="mvhotel-card mvhotel-reveal" key={hotel.id} style={{ ["--reveal-index" as string]: Math.min(index, 8) } as React.CSSProperties}>
               <div className="mvhotel-photo">
                 <HotelImage hotel={hotel} eager={index === 0} />
                 <div className="mvhotel-photo-shade" />
