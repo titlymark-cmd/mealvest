@@ -27,7 +27,7 @@ export function HotelImage({ hotel, eager }: { hotel: Pick<Hotel, "name" | "imag
  * whole card, so the card is one big target with one tab stop. Only fields
  * that exist are rendered: no empty rows or "N/A" placeholders.
  */
-export function HotelCard({ hotel, preview }: { hotel: Hotel; preview?: MenuItem[] }) {
+export function HotelCard({ hotel, preview, distanceKm }: { hotel: Hotel; preview?: MenuItem[]; distanceKm?: number }) {
   return (
     <article className="mvp-hcard">
       <HotelImage hotel={hotel} />
@@ -37,10 +37,10 @@ export function HotelCard({ hotel, preview }: { hotel: Hotel; preview?: MenuItem
             {hotel.name}
           </Link>
         </h3>
-        {hotel.location && (
+        {(hotel.location || distanceKm !== undefined) && (
           <div className="mvp-hmeta">
             <MapPin size={14} aria-hidden />
-            <span>{hotel.location}</span>
+            <span>{distanceKm !== undefined ? distanceKm.toFixed(1) + " km away" : hotel.location}</span>
           </div>
         )}
         <RatingBadge average={hotel.average_rating} count={hotel.review_count} />
