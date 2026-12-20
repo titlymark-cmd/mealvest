@@ -68,9 +68,19 @@ function Hero({ location, onLocationChange }: {
   const logoRef = React.useRef<HTMLImageElement>(null);
   useEffect(() => {
     let active = true;
-    loadPublicHotels().then((hotels) => { if (active) setFeaturedHotel(pickFeatured(hotels, 1)[0] || null); }).catch(() => {});
+    loadPublicHotels().then((hotels) => {
+      if (!active) return;
+      if (location?.lat != null && location.lng != null) {
+        const located = hotels.filter((hotel) => hotel.latitude != null && hotel.longitude != null);
+        located.sort((a, b) =>
+          haversineKm(location.lat as number, location.lng as number, a.latitude as number, a.longitude as number) -
+          haversineKm(location.lat as number, location.lng as number, b.latitude as number, b.longitude as number)
+        );
+        setFeaturedHotel(located[0] || pickFeatured(hotels, 1)[0] || null);
+      } else setFeaturedHotel(pickFeatured(hotels, 1)[0] || null);
+    }).catch(() => {});
     return () => { active = false; };
-  }, []);
+  }, [location]);
   useEffect(() => {
     const logo = logoRef.current;
     const scroller = logo?.closest(".mvp-root") as HTMLElement | null;
