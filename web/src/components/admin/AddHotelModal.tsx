@@ -6,7 +6,7 @@ import { useAuth } from "../../context/AuthContext";
 import { useWindowSize } from "../../hooks/useWindowSize";
 import { createHotel } from "../../services/adminApi";
 import { SettlementInput } from "../../services/authApi";
-import { PAYOUT_FEE_PERCENT, isValidPayoutTime, payoutConfigPayload } from "../../utils/payoutMode";
+import { isValidPayoutTime, payoutConfigPayload } from "../../utils/payoutMode";
 
 // Narrower than ADMIN_MOBILE_BREAKPOINT on purpose — the modal panel
 // itself is capped at 600px wide, so its two-column field rows only
