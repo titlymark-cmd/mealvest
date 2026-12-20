@@ -1,7 +1,6 @@
 import React, { useMemo, useState } from "react";
-import { Bell, Plus, GraduationCap, Wallet, UtensilsCrossed, ChevronRight, Send, X, CheckCircle2, Clock3, TrendingUp, UsersRound, ArrowUpRight, CalendarDays } from "lucide-react";
+import { GraduationCap, Wallet, UtensilsCrossed, ChevronRight, Send, X, CheckCircle2, Clock3, UsersRound, ArrowUpRight, CalendarDays } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
-import logo from "../../assets/mealvest-logo.png";
 import "./familyDashboard.css";
 
 type LinkMode = "child" | "parent";
