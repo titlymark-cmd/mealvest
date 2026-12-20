@@ -324,7 +324,7 @@ export function HotelSignupWizard({ onSwitchToLogin }: { onSwitchToLogin: () => 
             <CalendarClock size={17} color={COLORS.accent} aria-hidden />
             <span>
               Hotel earnings are paid once daily after the minimum eligible balance of KSh {MIN_PAYOUT_KES} is reached.
-              MEALVEST applies a fixed {PAYOUT_FEE_PERCENT}% payout fee to redeemed meal sales; provider transfer fees are separate.
+              MEALVEST applies the current platform payout fee to redeemed meal sales; provider transfer fees are separate.
             </span>
           </div>
           <div style={{ marginTop: 18 }}>
