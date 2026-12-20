@@ -225,8 +225,8 @@ export async function payOrderFromBudget(orderId: string, userId: string) {
  *     an order that was placed before suspension)
  *   - payment status check (must be 'paid')
  *   - double-redemption check (must not already be 'redeemed')
- *   - the fixed 10% payout fee, frozen onto the order at this exact
- *     moment (lib/hotelCommission.ts)
+ *   - the configured payout fee, already snapshotted on the order at creation
+ *     (lib/hotelCommission.ts)
  *   - the state flip, via SELECT...FOR UPDATE so two hotel devices
  *     scanning the same QR in true parallel can't both win.
  */

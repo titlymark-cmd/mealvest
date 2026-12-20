@@ -6,7 +6,7 @@ import { useAuth } from "../../context/AuthContext";
 import { useWindowSize } from "../../hooks/useWindowSize";
 import { createHotel } from "../../services/adminApi";
 import { SettlementInput } from "../../services/authApi";
-import { PAYOUT_FEE_PERCENT, isValidPayoutTime, payoutConfigPayload } from "../../utils/payoutMode";
+import { isValidPayoutTime, payoutConfigPayload } from "../../utils/payoutMode";
 
 // Narrower than ADMIN_MOBILE_BREAKPOINT on purpose — the modal panel
 // itself is capped at 600px wide, so its two-column field rows only
@@ -337,7 +337,7 @@ export function AddHotelModal({ onClose, onCreated }: { onClose: () => void; onC
               <Input value={registrationFee} onChange={(e) => setRegistrationFee(e.target.value)} inputMode="numeric" />
             </Field>
             <Field label="MEALVEST payout fee">
-              <span style={styles.label}>Fixed at {PAYOUT_FEE_PERCENT}% of redeemed meal sales</span>
+              <span style={styles.label}>Current platform-wide rate. Change it under Admin → Account & security.</span>
             </Field>
           </div>
           <span style={styles.sectionLabel}>PAYOUT SCHEDULE</span>

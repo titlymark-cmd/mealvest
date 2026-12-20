@@ -10,7 +10,7 @@ import { Chip } from "../components/ui/Chip";
 import { PrimaryButton } from "../components/PrimaryButton";
 import { Errors, hasErrors, validators } from "../utils/validators";
 import { clearDraft, loadDraft, saveDraft } from "../utils/formDraft";
-import { MIN_PAYOUT_KES, PAYOUT_FEE_PERCENT, PAYOUT_TIMEZONE_LABEL, formatPayoutTime12, isValidPayoutTime, payoutConfigPayload } from "../utils/payoutMode";
+import { MIN_PAYOUT_KES, PAYOUT_TIMEZONE_LABEL, formatPayoutTime12, isValidPayoutTime, payoutConfigPayload } from "../utils/payoutMode";
 
 const DRAFT_KEY = "mealvest_draft_hotel_v1";
 const STEPS = ["Before you start", "Your business", "Owner & contact", "How you get paid", "Payout schedule", "Secure your account", "Review"];
@@ -324,7 +324,7 @@ export function HotelSignupWizard({ onSwitchToLogin }: { onSwitchToLogin: () => 
             <CalendarClock size={17} color={COLORS.accent} aria-hidden />
             <span>
               Hotel earnings are paid once daily after the minimum eligible balance of KSh {MIN_PAYOUT_KES} is reached.
-              MEALVEST applies a fixed {PAYOUT_FEE_PERCENT}% payout fee to redeemed meal sales; provider transfer fees are separate.
+              MEALVEST applies the current platform payout fee to redeemed meal sales; provider transfer fees are separate.
             </span>
           </div>
           <div style={{ marginTop: 18 }}>

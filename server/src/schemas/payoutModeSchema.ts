@@ -2,8 +2,7 @@ import { z } from "zod";
 
 /**
  * Payout-mode configuration shared by hotel registration and the admin
- * payout-settings endpoint. Daily is the only supported mode. The fixed
- * 10% payout fee is not configurable through this schema.
+ * payout-settings endpoint. Daily is the only supported mode. The platform-configurable payout fee is not hotel-configurable through this schema.
  *
  * payoutTime is a wall-clock "HH:MM" (24h) in the business timezone
  * (Africa/Nairobi); seconds are not accepted.

@@ -4,6 +4,7 @@ import {
   PAYOUT_FEE_PERCENT,
   payoutFeeSql,
   splitOrderAmount,
+  splitOrderAmountAtRate,
   isPayoutMode,
   allocateProviderFee,
 } from "../src/lib/hotelCommission";
@@ -56,7 +57,12 @@ describe("fixed hotel payout fee", () => {
     });
   });
 
-  test("the fee is applied once with integer-cent rounding", () => {
+  test("the admin-configured fee is applied to new orders with integer-cent rounding", () => {
+    assert.deepEqual(splitOrderAmountAtRate(100, 12.5), { payoutFeeAmount: 12.5, hotelAmount: 87.5 });
+    assert.deepEqual(splitOrderAmountAtRate(33.33, 7.5), { payoutFeeAmount: 2.5, hotelAmount: 30.83 });
+  });
+
+  test("the default fee is applied once with integer-cent rounding", () => {
     assert.deepEqual(splitOrderAmount(100), { payoutFeeAmount: 10, hotelAmount: 90 });
     const r = splitOrderAmount(33.33);
     assert.deepEqual(r, { payoutFeeAmount: 3.33, hotelAmount: 30 });

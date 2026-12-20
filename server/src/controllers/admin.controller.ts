@@ -11,10 +11,7 @@ import { normalizeKenyanPhone } from "../lib/phone";
 import { pinSchema } from "../schemas/authSchemas";
 import { settlementMethodSchema } from "../schemas/settlementMethodSchema";
 import { payoutConfigSchema, formatPayoutTime } from "../schemas/payoutModeSchema";
-import {
-  PAYOUT_FEE_PERCENT,
-  payoutFeeSql,
-} from "../lib/hotelCommission";
+import { getHotelOrderCommissionPercent } from "../lib/hotelCommission";
 import { imageUrlSchema } from "../schemas/hotelLocationSchema";
 import { cloneDefaultMenuForHotel, DEFAULT_CATEGORY_SLUGS, initializeEmptyHotelMenu } from "../services/defaultMenuService";
 
@@ -61,14 +58,14 @@ export async function getAdminOverview(_req: AuthedRequest, res: Response, next:
 // (POST /api/auth/register/hotel, authService.registerHotel). Unlike
 // self-registration (which starts pending_verification and gets
 // assigned a commercial plan), an admin-created hotel goes live
-// immediately with commercial terms (registration fee, fixed payout fee)
+// immediately with commercial terms (registration fee and current platform payout fee)
 // and a login username the admin sets directly — real fields the
 // public flow has no equivalent for. Everything else (business type,
 // PIN, settlement method) reuses the exact same shared schemas as the
 // public flow so the two forms collect the same real data.
 // -----------------------------------------------------------------
-/** Columns every admin hotel read returns for the fixed payout-fee policy. */
-const HOTEL_PAYOUT_COLUMNS = `${payoutFeeSql()}::numeric(5,2) AS payout_fee_percent,
+/** Current platform-wide hotel payout fee; existing orders keep their frozen rate. */
+const HOTEL_PAYOUT_COLUMNS = `COALESCE((SELECT value::numeric FROM platform_settings WHERE key = 'hotel_order_commission_percent'), 10::numeric)::numeric(5,2) AS payout_fee_percent,
               payout_mode, to_char(payout_time, 'HH24:MI') AS payout_time`;
 
 const createHotelSchema = z.object({
@@ -96,8 +93,8 @@ const createHotelSchema = z.object({
 });
 
 /**
- * The payout fee is fixed by MEALVEST policy and is not configurable
- * through hotel registration.
+ * The platform payout fee is managed centrally by MEALVEST administrators and is not
+ * configurable by individual hotels during registration.
  */
 export async function createHotel(req: AuthedRequest, res: Response, next: NextFunction) {
   const client = await pool.connect();
@@ -168,7 +165,7 @@ export async function createHotel(req: AuthedRequest, res: Response, next: NextF
 
     // Never echo the password hash back, even to the admin who just set it.
     delete hotel.payment_details_raw;
-    hotel.payout_fee_percent = PAYOUT_FEE_PERCENT;
+    hotel.payout_fee_percent = await getHotelOrderCommissionPercent(pool);
     delete hotel.commission_percent;
     delete hotel.commission_override_percent;
     hotel.payout_time = formatPayoutTime(hotel.payout_time);

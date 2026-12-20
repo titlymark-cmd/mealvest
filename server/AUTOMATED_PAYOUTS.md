@@ -4,9 +4,9 @@
 
 - Hotels are paid once per day at their configured wall-clock time in the business timezone (`Africa/Nairobi` by default).
 - The minimum accumulated net balance is KSh 40 (or the active provider's higher minimum). A balance below the minimum remains unpaid and carries forward.
-- New redeemed orders use a fixed 10% MEALVEST payout fee, calculated per order in integer cents. Provider transfer fees are separate.
+- New orders use the current admin-configured MEALVEST payout fee, snapshotted per order and calculated in integer cents. Provider transfer fees are separate.
 - Payout records expose gross, fee, and net amounts. Migration 052 preserves existing order and payout amounts; it does not recalculate historical settlements. Existing redeemed orders retain their previously frozen fee/net split.
-- Each payout keeps the order's frozen 90/10 split intact. Cyzora sends only whole KSh; the exact sub-shilling remainder is recorded as payout carry and added to the next payable balance. Cyzora's payout `amount` is the amount received by the destination; its fee is charged separately to the configured API payout wallet. Provider fees never reduce the hotel's amount or block a payout because they exceed Mealvest's commission.
+- Each payout keeps the order's frozen commission split intact. Cyzora sends only whole KSh; the exact sub-shilling remainder is recorded as payout carry and added to the next payable balance. Cyzora's payout `amount` is the amount received by the destination; its fee is charged separately to the configured API payout wallet. Provider fees never reduce the hotel's amount or block a payout because they exceed Mealvest's commission.
 - Only a fee returned by a Cyzora payout response or signed `payout.paid` event is recorded as actual. Fee previews are estimates and are not written to payout accounting. Missing actual fees remain `unknown`, and the admin net and totals indicate when that prevents a complete total.
 - Mealvest net for a payout is `payout_fee_amount - provider_fee_amount` and may be negative. `provider_fee_shortfall_amount` records the confirmed fee above Mealvest's commission. Neither value changes the hotel's payout amount.
 - Hotel administrators can edit the daily payout time, but cannot select another schedule or change the fee.

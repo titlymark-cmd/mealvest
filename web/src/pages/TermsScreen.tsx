@@ -133,7 +133,7 @@ function TermsOfUse() {
       <H>5. Hotel partners</H>
       <L
         items={[
-          "Hotel partners agree to serve MEALVEST meal-pass holders at the listed prices. A fixed 10% MEALVEST payout fee is deducted once from each redeemed meal; the gross amount, fee, and hotel net are shown in the partner dashboard.",
+          "Hotel partners agree to serve MEALVEST meal-pass holders at the listed prices. The current MEALVEST platform payout fee is deducted once from each redeemed meal; the gross amount, fee, and hotel net are shown in the partner dashboard. The applicable rate is recorded on each order and later changes do not alter existing orders or payouts.",
           "Hotel earnings after the payout fee are settled once daily to the verified settlement method the hotel registered (M-Pesa till, paybill, Pochi la Biashara, Send Money or bank). Payment-provider transfer fees are accounted for separately.",
           "MEALVEST may suspend a hotel that fails to honour meal passes or breaches these terms.",
         ]}
@@ -188,7 +188,7 @@ function PaymentsPolicy() {
       <H>4. Hotel payouts and payout fee</H>
       <L
         items={[
-          "MEALVEST pays hotel partners daily. The payout fee is fixed at 10% of redeemed meal sales and is deducted once; each payout shows gross earnings, the payout fee, and the net amount sent. Payment-provider transfer fees are separate and are not included in the 10% payout fee.",
+          "MEALVEST pays hotel partners daily. The current platform-configured payout fee is deducted once from redeemed meal sales; each payout shows gross earnings, the payout fee, and the net amount sent. Payment-provider transfer fees are separate and are not included in the MEALVEST payout fee.",
           "Payout references, gross/fee/net breakdowns, and statuses are visible to the hotel in its dashboard.",
         ]}
       />
