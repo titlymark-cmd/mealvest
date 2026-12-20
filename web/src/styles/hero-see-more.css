@@ -1,0 +1,88 @@
+/* MealVest hero "See more" control — visual treatment based on the supplied reference. */
+.mvp-root-landing .mvp-hero-description .mvp-hero-see-more {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(18px, 3vw, 30px);
+  min-height: 66px;
+  min-width: 248px;
+  padding: 7px 8px 7px 28px;
+  border: 1px solid rgba(255, 139, 62, .92);
+  border-radius: 999px;
+  color: #FFF1DF;
+  background: linear-gradient(105deg, rgba(255, 113, 25, .09), rgba(255, 76, 12, .025));
+  box-shadow:
+    0 0 9px rgba(255, 112, 27, .22),
+    0 0 24px rgba(255, 89, 14, .15),
+    inset 0 0 18px rgba(255, 111, 25, .045);
+  font-size: clamp(17px, 2vw, 21px);
+  font-weight: 650;
+  letter-spacing: -.025em;
+  cursor: pointer;
+  isolation: isolate;
+  transition: border-color .25s ease, box-shadow .25s ease, background .25s ease, transform .25s ease;
+  animation: mvp-see-more-glow 3s ease-in-out infinite;
+}
+.mvp-root-landing .mvp-hero-description .mvp-hero-see-more > span {
+  line-height: 1;
+}
+.mvp-root-landing .mvp-hero-description .mvp-hero-see-more svg {
+  box-sizing: content-box;
+  flex: 0 0 25px;
+  width: 25px;
+  height: 25px;
+  padding: 13px;
+  border: 1px solid rgba(255, 207, 160, .32);
+  border-radius: 50%;
+  color: #FFF1DF;
+  background: linear-gradient(145deg, #FF941F 0%, #FF650D 58%, #E94A08 100%);
+  box-shadow: 0 0 18px rgba(255, 104, 12, .38), inset 0 1px 1px rgba(255,255,255,.28);
+  transform: rotate(90deg);
+  animation: mvp-see-more-arrow 2s ease-in-out infinite;
+  transition: transform .35s ease, box-shadow .25s ease;
+}
+.mvp-root-landing .mvp-hero-description.is-expanded .mvp-hero-see-more svg {
+  transform: rotate(-90deg);
+  animation: none;
+}
+.mvp-root-landing .mvp-hero-description .mvp-hero-see-more:hover {
+  border-color: #FFB16D;
+  background: linear-gradient(105deg, rgba(255, 113, 25, .16), rgba(255, 76, 12, .055));
+  box-shadow: 0 0 14px rgba(255, 112, 27, .3), 0 0 34px rgba(255, 89, 14, .2), inset 0 0 18px rgba(255, 111, 25, .07);
+  transform: translateY(-1px);
+}
+.mvp-root-landing .mvp-hero-description .mvp-hero-see-more:hover svg {
+  box-shadow: 0 0 24px rgba(255, 104, 12, .58), inset 0 1px 1px rgba(255,255,255,.3);
+}
+.mvp-root-landing .mvp-hero-description .mvp-hero-see-more:focus-visible {
+  outline: 2px solid #FFD0A5;
+  outline-offset: 5px;
+}
+@keyframes mvp-see-more-glow {
+  0%, 100% { box-shadow: 0 0 9px rgba(255,112,27,.18), 0 0 22px rgba(255,89,14,.12), inset 0 0 18px rgba(255,111,25,.04); }
+  50% { box-shadow: 0 0 13px rgba(255,112,27,.3), 0 0 30px rgba(255,89,14,.2), inset 0 0 20px rgba(255,111,25,.07); }
+}
+@keyframes mvp-see-more-arrow {
+  0%, 100% { transform: rotate(90deg) translateX(0); }
+  50% { transform: rotate(90deg) translateX(3px); }
+}
+@media (max-width: 480px) {
+  .mvp-root-landing .mvp-hero-description .mvp-hero-see-more {
+    min-width: 220px;
+    min-height: 58px;
+    gap: 18px;
+    padding: 6px 7px 6px 23px;
+    font-size: 17px;
+  }
+  .mvp-root-landing .mvp-hero-description .mvp-hero-see-more svg {
+    flex-basis: 21px;
+    width: 21px;
+    height: 21px;
+    padding: 11px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mvp-root-landing .mvp-hero-description .mvp-hero-see-more,
+  .mvp-root-landing .mvp-hero-description .mvp-hero-see-more svg { animation: none; transition: none; }
+}
