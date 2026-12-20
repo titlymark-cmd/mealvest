@@ -13,6 +13,7 @@ export function LandingBottomNav() {
   const active = pathname === "/" ? 0 : pathname.startsWith("/hotels") ? 1 : 2;
   const navRef = useRef<HTMLElement>(null);
   const pathRef = useRef<SVGPathElement>(null);
+  const svgRef = useRef<SVGSVGElement>(null);
   const circleRef = useRef<HTMLSpanElement>(null);
   const position = useRef(0);
   const initialized = useRef(false);
@@ -25,6 +26,7 @@ export function LandingBottomNav() {
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const draw = () => {
       const width = navEl.clientWidth;
+      svgRef.current?.setAttribute("viewBox", `0 0 ${width} 72`);
       const target = width * (active + 0.5) / 3;
       if (!initialized.current) { position.current = target; initialized.current = true; }
       if (reduced) { position.current = target; velocity.current = 0; }
@@ -61,7 +63,7 @@ export function LandingBottomNav() {
 
   return (
     <nav ref={navRef} className="mv-liquid-nav" aria-label="Main navigation">
-      <svg className="mv-liquid-nav-bg" viewBox="0 0 360 72" preserveAspectRatio="none" aria-hidden="true"><path ref={pathRef} d="M24 0H336Q360 0 360 24V48Q360 72 336 72H24Q0 72 0 48V24Q0 0 24 0Z"/></svg>
+      <svg ref={svgRef} className="mv-liquid-nav-bg" viewBox="0 0 360 72" preserveAspectRatio="none" aria-hidden="true"><path ref={pathRef} d="M24 0H336Q360 0 360 24V48Q360 72 336 72H24Q0 72 0 48V24Q0 0 24 0Z"/></svg>
       <span ref={circleRef} className="mv-liquid-nav-active" aria-hidden="true">{React.createElement(ITEMS[active].Icon, { size: 23, strokeWidth: 2.4 })}</span>
       {ITEMS.map(({to,label,Icon},index) => (
         <NavLink key={to} to={to} end={to === "/"} aria-label={label} aria-current={active === index ? "page" : undefined} className={active === index ? "is-active" : ""}>
