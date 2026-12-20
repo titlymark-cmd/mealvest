@@ -14,7 +14,7 @@ import { GoogleSignInButton } from "../components/GoogleSignInButton";
  * same errors, same PIN second step handled by RootGate); only the
  * presentation was rebuilt.
  */
-export function LoginFormContent({ onSwitchToRegister }: { onSwitchToRegister: (role: "student" | "hotel") => void }) {
+export function LoginFormContent({ onSwitchToRegister }: { onSwitchToRegister: (role: "student" | "hotel" | "parent") => void }) {
   const navigate = useNavigate();
   const { loginWithPassword, loginWithGoogle } = useAuth();
   const [identifier, setIdentifier] = useState("");
@@ -86,6 +86,9 @@ export function LoginFormContent({ onSwitchToRegister }: { onSwitchToRegister: (
         <PrimaryButton variant="secondary" type="button" showArrow={false} onPress={() => onSwitchToRegister("student")}>
           New student? Create an account
         </PrimaryButton>
+        <PrimaryButton variant="secondary" type="button" showArrow={false} onPress={() => onSwitchToRegister("parent")}>
+          Parent or guardian? Sign up
+        </PrimaryButton>
       </div>
     </form>
   );
@@ -98,5 +101,5 @@ const styles: Record<string, React.CSSProperties> = {
   or: { textAlign: "center", fontFamily: FONTS.body, fontSize: 12, color: COLORS.textOnDarkMuted, margin: "14px 0 20px" },
   forgot: { alignSelf: "flex-end", minHeight: 44, marginTop: -6, fontFamily: FONTS.bodySemibold, fontWeight: 600, fontSize: 13, color: COLORS.primaryLight },
   error: { margin: "0 0 8px", padding: "12px 14px", borderRadius: RADIUS.sm, backgroundColor: "rgba(229,72,46,0.12)", border: "1px solid rgba(229,72,46,0.5)", color: "#FF9A82", fontFamily: FONTS.bodySemibold, fontWeight: 600, fontSize: 13 },
-  links: { display: "flex", flexDirection: "column", gap: 6, marginTop: 22 },
+  links: { display: "flex", flexDirection: "column", gap: 8, marginTop: 22 },
 };
