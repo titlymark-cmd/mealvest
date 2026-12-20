@@ -32,7 +32,7 @@ export function NearMeBubble({ open, onClose, origin }: Props) {
   const startX = origin ? origin.left + origin.width / 2 : window.innerWidth - 68;
   const startY = origin ? origin.bottom : 82;
   return (
-    <div className={`mv-nearme-portal${popping ? " is-popping" : ""}`} role="presentation" onClick={(event) => { if (event.target === event.currentTarget) dismiss(); }}>
+    <div className={`mv-nearme-portal${popping ? " is-popping" : ""}`} role="dialog" aria-modal="true" aria-label="NearMe coming soon" onClick={(event) => { if (event.target === event.currentTarget) dismiss(); }}>
       <div className="mv-nearme-drop-layer" aria-hidden="true" style={{ "--drop-x": startX + "px", "--drop-y": startY + "px" } as React.CSSProperties}>
         <svg className="mv-nearme-goo" viewBox="0 0 300 360">
           <defs><filter id="mv-juice-goo"><feGaussianBlur in="SourceGraphic" stdDeviation="6" result="blur"/><feColorMatrix in="blur" mode="matrix" values="1 0 0 0 0 0 1 0 0 0 0 0 1 0 0 0 0 0 19 -9" result="goo"/><feComposite in="SourceGraphic" in2="goo" operator="atop"/></filter></defs>
