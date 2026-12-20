@@ -10,7 +10,7 @@ import { Chip } from "../components/ui/Chip";
 import { PrimaryButton } from "../components/PrimaryButton";
 import { Errors, hasErrors, validators } from "../utils/validators";
 import { clearDraft, loadDraft, saveDraft } from "../utils/formDraft";
-import { MIN_PAYOUT_KES, PAYOUT_FEE_PERCENT, PAYOUT_TIMEZONE_LABEL, formatPayoutTime12, isValidPayoutTime, payoutConfigPayload } from "../utils/payoutMode";
+import { MIN_PAYOUT_KES, PAYOUT_TIMEZONE_LABEL, formatPayoutTime12, isValidPayoutTime, payoutConfigPayload } from "../utils/payoutMode";
 
 const DRAFT_KEY = "mealvest_draft_hotel_v1";
 const STEPS = ["Before you start", "Your business", "Owner & contact", "How you get paid", "Payout schedule", "Secure your account", "Review"];
