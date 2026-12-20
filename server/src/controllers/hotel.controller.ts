@@ -73,7 +73,7 @@ async function resolveHotelId(req: AuthedRequest): Promise<string> {
  * revenue, net earnings, and contract/status info — all computed live
  * from `orders`/`hotels`, never hardcoded numbers.
  *
- * The owner dashboard shows gross meal sales, the fixed payout fee, and
+ * The owner dashboard shows gross meal sales, the applicable payout fee, and
  * net hotel earnings together so each settlement can be reconciled.
  * Admins also receive the fixed fee percentage for oversight.
  */
