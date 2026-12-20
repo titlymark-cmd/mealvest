@@ -58,7 +58,7 @@ export async function getAdminOverview(_req: AuthedRequest, res: Response, next:
 // (POST /api/auth/register/hotel, authService.registerHotel). Unlike
 // self-registration (which starts pending_verification and gets
 // assigned a commercial plan), an admin-created hotel goes live
-// immediately with commercial terms (registration fee, fixed payout fee)
+// immediately with commercial terms (registration fee and current platform payout fee)
 // and a login username the admin sets directly — real fields the
 // public flow has no equivalent for. Everything else (business type,
 // PIN, settlement method) reuses the exact same shared schemas as the
@@ -93,8 +93,8 @@ const createHotelSchema = z.object({
 });
 
 /**
- * The payout fee is fixed by MEALVEST policy and is not configurable
- * through hotel registration.
+ * The platform payout fee is managed centrally by MEALVEST administrators and is not
+ * configurable by individual hotels during registration.
  */
 export async function createHotel(req: AuthedRequest, res: Response, next: NextFunction) {
   const client = await pool.connect();
