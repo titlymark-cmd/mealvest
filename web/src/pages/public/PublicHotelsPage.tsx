@@ -1,8 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowRight, Heart, MapPin, Search, SlidersHorizontal, Star, Store, X } from "lucide-react";
-import nearMeLogo from "../../assets/nearme-logo.svg";
 import { PublicShell } from "../../components/public/PublicShell";
+import { NearMeBubble } from "../../components/public/NearMeBubble";
 import logo from "../../assets/mealvest-logo.png";
 import { HotelImage } from "../../components/public/HotelCard";
 import { Hotel } from "../../services/hotelsApi";
@@ -17,7 +17,13 @@ export default function PublicHotelsPage() {
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
   const [filterOpen, setFilterOpen] = useState(false);
-  const [nearMeOpen, setNearMeOpen] = useState(false);
+  const [bubbleOpen, setBubbleOpen] = useState(false);
+  const nearMeButtonRef = React.useRef<HTMLButtonElement>(null);
+  const [bubbleOrigin, setBubbleOrigin] = useState<DOMRect | null>(null);
+  const openNearMeBubble = () => {
+    setBubbleOrigin(nearMeButtonRef.current?.getBoundingClientRect() || null);
+    setBubbleOpen(true);
+  };
   const [saved, setSaved] = useState<string[]>(() => {
     try { return JSON.parse(localStorage.getItem("mealvest_saved_hotels") || "[]"); } catch { return []; }
   });
@@ -77,7 +83,7 @@ export default function PublicHotelsPage() {
         <section className="mvhotel-hero" aria-labelledby="mvhotel-title">
           <div className="mvhotel-hero-top">
             <div className="mvhotel-kicker">MEALVEST · HOTEL DISCOVERY</div>
-            <button type="button" className="mvhotel-location" onClick={() => setNearMeOpen(true)} aria-haspopup="dialog" aria-expanded={nearMeOpen} aria-label="NearMe coming soon"><MapPin size={16} /><span>NearMe</span><span className="mvhotel-coming-soon">Soon</span></button>
+            <button ref={nearMeButtonRef} type="button" className="mvhotel-location" onClick={openNearMeBubble} aria-haspopup="dialog" aria-expanded={bubbleOpen} aria-label="NearMe coming soon"><MapPin size={16} /><span>NearMe</span><span className="mvhotel-coming-soon">Soon</span></button>
           </div>
           <div className="mvhotel-watermark" aria-hidden="true"><img src={logo} alt="" /></div>
           <h1 id="mvhotel-title" className="mvhotel-title"><span>Where you</span><em>can eat.</em></h1>
@@ -109,7 +115,7 @@ export default function PublicHotelsPage() {
 
         {error && <div className="mvhotel-state" role="alert"><Store size={30} /><h2>We couldn’t load the hotels</h2><p>Check your connection and try again.</p><button type="button" onClick={() => load(true)}>Try again <ArrowRight size={16} /></button></div>}
 
-        {hotels && hotels.length === 0 && <div className="mvhotel-state"><Store size={30} /><h2>No hotels here yet</h2><p>Participating hotels will appear here as they join MealVest.</p><button type="button" onClick={() => setNearMeOpen(true)}>NearMe <ArrowRight size={16} /></button></div>}
+        {hotels && hotels.length === 0 && <div className="mvhotel-state"><Store size={30} /><h2>No hotels here yet</h2><p>Participating hotels will appear here as they join MealVest.</p><button type="button" onClick={openNearMeBubble}>NearMe <ArrowRight size={16} /></button></div>}
 
         {hotels && hotels.length > 0 && shown.length === 0 && <div className="mvhotel-state"><Search size={30} /><h2>No hotels match your search</h2><p>Try another hotel name or area.</p><button type="button" onClick={() => { setQuery(""); setFilter("all"); }}>Clear filters <ArrowRight size={16} /></button></div>}
 
@@ -138,17 +144,7 @@ export default function PublicHotelsPage() {
             </article>;
           })}
         </div>}
-        {nearMeOpen && <div className="mvhotel-nearme-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setNearMeOpen(false); }}>
-          <section className="mvhotel-nearme-dialog" role="dialog" aria-modal="true" aria-labelledby="mvhotel-nearme-title">
-            <button type="button" className="mvhotel-nearme-close" onClick={() => setNearMeOpen(false)} aria-label="Close NearMe announcement"><X size={18} /></button>
-            <img className="mvhotel-nearme-brand" src={nearMeLogo} alt="Near Me" />
-            <span className="mvhotel-nearme-eyebrow">A NEW WAY TO DISCOVER</span>
-            <h2 id="mvhotel-nearme-title">Your next meal, closer.</h2>
-            <p>NearMe is coming soon to MealVest. You’ll be able to explore hotels on Google Maps, discover nearby meal partners and use location-powered discovery.</p>
-            <span className="mvhotel-nearme-pill"><span /> Coming soon</span>
-            <button type="button" className="mvhotel-nearme-action" onClick={() => setNearMeOpen(false)}>Got it</button>
-          </section>
-        </div>}
+        <NearMeBubble open={bubbleOpen} onClose={() => setBubbleOpen(false)} origin={bubbleOrigin} />
       </div>
     </PublicShell>
   );
