@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, NavLink } from "react-router-dom";
 import {
   ArrowRight, Building2, CalendarCheck, GraduationCap, PiggyBank, QrCode, RefreshCw, ScanLine, Store, TrendingUp,
-  UtensilsCrossed, Wallet, ClipboardList, ShieldCheck, Users, MapPin, Navigation, ChevronDown, LocateFixed, House, User,
+  UtensilsCrossed, Wallet, ClipboardList, ShieldCheck, Users, MapPin, ChevronDown, LocateFixed, House, User,
 } from "lucide-react";
 import { PublicShell } from "../../components/public/PublicShell";
 import { HeroPhoto } from "../../components/public/HeroPhoto";
@@ -111,10 +111,12 @@ function Hero({ location, onLocationChange }: {
       saveLocation({ lat, lng, town, county, accuracy: Math.round(accuracy), ts: Date.now() });
     }, (error) => {
       setLocating(false);
-      setLocationError(error.code === error.PERMISSION_DENIED ? "denied" : error.code === error.TIMEOUT ? "timeout" : "unavailable");
+      const reason = error.code === error.PERMISSION_DENIED ? "denied" : error.code === error.TIMEOUT ? "timeout" : "unavailable";
+      setLocationError(reason);
+      if (reason === "denied" || reason === "unavailable") setManualOpen(true);
     }, { enableHighAccuracy: true, timeout: 10000, maximumAge: 300000 });
   };
-  const townLabel = location ? location.town + ", KE" : locationError === "denied" ? "Choose town" : "Set location";
+  const townLabel = locating ? "Locating..." : location ? location.town + ", KE" : locationError === "denied" ? "Choose town" : "Set location";
   const distance = location?.lat != null && location.lng != null && featuredHotel?.latitude != null && featuredHotel?.longitude != null
     ? haversineKm(location.lat, location.lng, featuredHotel.latitude, featuredHotel.longitude) : null;
   return (
@@ -179,7 +181,7 @@ function Hero({ location, onLocationChange }: {
                 {item.town}<small>{item.county} County</small>
               </button>
             ))}</div>}
-            {location && <div className="mvp-location-success">✓ Detected: <strong>{location.town}, {location.county}</strong>{location.accuracy != null ? " · Accurate to " + location.accuracy + "m" : " · Town selected"} <b>GPS</b></div>}
+            {location && <div className="mvp-location-success">✓ Detected: <strong>{location.town}, {location.county}</strong>{location.accuracy != null ? " · Accurate to " + location.accuracy + "m" : " · Town selected"} <b>{location.lat != null ? "GPS" : "MANUAL"}</b></div>}
             {locationError && <div className="mvp-location-error" role="alert">
               {locationError === "denied" ? "Location permission was denied. Choose a town manually." : locationError === "timeout" ? "Location timed out. Please try again." : "Location is unavailable. You can choose a town manually."}
               {locationError === "timeout" && <button type="button" onClick={locateMe}>Retry</button>}
