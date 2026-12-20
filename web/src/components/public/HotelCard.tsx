@@ -1,18 +1,35 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowRight, MapPin } from "lucide-react";
 import { Hotel, MenuItem } from "../../services/hotelsApi";
 import { formatKsh } from "../shared/format";
 import { RatingBadge } from "../student/HotelReviews";
 
-/** Hotel photo with a consistent fallback (initial on a peach tile) for missing OR failing images. */
+const DEFAULT_HOTEL_IMAGE = "/hotel-default(1).webp";
+
+/** Keep each hotel's own photo when available; use the shared restaurant photo as the fallback. */
 export function HotelImage({ hotel, eager }: { hotel: Pick<Hotel, "name" | "image_url">; eager?: boolean }) {
-  const [failed, setFailed] = useState(false);
-  const showImg = Boolean(hotel.image_url) && !failed;
+  const [imageSrc, setImageSrc] = useState<string | null>(hotel.image_url || DEFAULT_HOTEL_IMAGE);
+
+  useEffect(() => {
+    setImageSrc(hotel.image_url || DEFAULT_HOTEL_IMAGE);
+  }, [hotel.image_url]);
+
   return (
     <div className="mvp-himg">
-      {showImg ? (
-        <img src={hotel.image_url as string} alt="" loading={eager ? "eager" : "lazy"} onError={() => setFailed(true)} />
+      {imageSrc ? (
+        <img
+          src={imageSrc}
+          alt=""
+          loading={eager ? "eager" : "lazy"}
+          onError={() => {
+            if (imageSrc !== DEFAULT_HOTEL_IMAGE) {
+              setImageSrc(DEFAULT_HOTEL_IMAGE);
+            } else {
+              setImageSrc(null);
+            }
+          }}
+        />
       ) : (
         <div className="mvp-himg-fallback" aria-hidden>
           <b>{hotel.name.trim().charAt(0).toUpperCase() || "H"}</b>
