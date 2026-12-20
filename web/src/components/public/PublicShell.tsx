@@ -1,9 +1,10 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useRef } from "react";
 import { Link, NavLink, useLocation } from "react-router-dom";
-import { Building2, House, LogIn, Store, User, UserPlus, FileText } from "lucide-react";
+import { Building2, House, Store } from "lucide-react";
 import logo from "../../assets/mealvest-logo.png";
 import { FONTS } from "../../styles/theme";
 import { PublicFooter } from "./PublicFooter";
+import { LandingBottomNav } from "./LandingBottomNav";
 import "../../styles/public.css";
 
 /**
@@ -48,7 +49,7 @@ export function PublicShell({ children }: { children: React.ReactNode }) {
       </main>
       <PublicFooter />
       <div className="mvp-bottom-clear" aria-hidden />
-      {pathname !== "/" && <PublicBottomNav />}
+      {pathname !== "/" && <LandingBottomNav />}
     </div>
   );
 }
@@ -91,118 +92,3 @@ function PublicTopBar() {
   );
 }
 
-/**
- * Phone navigation: the same floating pill as the student app. Two route
- * slots (Home, Hotels) plus an "Account" slot that opens a compact sheet with
- * Login / Sign Up / Register a Hotel, so the pill stays uncrowded. The thumb
- * position is derived from the URL (right after refresh, deep links and
- * back/forward) and moves to the Account slot while its sheet is open.
- */
-let lastThumbIndex: number | null = null;
-
-function PublicBottomNav() {
-  const { pathname } = useLocation();
-  const [open, setOpen] = useState(false);
-  const trigger = useRef<HTMLButtonElement>(null);
-  const sheet = useRef<HTMLDivElement>(null);
-
-  const routeIndex = pathname.startsWith("/hotels") ? 1 : 0;
-  const index = open ? 2 : routeIndex;
-
-  // Every public page mounts its own copy of this pill, so on Home <-> Hotels the thumb
-  // element is brand new and would just appear in place. Start it where the previous
-  // copy left it, then move it on the next frames so the slide transition plays.
-  const [thumbIndex, setThumbIndex] = useState<number>(lastThumbIndex ?? index);
-  useEffect(() => {
-    lastThumbIndex = index;
-    let id2 = 0;
-    const id1 = requestAnimationFrame(() => {
-      id2 = requestAnimationFrame(() => setThumbIndex(index));
-    });
-    return () => {
-      cancelAnimationFrame(id1);
-      cancelAnimationFrame(id2);
-    };
-  }, [index]);
-
-  useEffect(() => setOpen(false), [pathname]);
-
-  useEffect(() => {
-    if (!open) return;
-    sheet.current?.querySelector<HTMLElement>("a")?.focus();
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        setOpen(false);
-        trigger.current?.focus();
-      }
-    };
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [open]);
-
-  return (
-    <>
-      {open && (
-        <>
-          <div className="mvp-sheet-backdrop" onClick={() => setOpen(false)} aria-hidden />
-          <div className="mvp-sheet" id="mvp-account-sheet" ref={sheet} role="dialog" aria-label="Account and hotel registration">
-            <Link to="/register/student" className="is-primary">
-              <UserPlus size={20} aria-hidden />
-              <span>
-                Sign Up
-                <small>Create a student account</small>
-              </span>
-            </Link>
-            <Link to="/login">
-              <LogIn size={20} aria-hidden />
-              <span>
-                Login
-                <small>Already have an account</small>
-              </span>
-            </Link>
-            <Link to="/register/hotel">
-              <Building2 size={20} aria-hidden />
-              <span>
-                Register a Hotel
-                <small>Join the MEALVEST network</small>
-              </span>
-            </Link>
-            <Link to="/terms">
-              <FileText size={20} aria-hidden />
-              <span>Terms &amp; privacy</span>
-            </Link>
-          </div>
-        </>
-      )}
-      <nav
-        className="mv-bottomnav"
-        aria-label="Main"
-        data-sheet-open={open}
-        style={{ ["--mv-nav-count" as string]: 3, ["--mv-nav-index" as string]: thumbIndex } as React.CSSProperties}
-      >
-        <span className="mv-bottomnav-thumb" aria-hidden />
-        <NavLink to="/" end aria-label="Home" onClick={() => setOpen(false)}>
-          <House size={20} aria-hidden />
-          <span>Home</span>
-        </NavLink>
-        <NavLink to="/hotels" aria-label="Hotels" onClick={() => setOpen(false)}>
-          <Store size={20} aria-hidden />
-          <span>Hotels</span>
-        </NavLink>
-        <button
-          ref={trigger}
-          type="button"
-          className="mvp-navbtn"
-          aria-expanded={open}
-          aria-controls="mvp-account-sheet"
-          aria-haspopup="dialog"
-          aria-label="Account and hotel registration"
-          onClick={() => setOpen((v) => !v)}
-        >
-          <User size={20} aria-hidden />
-          <span>Account</span>
-        </button>
-      </nav>
-    </>
-  );
-}
