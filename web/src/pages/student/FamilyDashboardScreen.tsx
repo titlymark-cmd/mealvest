@@ -222,11 +222,6 @@ export default function FamilyDashboardScreen() {
         </section>
       </main>
 
-      <nav className="family-bottom-shortcut" aria-label="Family dashboard shortcut">
-        <span className="family-shortcut-active"><UsersRound size={18} /> Family</span>
-        <span>Family wallet preview</span>
-      </nav>
-
       {modal && (
         <div className="family-modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) closeModal(); }}>
           <section className="family-modal" role="dialog" aria-modal="true" aria-labelledby="family-modal-title">
