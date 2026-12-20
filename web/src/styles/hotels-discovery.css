@@ -21,7 +21,7 @@
 .mvhotel-search input{width:100%;min-width:0;border:0;outline:0;color:var(--h-cream);background:transparent;font:inherit;font-size:14px}
 .mvhotel-search input::placeholder{color:rgba(201,184,168,.72)}
 .mvhotel-search button{display:grid;place-items:center;width:30px;height:30px;flex:none;border-radius:50%;color:var(--h-muted);background:rgba(255,255,255,.07)}
-.mvhotel-filter-icon{display:grid;place-items:center;width:40px;height:40px;flex:none;border:1px solid var(--h-border);border-radius:50%;color:var(--h-gold);background:rgba(255,255,255,.06)}
+.mvhotel-filter-icon{display:grid;place-items:center;width:40px;height:40px;flex:none;border:1px solid var(--h-border);border-radius:50%;color:var(--h-gold);background:rgba(255,255,255,.06);cursor:pointer;transition:background .2s,transform .2s}.mvhotel-filter-icon.is-open{background:rgba(255,122,26,.18);transform:rotate(12deg)}.mvhotel-filter-popover{display:flex;justify-content:flex-end;gap:8px;margin:10px 3px 0;animation:mvnearme-rise .2s ease}.mvhotel-filter-popover button{min-height:36px;padding:0 13px;border:1px solid rgba(255,255,255,.1);border-radius:999px;color:var(--h-muted);background:#241209;font-size:11px;font-weight:750}.mvhotel-filter-popover button.active{color:#1B0D06;background:linear-gradient(120deg,#FF8A3D,#FF7A1A)}
 .mvhotel-sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 .mvhotel-chips{display:flex;gap:9px;overflow-x:auto;padding:15px 0 8px;scrollbar-width:none;-ms-overflow-style:none}
 .mvhotel-chips::-webkit-scrollbar{display:none}
@@ -75,3 +75,20 @@
 @media(hover:hover){.mvhotel-card:hover .mvhotel-photo img{transform:scale(1.03)}.mvhotel-view:hover{filter:brightness(1.08)}}
 @media(min-width:768px){.mvhotel-page{padding-top:28px}.mvhotel-hero,.mvhotel-controls,.mvhotel-list,.mvhotel-state{width:min(100% - 64px,1040px)}.mvhotel-title{font-size:clamp(56px,6vw,76px);margin-top:52px}.mvhotel-subtitle{font-size:15px}.mvhotel-list{grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}.mvhotel-card{margin:0}.mvhotel-photo{height:200px}.mvhotel-card-body{padding:19px}.mvhotel-watermark{right:0;top:20px;width:min(42vw,460px)}.mvhotel-controls{padding-top:18px}}
 @media(prefers-reduced-motion:reduce){.mvhotel-reveal,.mvhotel-photo .mvp-himg img,.mvhotel-heart{transition:none}.mvhotel-reveal{opacity:1;transform:none}.mvhotel-skeleton>div,.mvhotel-skeleton i{animation:none}}
+
+/* NearMe feature announcement */
+.mvhotel-coming-soon{padding:4px 7px;border:1px solid rgba(255,176,32,.24);border-radius:999px;color:var(--h-gold);background:rgba(255,176,32,.08);font-size:8px;font-weight:900;letter-spacing:.5px;text-transform:uppercase}
+.mvhotel-nearme-backdrop{position:fixed;z-index:1000;inset:0;display:grid;place-items:center;padding:22px;background:rgba(9,5,3,.72);backdrop-filter:blur(12px);animation:mvnearme-fade .22s ease}
+.mvhotel-nearme-dialog{position:relative;width:min(100%,390px);padding:30px 25px 24px;border:1px solid rgba(255,176,32,.24);border-radius:28px;color:var(--h-cream);background:radial-gradient(circle at 50% 0,rgba(255,122,26,.16),transparent 48%),linear-gradient(145deg,#2C170D,#170C07);box-shadow:0 28px 90px rgba(0,0,0,.5);text-align:center;animation:mvnearme-rise .32s cubic-bezier(.2,.75,.2,1)}
+.mvhotel-nearme-close{position:absolute;top:13px;right:13px;display:grid;place-items:center;width:34px;height:34px;border:1px solid var(--h-border);border-radius:50%;color:var(--h-muted);background:rgba(255,255,255,.06)}
+.mvhotel-nearme-brand{display:block;width:min(100%,260px);height:auto;margin:0 auto 22px;border-radius:18px;filter:drop-shadow(0 12px 24px rgba(232,117,32,.12))}
+.mvhotel-nearme-eyebrow{color:#E9A66E;font-size:9px;font-weight:900;letter-spacing:2px}
+.mvhotel-nearme-dialog h2{margin:10px 0;color:var(--h-cream);font-size:27px;letter-spacing:-1.2px}
+.mvhotel-nearme-dialog p{margin:0;color:var(--h-muted);font-size:13px;line-height:1.7}
+.mvhotel-nearme-pill{display:inline-flex;align-items:center;gap:8px;margin-top:20px;padding:8px 13px;border:1px solid rgba(255,176,32,.22);border-radius:999px;color:#FFD39A;background:rgba(255,176,32,.08);font-size:10px;font-weight:850}
+.mvhotel-nearme-pill>span{width:7px;height:7px;border-radius:50%;background:var(--h-orange);box-shadow:0 0 10px var(--h-orange);animation:mvnearme-pulse 1.7s ease-in-out infinite}
+.mvhotel-nearme-action{width:100%;min-height:46px;margin-top:22px;border-radius:999px;color:#1B0D06;background:linear-gradient(120deg,#FFB020,#FF7A1A);font-size:12px;font-weight:900}
+@keyframes mvnearme-fade{from{opacity:0}to{opacity:1}}
+@keyframes mvnearme-rise{from{opacity:0;transform:translateY(14px) scale(.97)}to{opacity:1;transform:translateY(0) scale(1)}}
+@keyframes mvnearme-pulse{50%{opacity:.45;transform:scale(.8)}}
+@media(prefers-reduced-motion:reduce){.mvhotel-nearme-backdrop,.mvhotel-nearme-dialog,.mvhotel-nearme-pill>span{animation:none}}
