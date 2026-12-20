@@ -1,4 +1,4 @@
-@import url("https://fonts.googleapis.com/css2?family=Alex+Brush&family=Anton&family=Playfair+Display:wght@500&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=Alex+Brush&family=Anton&family=Bodoni+Moda:ital,opsz,wght@1,6..96,400&family=Playfair+Display:wght@500&display=swap");
 
 /* ============================================================
    MEALVEST — public site (landing, hotels, hotel detail)
@@ -2152,18 +2152,90 @@
 }
 .mvp-root-landing .already-planned {
   display: block;
-  font-family: "Alex Brush", cursive;
-  font-size: clamp(3rem, 14vw, 5rem);
+  min-height: 1.12em;
+  margin-top: 0.10em;
   color: #FF7A00;
-  margin-top: -0.45em;
-  transform: rotate(-2deg);
+  font-family: "Bodoni Moda", "Didot", "Bodoni MT", serif;
+  font-size: clamp(2.65rem, 12.2vw, 4.8rem);
+  font-style: italic;
+  font-weight: 400;
+  letter-spacing: -0.055em;
+  line-height: 1.08;
+  white-space: nowrap;
+  transform: none;
+}
+.mvp-root-landing .typewriter-caret {
+  display: inline-block;
+  width: 2px;
+  height: 0.78em;
+  margin-left: 0.06em;
+  vertical-align: -0.02em;
+  background: currentColor;
+  animation: mvp-typewriter-blink 0.85s steps(2, start) infinite;
+}
+@keyframes mvp-typewriter-blink {
+  to { visibility: hidden; }
+}
+.mvp-root-landing .mvp-hero-description {
+  max-width: 680px;
+}
+.mvp-root-landing .mvp-hero-description .mvp-hero-lead {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  margin: 18px 0 8px;
+  color: var(--muted);
+  font-size: 16px;
+  line-height: 1.6;
+}
+.mvp-root-landing .mvp-hero-description.is-expanded .mvp-hero-lead {
+  display: block;
+  overflow: visible;
+  -webkit-line-clamp: unset;
+}
+.mvp-root-landing .mvp-hero-description .mvp-hero-lead strong {
+  color: var(--cream);
+  font-weight: 750;
+}
+.mvp-root-landing .mvp-hero-see-more {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  padding: 2px 0;
+  border: 0;
+  color: var(--mv-amber, #FFB347);
+  background: transparent;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 750;
+  cursor: pointer;
+}
+.mvp-root-landing .mvp-hero-see-more svg {
+  transition: transform 220ms ease;
+  animation: mvp-see-more-nudge 1.6s ease-in-out infinite;
+}
+.mvp-root-landing .mvp-hero-description.is-expanded .mvp-hero-see-more svg {
+  transform: rotate(-90deg);
+  animation: none;
+}
+@keyframes mvp-see-more-nudge {
+  0%, 100% { transform: translateX(0); }
+  50% { transform: translateX(5px); }
 }
 @media (min-width: 768px) {
   .mvp-root-landing .mealvest-title { align-items: flex-start; text-align: left; }
   .mvp-root-landing .money { font-size: clamp(5.2rem, 10vw, 8.5rem); }
-  .mvp-root-landing .already-planned { font-size: clamp(3rem, 6vw, 5rem); }
+  .mvp-root-landing .already-planned { font-size: clamp(3.1rem, 6vw, 5rem); }
 }
 @media (max-width: 380px) {
   .mvp-root-landing .money { font-size: clamp(4.5rem, 22vw, 5.2rem); }
-  .mvp-root-landing .already-planned { font-size: clamp(2.6rem, 12vw, 3rem); }
+  .mvp-root-landing .already-planned { font-size: clamp(2.25rem, 10.5vw, 2.8rem); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mvp-root-landing .typewriter-caret,
+  .mvp-root-landing .mvp-hero-see-more svg {
+    animation: none;
+  }
 }
