@@ -337,7 +337,7 @@ export function AddHotelModal({ onClose, onCreated }: { onClose: () => void; onC
               <Input value={registrationFee} onChange={(e) => setRegistrationFee(e.target.value)} inputMode="numeric" />
             </Field>
             <Field label="MEALVEST payout fee">
-              <span style={styles.label}>Fixed at {PAYOUT_FEE_PERCENT}% of redeemed meal sales</span>
+              <span style={styles.label}>Current platform-wide rate. Change it under Admin → Account & security.</span>
             </Field>
           </div>
           <span style={styles.sectionLabel}>PAYOUT SCHEDULE</span>
