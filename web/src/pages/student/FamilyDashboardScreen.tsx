@@ -1,6 +1,5 @@
 import React, { useMemo, useState } from "react";
 import { GraduationCap, Wallet, UtensilsCrossed, ChevronRight, Send, X, CheckCircle2, Clock3, UsersRound, ArrowUpRight, CalendarDays } from "lucide-react";
-import { useAuth } from "../../context/AuthContext";
 import "./familyDashboard.css";
 
 type LinkMode = "child" | "parent";
@@ -24,7 +23,6 @@ const meals = [
 const money = (amount: number) => amount.toLocaleString("en-KE");
 
 export default function FamilyDashboardScreen() {
-  const { user } = useAuth();
   const [modal, setModal] = useState<"link" | "topup" | null>(null);
   const [linkMode, setLinkMode] = useState<LinkMode>("child");
   const [contact, setContact] = useState("");
@@ -36,7 +34,6 @@ export default function FamilyDashboardScreen() {
   const [dailyLimit, setDailyLimit] = useState(300);
   const [notice, setNotice] = useState("");
 
-  const name = user?.fullName?.trim().split(/\\s+/)[0] || "Mama Brian";
   const average = useMemo(() => Math.round(1280 / 7), []);
 
   const closeModal = () => {
@@ -81,7 +78,7 @@ export default function FamilyDashboardScreen() {
           <div>
             <p className="family-eyebrow">FAMILY FOOD WALLET</p>
             <h1>Parent Dashboard</h1>
-            <p className="family-greeting">Hello, {name === "there" ? "Mama Brian" : name}</p>
+            <p className="family-greeting">Hello, Mama Brian</p>
           </div>
           <div className="family-intro-icon"><UsersRound size={23} /></div>
         </section>
