@@ -18,9 +18,13 @@ export function NearMeBubble({ open, onClose, origin }: Props) {
     if (!open) { setPopping(false); return; }
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-    const onKey = (event: KeyboardEvent) => { if (event.key === "Escape") dismiss(); };
+    bubbleRef.current?.focus();
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") dismiss();
+      if (event.key === "Tab") { event.preventDefault(); bubbleRef.current?.focus(); }
+    };
     document.addEventListener("keydown", onKey);
-    const timer = window.setTimeout(() => { if (!popping) onClose(); }, 4000);
+    const timer = window.setTimeout(() => { if (!popping) dismiss(); }, 4000);
     return () => {
       document.body.style.overflow = previousOverflow;
       document.removeEventListener("keydown", onKey);
