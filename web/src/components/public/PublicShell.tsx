@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Link, NavLink, useLocation } from "react-router-dom";
-import { Building2, House, LogIn, Store, User, UserPlus, FileText, Vote, Compass } from "lucide-react";
+import { Building2, House, LogIn, User, UserPlus, FileText, Vote, Compass } from "lucide-react";
 import logo from "../../assets/mealvest-logo.png";
 import { FONTS } from "../../styles/theme";
 import { PublicFooter } from "./PublicFooter";
