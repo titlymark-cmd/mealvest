@@ -66,6 +66,8 @@ function Hero({ location, onLocationChange }: {
     const now = Date.now();
     if (now - lastTapRef.current < 4000) { lastTapRef.current = 0; openLocationSheet(); return; }
     lastTapRef.current = now;
+    pillRef.current?.classList.add("is-juicing");
+    window.setTimeout(() => pillRef.current?.classList.remove("is-juicing"), 900);
     setBubbleOrigin(pillRef.current?.getBoundingClientRect() || null);
     setBubbleOpen(true);
   };
