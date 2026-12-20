@@ -2,6 +2,8 @@ import React, { useEffect, useRef } from "react";
 import { NavLink, useLocation } from "react-router-dom";
 import { House, Store, UserRound } from "lucide-react";
 
+let previousActiveIndex: number | null = null;
+
 const ITEMS = [
   { to: "/", label: "Home", Icon: House },
   { to: "/hotels", label: "Hotels", Icon: Store },
@@ -28,7 +30,10 @@ export function LandingBottomNav() {
       const width = navEl.clientWidth;
       svgRef.current?.setAttribute("viewBox", `0 0 ${width} 72`);
       const target = width * (active + 0.5) / 3;
-      if (!initialized.current) { position.current = target; initialized.current = true; }
+      if (!initialized.current) {
+        position.current = previousActiveIndex == null ? target : width * (previousActiveIndex + 0.5) / 3;
+        initialized.current = true;
+      }
       if (reduced) { position.current = target; velocity.current = 0; }
       else {
         const step = () => {
@@ -58,7 +63,7 @@ export function LandingBottomNav() {
     draw();
     const onResize = () => { cancelAnimationFrame(frame.current); draw(); };
     window.addEventListener("resize", onResize);
-    return () => { cancelAnimationFrame(frame.current); window.removeEventListener("resize", onResize); };
+    return () => { previousActiveIndex = active; cancelAnimationFrame(frame.current); window.removeEventListener("resize", onResize); };
   }, [active]);
 
   return (
