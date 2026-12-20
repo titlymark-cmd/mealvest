@@ -7,7 +7,6 @@
 export type PayoutMode = "daily";
 
 export const MIN_PAYOUT_KES = 40;
-export const PAYOUT_FEE_PERCENT = 10;
 export const PAYOUT_TIMEZONE_LABEL = "East Africa Time (Nairobi)";
 
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
