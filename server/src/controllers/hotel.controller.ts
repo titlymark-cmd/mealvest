@@ -10,7 +10,6 @@ import { imageUrlSchema } from "../schemas/hotelLocationSchema";
 import { toHotelOrderView } from "../lib/hotelOrderView";
 import { env } from "../config/env";
 import { getUnpaidBalance, autoPayoutBlockReason } from "../models/hotelPayoutModel";
-import { PAYOUT_FEE_PERCENT } from "../lib/hotelCommission";
 import { zone as businessTimezone } from "../lib/businessTime";
 
 /** Upper bound for a single menu item (M9) — far above any real meal, well inside NUMERIC(10,2). */
@@ -93,7 +92,7 @@ export async function getHotelDashboard(req: AuthedRequest, res: Response, next:
         // excluded: kra_pin, business_registration_number, contact_id_number,
         // commission, paystack_recipient_code, application/review internals.
         `SELECT id, name, status, location, address, settlement_schedule, contract_start_date, contract_end_date,
-                ${isAdminView ? `${PAYOUT_FEE_PERCENT}::numeric(5,2) AS payout_fee_percent,` : ""}
+                ${isAdminView ? "COALESCE((SELECT value::numeric FROM platform_settings WHERE key = 'hotel_order_commission_percent'), 10::numeric)::numeric(5,2) AS payout_fee_percent," : ""}
                 payout_mode, to_char(payout_time, 'HH24:MI') AS payout_time,
                 registration_fee, payment_method, payment_details,
                 payment_verification_status,
