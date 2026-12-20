@@ -38,7 +38,8 @@ export default function LandingPage() {
 function Hero() {
   return (
     <section className="mv-container mvp-hero" aria-labelledby="mvp-hero-title">
-      <div>
+      <div className="mvp-hero-copy">
+        <span className="mvp-eyebrow mvp-hero-eyebrow">✦ Student meal plans</span>
         <h1 id="mvp-hero-title" className="mvp-h1">
           Your food money, <em>already planned.</em>
         </h1>
@@ -53,6 +54,13 @@ function Hero() {
           <Link to="/hotels" className="mvp-cta mvp-cta--secondary">
             Explore hotels
           </Link>
+        </div>
+        <div className="mvp-hero-trust" aria-label="MealVest features">
+          <span><ShieldCheck size={16} aria-hidden /> Secure M-Pesa payments</span>
+          <i aria-hidden />
+          <span><QrCode size={16} aria-hidden /> QR meal pass</span>
+          <i aria-hidden />
+          <span><CalendarCheck size={16} aria-hidden /> Daily budget</span>
         </div>
         <p className="mvp-hero-aside">
           Run a hotel? <Link to="/register/hotel">Register your hotel</Link>
