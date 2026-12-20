@@ -78,8 +78,7 @@
 .mvhotel-nearme-backdrop{position:fixed;z-index:1000;inset:0;display:grid;place-items:center;padding:22px;background:rgba(9,5,3,.72);backdrop-filter:blur(12px);animation:mvnearme-fade .22s ease}
 .mvhotel-nearme-dialog{position:relative;width:min(100%,390px);padding:30px 25px 24px;border:1px solid rgba(255,176,32,.24);border-radius:28px;color:var(--h-cream);background:radial-gradient(circle at 50% 0,rgba(255,122,26,.16),transparent 48%),linear-gradient(145deg,#2C170D,#170C07);box-shadow:0 28px 90px rgba(0,0,0,.5);text-align:center;animation:mvnearme-rise .32s cubic-bezier(.2,.75,.2,1)}
 .mvhotel-nearme-close{position:absolute;top:13px;right:13px;display:grid;place-items:center;width:34px;height:34px;border:1px solid var(--h-border);border-radius:50%;color:var(--h-muted);background:rgba(255,255,255,.06)}
-.mvhotel-nearme-logo{display:flex;align-items:center;justify-content:center;gap:9px;margin:5px auto 22px;color:var(--h-gold);font-size:23px;font-weight:950;letter-spacing:-1px}
-.mvhotel-nearme-logo svg{filter:drop-shadow(0 0 12px rgba(255,176,32,.4))}
+.mvhotel-nearme-brand{display:block;width:min(100%,260px);height:auto;margin:0 auto 22px;border-radius:18px;filter:drop-shadow(0 12px 24px rgba(232,117,32,.12))}
 .mvhotel-nearme-eyebrow{color:#E9A66E;font-size:9px;font-weight:900;letter-spacing:2px}
 .mvhotel-nearme-dialog h2{margin:10px 0;color:var(--h-cream);font-size:27px;letter-spacing:-1.2px}
 .mvhotel-nearme-dialog p{margin:0;color:var(--h-muted);font-size:13px;line-height:1.7}
