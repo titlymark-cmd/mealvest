@@ -2231,3 +2231,73 @@
   .mvp-root-landing .typewriter-caret,
   .mvp-root-landing .mvp-hero-see-more svg { animation: none; }
 }
+
+
+/* Glass navigation — warm MealVest adaptation of the animated raised-tab reference. */
+.mvp-glass-nav {
+  overflow: visible;
+  isolation: isolate;
+  border: 1px solid rgba(255, 226, 199, .16);
+  background: linear-gradient(145deg, rgba(57, 34, 24, .82), rgba(25, 14, 9, .88));
+  -webkit-backdrop-filter: blur(24px) saturate(145%);
+  backdrop-filter: blur(24px) saturate(145%);
+  box-shadow: 0 16px 38px rgba(0,0,0,.42), inset 0 1px 0 rgba(255,245,232,.13), 0 0 22px rgba(255,122,26,.08);
+}
+.mvp-glass-nav .mv-bottomnav-thumb {
+  top: 5px;
+  bottom: 5px;
+  border: 1px solid rgba(255, 170, 91, .48);
+  border-radius: 999px;
+  background: radial-gradient(100% 120% at 50% 0%, rgba(255,151,72,.25), rgba(255,112,35,.11) 58%, rgba(255,255,255,.025));
+  box-shadow: inset 0 1px 0 rgba(255,240,222,.16), 0 0 13px rgba(255,122,26,.2), 0 0 26px rgba(255,122,26,.12);
+  transition: transform 560ms cubic-bezier(.22,.8,.24,1), box-shadow 350ms ease;
+}
+.mvp-glass-nav .mv-bottomnav-thumb::before {
+  content: "";
+  position: absolute;
+  left: 18%;
+  right: 18%;
+  top: -2px;
+  height: 3px;
+  border-radius: 50%;
+  background: linear-gradient(90deg, transparent, #ffd09a, #ff873b, #ffd09a, transparent);
+  filter: blur(1px);
+  box-shadow: 0 0 9px rgba(255,151,72,.9);
+  animation: mvp-nav-glow 2.8s ease-in-out infinite;
+}
+.mvp-glass-nav a,
+.mvp-glass-nav .mvp-navbtn {
+  color: rgba(255, 239, 222, .62);
+  transition: color 260ms ease, transform 300ms cubic-bezier(.2,.8,.2,1);
+}
+.mvp-glass-nav a[aria-current="page"],
+.mvp-glass-nav .mvp-navbtn[aria-expanded="true"] {
+  color: #fff2e4;
+}
+.mvp-glass-nav a[aria-current="page"] svg,
+.mvp-glass-nav .mvp-navbtn[aria-expanded="true"] svg {
+  color: #ffad65;
+  filter: drop-shadow(0 0 7px rgba(255,137,55,.58));
+  transform: translateY(-2px) scale(1.14);
+}
+.mvp-glass-nav .mvp-compass-icon {
+  transform-origin: 50% 50%;
+}
+.mvp-glass-nav a[href="/hotels"][aria-current="page"] .mvp-compass-icon {
+  animation: mvp-compass-settle 1.8s ease-in-out infinite;
+}
+@keyframes mvp-nav-glow {
+  0%,100% { opacity: .72; transform: scaleX(.82); }
+  50% { opacity: 1; transform: scaleX(1.08); }
+}
+@keyframes mvp-compass-settle {
+  0%,100% { transform: translateY(-2px) rotate(-8deg) scale(1.14); }
+  50% { transform: translateY(-2px) rotate(8deg) scale(1.14); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mvp-glass-nav .mv-bottomnav-thumb,
+  .mvp-glass-nav a,
+  .mvp-glass-nav .mvp-navbtn { transition: none; }
+  .mvp-glass-nav .mv-bottomnav-thumb::before,
+  .mvp-glass-nav a[href="/hotels"][aria-current="page"] .mvp-compass-icon { animation: none; }
+}
