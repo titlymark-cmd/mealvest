@@ -34,7 +34,7 @@ export interface AdminHotel {
   location: string | null;
   status: "pending_verification" | "active" | "suspended" | "expired";
   registration_fee: string;
-  /** Fixed MEALVEST payout fee percentage. */
+  /** Current platform-wide MEALVEST payout fee percentage. */
   payout_fee_percent: string;
   payout_mode?: "daily";
   /** "HH:MM" East Africa Time. */
