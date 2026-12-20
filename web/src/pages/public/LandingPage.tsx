@@ -244,7 +244,7 @@ function Hero({ location, onLocationChange }: {
             <button type="button" className="mvp-cta mvp-cta--primary mvp-nearme-done" onClick={() => setSheetOpen(false)}>Got it</button>
           </section>
         </div>
-      )})}
+      )}
     </section>
   );
 }
