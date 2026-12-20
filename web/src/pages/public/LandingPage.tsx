@@ -200,11 +200,11 @@ function Hero({ location, onLocationChange }: {
           </button>
         </div>
         <div className="mvp-hero-ctas">
+          <Link to="/vote" className="mvp-cta mvp-cta--secondary mvp-hero-secondary mvp-hero-vote"><Vote size={19} aria-hidden /> Vote for a hotel</Link>
+          <Link to="/hotels" className="mvp-cta mvp-cta--secondary mvp-hero-secondary"><Store size={19} aria-hidden /> Explore hotels</Link>
           <Link to="/register/student" className="mvp-cta mvp-cta--primary mvp-hero-primary">
             <span>Create student account</span><span className="mvp-hero-arrow"><ArrowRight size={22} aria-hidden /></span>
           </Link>
-          <Link to="/vote" className="mvp-cta mvp-cta--secondary mvp-hero-secondary mvp-hero-vote"><Vote size={19} aria-hidden /> Vote for a hotel</Link>
-          <Link to="/hotels" className="mvp-cta mvp-cta--secondary mvp-hero-secondary"><Store size={19} aria-hidden /> Explore hotels</Link>
         </div>
         <div className="mvp-hero-trust" aria-label="MealVest features">
           <span><ShieldCheck size={16} aria-hidden /> Secure M-Pesa payments</span><i aria-hidden />
