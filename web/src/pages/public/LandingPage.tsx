@@ -1,11 +1,13 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { Link, NavLink } from "react-router-dom";
+import { Link } from "react-router-dom";
 import {
   ArrowRight, Building2, CalendarCheck, GraduationCap, PiggyBank, QrCode, RefreshCw, ScanLine, Store, TrendingUp, Vote,
-  UtensilsCrossed, Wallet, ClipboardList, ShieldCheck, Users, MapPin, ChevronDown, House, User,
+  UtensilsCrossed, Wallet, ClipboardList, ShieldCheck, Users, MapPin,
 } from "lucide-react";
 import "../../styles/hero-see-more.css";
-import nearMeLogo from "../../assets/nearme-logo.svg";
+import { NearMeBubble } from "../../components/public/NearMeBubble";
+import { LandingBottomNav } from "../../components/public/LandingBottomNav";
+import { getCurrentLocation } from "../../services/locationService";
 import { PublicShell } from "../../components/public/PublicShell";
 import { HeroPhoto } from "../../components/public/HeroPhoto";
 import { DemoShowcase } from "../../components/public/DemoShowcase";
@@ -50,6 +52,38 @@ function Hero({ location, onLocationChange }: {
   onLocationChange: (location: SavedMealVestLocation | null) => void;
 }) {
   const [sheetOpen, setSheetOpen] = useState(false);
+  const [bubbleOpen, setBubbleOpen] = useState(false);
+  const [locationBusy, setLocationBusy] = useState(false);
+  const [locationError, setLocationError] = useState("");
+  const pillRef = React.useRef<HTMLButtonElement>(null);
+  const lastTapRef = React.useRef(0);
+  const longPressRef = React.useRef<number | null>(null);
+  const longPressedRef = React.useRef(false);
+  const [bubbleOrigin, setBubbleOrigin] = useState<DOMRect | null>(null);
+  const openLocationSheet = () => { setBubbleOpen(false); setSheetOpen(true); setLocationError(""); };
+  const onPillClick = () => {
+    if (longPressedRef.current) { longPressedRef.current = false; return; }
+    const now = Date.now();
+    if (now - lastTapRef.current < 650) { lastTapRef.current = 0; openLocationSheet(); return; }
+    lastTapRef.current = now;
+    setBubbleOrigin(pillRef.current?.getBoundingClientRect() || null);
+    setBubbleOpen(true);
+  };
+  const onPillPointerDown = () => {
+    longPressedRef.current = false;
+    longPressRef.current = window.setTimeout(() => { longPressedRef.current = true; openLocationSheet(); }, 560);
+  };
+  const onPillPointerEnd = () => { if (longPressRef.current != null) window.clearTimeout(longPressRef.current); longPressRef.current = null; };
+  const requestCurrentLocation = async () => {
+    setLocationBusy(true); setLocationError("");
+    try {
+      const result = await getCurrentLocation();
+      if (result.status !== "granted" || !result.coords) { setLocationError(result.message); return; }
+      onLocationChange({ lat: result.coords.latitude, lng: result.coords.longitude, town: "Nearby", county: "", accuracy: null, ts: Date.now() });
+      setSheetOpen(false);
+    } catch { setLocationError("We couldn't determine your location. Please try again."); }
+    finally { setLocationBusy(false); }
+  };
   const [typedHeadline, setTypedHeadline] = useState("");
   const [showFullIntro, setShowFullIntro] = useState(false);
 
@@ -127,8 +161,8 @@ function Hero({ location, onLocationChange }: {
         <Link to="/" className="mvp-hero-brand" aria-label="MEALVEST home">
           <img src={require("../../assets/mealvest-logo.png")} alt="" /><span>MEALVEST</span>
         </Link>
-        <button type="button" className="mvp-location-pill" onClick={() => setSheetOpen(true)} aria-label="Set your location">
-          <MapPin size={19} /><span>{townLabel}</span>{location?.lat != null && <b>GPS</b>}<ChevronDown size={16} />
+        <button ref={pillRef} type="button" className="mvp-location-pill" onClick={onPillClick} onPointerDown={onPillPointerDown} onPointerUp={onPillPointerEnd} onPointerLeave={onPillPointerEnd} onContextMenu={(event) => { event.preventDefault(); onPillPointerEnd(); openLocationSheet(); }} aria-label="NearMe location. Tap for preview, tap twice or hold to set location">
+          <MapPin size={19} /><span>{townLabel}</span>{location?.lat != null && <b>GPS</b>}
         </button>
       </header>
       <img ref={logoRef} className="mvp-hero-bg-logo" src={require("../../assets/mealvest-logo.png")} alt="" aria-hidden="true" />
@@ -184,21 +218,17 @@ function Hero({ location, onLocationChange }: {
           <div className="mvp-meal-progress"><span /><small>KSh 250 / day</small></div>
         </article>
       </div>
-      <nav className="mvp-hero-bottomnav" aria-label="Main navigation">
-        <NavLink to="/" end><House size={21} /><span>Home</span></NavLink>
-        <NavLink to="/hotels"><Store size={21} /><span>Hotels</span></NavLink>
-        <NavLink to="/login"><User size={21} /><span>Account</span></NavLink>
-      </nav>
+      <LandingBottomNav />
+      <NearMeBubble open={bubbleOpen} onClose={() => setBubbleOpen(false)} origin={bubbleOrigin} />
       {sheetOpen && (
         <div className="mvp-location-overlay" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setSheetOpen(false); }}>
-          <section className="mvp-location-sheet mvp-nearme-sheet" role="dialog" aria-modal="true" aria-labelledby="mvp-nearme-title">
-            <button type="button" className="mvp-location-close mvp-nearme-x" onClick={() => setSheetOpen(false)} aria-label="Close NearMe announcement">×</button>
-            <img className="mvp-nearme-logo" src={nearMeLogo} alt="Near Me" />
-            <span className="mvp-nearme-eyebrow">A NEW WAY TO DISCOVER</span>
-            <h2 id="mvp-nearme-title">Your next meal, closer.</h2>
-            <p>NearMe is coming soon to MealVest. Soon you’ll be able to explore hotels on Google Maps and discover nearby meal partners with location-powered search.</p>
-            <span className="mvp-nearme-pill"><i /> Coming soon</span>
-            <button type="button" className="mvp-cta mvp-cta--primary mvp-nearme-done" onClick={() => setSheetOpen(false)}>Got it</button>
+          <section className="mvp-location-sheet mvp-nearme-sheet" role="dialog" aria-modal="true" aria-labelledby="mvp-location-title">
+            <button type="button" className="mvp-location-close mvp-nearme-x" onClick={() => setSheetOpen(false)} aria-label="Close location settings">×</button>
+            <div className="mvp-location-heading"><span><MapPin size={22}/></span><div><h2 id="mvp-location-title">Set your location</h2><p>Find participating hotels closer to you.</p></div></div>
+            <button type="button" className="mvp-location-action" onClick={requestCurrentLocation} disabled={locationBusy}>{locationBusy ? "Finding your location…" : "Use my current location"}</button>
+            {locationError && <p className="mvp-location-error" role="alert">{locationError}</p>}
+            {location?.lat != null && <p className="mvp-location-success">Location active. Hotel discovery is prioritising nearby partners.</p>}
+            <p className="mvp-location-privacy">Your location is used to sort nearby hotels.</p>
           </section>
         </div>
       )}
