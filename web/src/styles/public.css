@@ -1,3 +1,5 @@
+@import url("https://fonts.googleapis.com/css2?family=Alex+Brush&family=Anton&family=Playfair+Display:wght@500&display=swap");
+
 /* ============================================================
    MEALVEST — public site (landing, hotels, hotel detail)
    Builds on styles/neu.css tokens and reuses its nav classes
@@ -2106,4 +2108,47 @@
   .mvp-root-landing .mvp-location-sheet { animation: none; }
   .mvp-root-landing .mvp-hero-bottomnav,
   .mvp-root-landing .mvp-hero-primary { transition: none; }
+}
+
+
+/* Signature typography for the landing hero headline. */
+.mvp-root-landing .mealvest-title {
+  text-align: center;
+  line-height: 0.9;
+  color: #FFF7ED;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.mvp-root-landing .your-food {
+  display: block;
+  font-family: "Playfair Display", serif;
+  font-size: clamp(2.4rem, 11vw, 4rem);
+  font-weight: 500;
+  letter-spacing: -0.02em;
+}
+.mvp-root-landing .money {
+  display: block;
+  font-family: "Anton", sans-serif;
+  font-size: clamp(5.2rem, 24vw, 8.5rem);
+  letter-spacing: 0.01em;
+  text-transform: uppercase;
+}
+.mvp-root-landing .already-planned {
+  display: block;
+  font-family: "Alex Brush", cursive;
+  font-size: clamp(3rem, 14vw, 5rem);
+  color: #FF7A00;
+  margin-top: -0.45em;
+  transform: rotate(-2deg);
+}
+@media (min-width: 768px) {
+  .mvp-root-landing .mealvest-title { align-items: flex-start; text-align: left; }
+  .mvp-root-landing .money { font-size: clamp(5.2rem, 10vw, 8.5rem); }
+  .mvp-root-landing .already-planned { font-size: clamp(3rem, 6vw, 5rem); }
+}
+@media (max-width: 380px) {
+  .mvp-root-landing .money { font-size: clamp(4.5rem, 22vw, 5.2rem); }
+  .mvp-root-landing .already-planned { font-size: clamp(2.6rem, 12vw, 3rem); }
 }
