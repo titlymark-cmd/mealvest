@@ -193,7 +193,7 @@ GitHub Actions → `https://<production-domain>/api/cron/daily-payouts` → `Aut
 
 Set `CRON_SECRET` as a server environment variable in Vercel; the GitHub Action sends it as the bearer token. For local or sandbox testing, the same secret can be used in a curl call or a test harness. Never put this value in the frontend or commit it to the repository.
 
-Set `AUTO_PAYOUTS_ENABLED=true` only after the active payout provider, its webhook, and reconciliation flow have been verified in a non-production test. The scheduler checks hotels after their configured Africa/Nairobi payout time; the KSh 40 minimum balance carries forward when unmet. New redeemed meals use the fixed 10% payout fee; provider transfer fees are separate. See `server/AUTOMATED_PAYOUTS.md` for lifecycle and retry safeguards.
+Set `AUTO_PAYOUTS_ENABLED=true` only after the active payout provider, its webhook, and reconciliation flow have been verified in a non-production test. The scheduler checks hotels after their configured Africa/Nairobi payout time; the KSh 40 minimum balance carries forward when unmet. New orders use the current admin-configured payout fee, snapshotted per order; provider transfer fees are separate. See `server/AUTOMATED_PAYOUTS.md` for lifecycle and retry safeguards.
 
 ## 7. Accessing each dashboard securely
 
