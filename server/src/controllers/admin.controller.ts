@@ -11,10 +11,7 @@ import { normalizeKenyanPhone } from "../lib/phone";
 import { pinSchema } from "../schemas/authSchemas";
 import { settlementMethodSchema } from "../schemas/settlementMethodSchema";
 import { payoutConfigSchema, formatPayoutTime } from "../schemas/payoutModeSchema";
-import {
-  PAYOUT_FEE_PERCENT,
-  payoutFeeSql,
-} from "../lib/hotelCommission";
+import { getHotelOrderCommissionPercent } from "../lib/hotelCommission";
 import { imageUrlSchema } from "../schemas/hotelLocationSchema";
 import { cloneDefaultMenuForHotel, DEFAULT_CATEGORY_SLUGS, initializeEmptyHotelMenu } from "../services/defaultMenuService";
 
@@ -67,8 +64,8 @@ export async function getAdminOverview(_req: AuthedRequest, res: Response, next:
 // PIN, settlement method) reuses the exact same shared schemas as the
 // public flow so the two forms collect the same real data.
 // -----------------------------------------------------------------
-/** Columns every admin hotel read returns for the fixed payout-fee policy. */
-const HOTEL_PAYOUT_COLUMNS = `${payoutFeeSql()}::numeric(5,2) AS payout_fee_percent,
+/** Current platform-wide hotel payout fee; existing orders keep their frozen rate. */
+const HOTEL_PAYOUT_COLUMNS = `COALESCE((SELECT value::numeric FROM platform_settings WHERE key = 'hotel_order_commission_percent'), 10::numeric)::numeric(5,2) AS payout_fee_percent,
               payout_mode, to_char(payout_time, 'HH24:MI') AS payout_time`;
 
 const createHotelSchema = z.object({
@@ -168,7 +165,7 @@ export async function createHotel(req: AuthedRequest, res: Response, next: NextF
 
     // Never echo the password hash back, even to the admin who just set it.
     delete hotel.payment_details_raw;
-    hotel.payout_fee_percent = PAYOUT_FEE_PERCENT;
+    hotel.payout_fee_percent = await getHotelOrderCommissionPercent(pool);
     delete hotel.commission_percent;
     delete hotel.commission_override_percent;
     hotel.payout_time = formatPayoutTime(hotel.payout_time);
