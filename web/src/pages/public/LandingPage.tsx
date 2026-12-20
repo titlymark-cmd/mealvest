@@ -301,7 +301,7 @@ function ParticipatingHotels({ location }: { location: SavedMealVestLocation | n
 
         {hotels && hotels.length > 0 && (
           <div className="mvp-shelf">
-            {featured.map((h) => <HotelCard key={h.id} hotel={h} preview={previews[h.id]} />)}
+            {featured.map((h) => <HotelCard key={h.id} hotel={h} preview={previews[h.id]} distanceKm={Number.isFinite(h.distance_km) ? h.distance_km : undefined} />)}
           </div>
         )}
       </div>
