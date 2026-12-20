@@ -26,19 +26,6 @@ type SavedMealVestLocation = {
   lat: number | null; lng: number | null; town: string; county: string;
   accuracy: number | null; ts: number;
 };
-const MANUAL_TOWNS = [
-  { town: "Nairobi", county: "Nairobi" }, { town: "Eldoret", county: "Uasin Gishu" },
-  { town: "Kisumu", county: "Kisumu" }, { town: "Nakuru", county: "Nakuru" },
-  { town: "Mombasa", county: "Mombasa" }, { town: "Kapsabet", county: "Nandi" },
-];
-function readSavedLocation(): SavedMealVestLocation | null {
-  try {
-    const raw = localStorage.getItem("mealvest_location");
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as SavedMealVestLocation;
-    return parsed && typeof parsed.town === "string" && typeof parsed.ts === "number" ? parsed : null;
-  } catch { return null; }
-}
 function haversineKm(lat1: number, lng1: number, lat2: number, lng2: number): number {
   const rad = (value: number) => value * Math.PI / 180;
   const dLat = rad(lat2 - lat1), dLng = rad(lng2 - lng1);
@@ -98,9 +85,6 @@ function Hero({ location, onLocationChange }: {
     timer = setTimeout(tick, 550);
     return () => clearTimeout(timer);
   }, []);
-  const [, setManualOpen] = useState(false);
-  const [locating, setLocating] = useState(false);
-  const [locationError, setLocationError] = useState<"denied" | "timeout" | "unavailable" | null>(null);
   const [featuredHotel, setFeaturedHotel] = useState<Hotel | null>(null);
   const logoRef = React.useRef<HTMLImageElement>(null);
   useEffect(() => {
@@ -136,34 +120,7 @@ function Hero({ location, onLocationChange }: {
     update();
     return () => { scroller.removeEventListener("scroll", update); cancelAnimationFrame(frame); };
   }, []);
-  const saveLocation = (next: SavedMealVestLocation) => {
-    onLocationChange(next);
-    try { localStorage.setItem("mealvest_location", JSON.stringify(next)); } catch {}
-    setLocating(false); setLocationError(null); setManualOpen(false); setSheetOpen(false);
-  };
-  const locateMe = () => {
-    if (!navigator.geolocation) { setLocationError("unavailable"); return; }
-    setLocating(true); setLocationError(null);
-    navigator.geolocation.getCurrentPosition(async (position) => {
-      const lat = position.coords.latitude, lng = position.coords.longitude, accuracy = position.coords.accuracy;
-      let town = "Near you", county = "Kenya";
-      try {
-        const response = await fetch("https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=" + lat + "&longitude=" + lng + "&localityLanguage=en");
-        if (response.ok) {
-          const data = await response.json();
-          town = data.city || data.locality || data.localityInfo?.administrative?.[0]?.name || "Near you";
-          county = data.principalSubdivision || "Kenya";
-        }
-      } catch { /* Keep coordinates when reverse geocoding is offline. */ }
-      saveLocation({ lat, lng, town, county, accuracy: Math.round(accuracy), ts: Date.now() });
-    }, (error) => {
-      setLocating(false);
-      const reason = error.code === error.PERMISSION_DENIED ? "denied" : error.code === error.TIMEOUT ? "timeout" : "unavailable";
-      setLocationError(reason);
-      if (reason === "denied" || reason === "unavailable") setManualOpen(true);
-    }, { enableHighAccuracy: true, timeout: 10000, maximumAge: 300000 });
-  };
-  const townLabel = locating ? "Locating..." : location ? location.town + ", KE" : locationError === "denied" ? "Choose town" : "Set location";
+  const townLabel = location ? location.town + ", KE" : "Set location";
   return (
     <section className="mv-container mvp-hero mvp-hero-new" aria-labelledby="mvp-hero-title">
       <header className="mvp-hero-header">
