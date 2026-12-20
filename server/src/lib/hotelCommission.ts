@@ -1,8 +1,8 @@
 /**
- * MEALVEST's hotel payout fee defaults to 10% and is admin-configurable. The rate is
- * snapshotted on each new order and applied once when a
- * meal is redeemed and frozen on that order; later settings changes never
- * recalculate an existing order or payout.
+ * MEALVEST's hotel payout fee defaults to 10% and is admin-configurable. The
+ * current rate is snapshotted when each order is created and applied once
+ * when that meal is redeemed; later settings changes never recalculate an
+ * existing order or payout.
  */
 export type PayoutMode = "daily";
 
