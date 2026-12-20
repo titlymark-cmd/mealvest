@@ -1,10 +1,11 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, NavLink } from "react-router-dom";
 import {
-  ArrowRight, Building2, CalendarCheck, GraduationCap, PiggyBank, QrCode, RefreshCw, ScanLine, Store, TrendingUp,
+  ArrowRight, Building2, CalendarCheck, GraduationCap, PiggyBank, QrCode, RefreshCw, ScanLine, Store, TrendingUp, Vote,
   UtensilsCrossed, Wallet, ClipboardList, ShieldCheck, Users, MapPin, ChevronDown, LocateFixed, House, User,
 } from "lucide-react";
 import "../../styles/hero-see-more.css";
+import nearMeLogo from "../../assets/nearme-logo.svg";
 import { PublicShell } from "../../components/public/PublicShell";
 import { HeroPhoto } from "../../components/public/HeroPhoto";
 import { DemoShowcase } from "../../components/public/DemoShowcase";
@@ -204,6 +205,7 @@ function Hero({ location, onLocationChange }: {
           <Link to="/register/student" className="mvp-cta mvp-cta--primary mvp-hero-primary">
             <span>Create student account</span><span className="mvp-hero-arrow"><ArrowRight size={22} aria-hidden /></span>
           </Link>
+          <Link to="/vote" className="mvp-cta mvp-cta--secondary mvp-hero-secondary mvp-hero-vote"><Vote size={19} aria-hidden /> Vote for a hotel</Link>
           <Link to="/hotels" className="mvp-cta mvp-cta--secondary mvp-hero-secondary"><Store size={19} aria-hidden /> Explore hotels</Link>
         </div>
         <div className="mvp-hero-trust" aria-label="MealVest features">
@@ -234,27 +236,17 @@ function Hero({ location, onLocationChange }: {
       </nav>
       {sheetOpen && (
         <div className="mvp-location-overlay" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setSheetOpen(false); }}>
-          <section className="mvp-location-sheet" role="dialog" aria-modal="true" aria-labelledby="mvp-location-title">
-            <div className="mvp-sheet-handle" />
-            <div className="mvp-location-heading"><span><MapPin size={23} /></span><div><h2 id="mvp-location-title">Use your real location</h2><p>See participating hotels near you and accurate distances.</p></div></div>
-            <div className="mvp-map-visual" aria-hidden="true"><span className="mvp-map-ring ring-one" /><span className="mvp-map-ring ring-two" /><span className="mvp-map-ring ring-three" /><MapPin size={34} /></div>
-            <button type="button" className="mvp-cta mvp-cta--primary mvp-location-action" onClick={locateMe} disabled={locating}><LocateFixed size={19} /> {locating ? "Locating..." : "◎ Use my current location"}</button>
-            <button type="button" className="mvp-cta mvp-location-manual" onClick={() => setManualOpen((value) => !value)}><Building2 size={18} /> Choose town manually <ChevronDown size={16} /></button>
-            {manualOpen && <div className="mvp-town-list">{MANUAL_TOWNS.map((item) => (
-              <button key={item.town} type="button" onClick={() => saveLocation({ lat: null, lng: null, town: item.town, county: item.county, accuracy: null, ts: Date.now() })}>
-                {item.town}<small>{item.county} County</small>
-              </button>
-            ))}</div>}
-            {location && <div className="mvp-location-success">✓ Detected: <strong>{location.town}, {location.county}</strong>{location.accuracy != null ? " · Accurate to " + location.accuracy + "m" : " · Town selected"} <b>{location.lat != null ? "GPS" : "MANUAL"}</b></div>}
-            {locationError && <div className="mvp-location-error" role="alert">
-              {locationError === "denied" ? "Location permission was denied. Choose a town manually." : locationError === "timeout" ? "Location timed out. Please try again." : "Location is unavailable. You can choose a town manually."}
-              {locationError === "timeout" && <button type="button" onClick={locateMe}>Retry</button>}
-            </div>}
-            <p className="mvp-location-privacy">Only used to show nearby hotels. Not shared.</p>
-            <button type="button" className="mvp-location-close" onClick={() => setSheetOpen(false)}>Close</button>
+          <section className="mvp-location-sheet mvp-nearme-sheet" role="dialog" aria-modal="true" aria-labelledby="mvp-nearme-title">
+            <button type="button" className="mvp-location-close mvp-nearme-x" onClick={() => setSheetOpen(false)} aria-label="Close NearMe announcement">×</button>
+            <img className="mvp-nearme-logo" src={nearMeLogo} alt="Near Me" />
+            <span className="mvp-nearme-eyebrow">A NEW WAY TO DISCOVER</span>
+            <h2 id="mvp-nearme-title">Your next meal, closer.</h2>
+            <p>NearMe is coming soon to MealVest. Soon you’ll be able to explore hotels on Google Maps and discover nearby meal partners with location-powered search.</p>
+            <span className="mvp-nearme-pill"><i /> Coming soon</span>
+            <button type="button" className="mvp-cta mvp-cta--primary mvp-nearme-done" onClick={() => setSheetOpen(false)}>Got it</button>
           </section>
         </div>
-      )}
+      )})}
     </section>
   );
 }
