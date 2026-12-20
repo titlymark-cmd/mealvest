@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, NavLink } from "react-router-dom";
 import {
   ArrowRight, Building2, CalendarCheck, GraduationCap, PiggyBank, QrCode, RefreshCw, ScanLine, Store, TrendingUp, Vote,
-  UtensilsCrossed, Wallet, ClipboardList, ShieldCheck, Users, MapPin, ChevronDown, LocateFixed, House, User,
+  UtensilsCrossed, Wallet, ClipboardList, ShieldCheck, Users, MapPin, ChevronDown, House, User,
 } from "lucide-react";
 import "../../styles/hero-see-more.css";
 import nearMeLogo from "../../assets/nearme-logo.svg";
@@ -98,7 +98,7 @@ function Hero({ location, onLocationChange }: {
     timer = setTimeout(tick, 550);
     return () => clearTimeout(timer);
   }, []);
-  const [manualOpen, setManualOpen] = useState(false);
+  const [, setManualOpen] = useState(false);
   const [locating, setLocating] = useState(false);
   const [locationError, setLocationError] = useState<"denied" | "timeout" | "unavailable" | null>(null);
   const [featuredHotel, setFeaturedHotel] = useState<Hotel | null>(null);
