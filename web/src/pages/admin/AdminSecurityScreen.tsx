@@ -56,12 +56,12 @@ export default function AdminSecurityScreen() {
         {message && <Banner title={message.includes("saved") ? "Settings updated" : "Couldn't update settings"} tone={message.includes("saved") ? "good" : "bad"}>{message}</Banner>}
         <form onSubmit={save} className="hd-form">
           <div className="hd-field">
-            <label htmlFor="hotel-order-commission">Hotel order commission (%)</label>
-            <input id="hotel-order-commission" className="hd-input" type="number" min="0" max="100" step="0.01" value={hotelPercent} onChange={(e) => setHotelPercent(e.target.value)} />
+            <label htmlFor="hotel-order-commission">Hotel payout fee (%)</label>
+            <input id="hotel-order-commission" className="hd-input" type="number" min="0" max="100" step="0.01" required value={hotelPercent} onChange={(e) => setHotelPercent(e.target.value)} />
           </div>
           <div className="hd-field">
-            <label htmlFor="student-withdrawal-commission">Student withdrawal commission (%)</label>
-            <input id="student-withdrawal-commission" className="hd-input" type="number" min="0" max="100" step="0.01" value={withdrawalPercent} onChange={(e) => setWithdrawalPercent(e.target.value)} />
+            <label htmlFor="student-withdrawal-commission">Student withdrawal fee (%)</label>
+            <input id="student-withdrawal-commission" className="hd-input" type="number" min="0" max="100" step="0.01" required value={withdrawalPercent} onChange={(e) => setWithdrawalPercent(e.target.value)} />
           </div>
           <button type="submit" className="hd-btn hd-btn-primary" disabled={saving}>{saving ? "Saving…" : "Save commission settings"}</button>
         </form>
