@@ -342,18 +342,18 @@ button:not(:disabled):active {
     display: none;
   }
 }
-/* Sliding thumb: translated by exactly one slot per index. */
+/* Subtle active-tab highlight: compact inset, no oversized bubble. */
 .mv-bottomnav-thumb {
   position: absolute;
-  top: 6px;
-  bottom: 6px;
-  left: 6px;
-  width: calc((100% - 12px) / var(--mv-nav-count));
-  border-radius: 999px;
-  background: var(--mv-espresso);
-  box-shadow: var(--neu-dark-pressed);
+  top: 10px;
+  bottom: 10px;
+  left: 10px;
+  width: calc((100% - 20px) / var(--mv-nav-count));
+  border-radius: 14px;
+  background: rgba(255, 106, 0, 0.09);
+  box-shadow: none;
   transform: translateX(calc(var(--mv-nav-index) * 100%));
-  transition: transform 320ms var(--mv-ease);
+  transition: transform 280ms var(--mv-ease);
   pointer-events: none;
 }
 .mv-bottomnav-thumb[data-hidden="true"] {
@@ -389,7 +389,7 @@ button:not(:disabled):active {
 }
 .mv-bottomnav a[aria-current="page"] svg {
   color: var(--mv-amber);
-  transform: translateY(-1px) scale(1.12);
+  transform: none;
 }
 
 /* Content area clears the floating pill on mobile */
