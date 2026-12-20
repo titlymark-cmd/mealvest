@@ -64,7 +64,7 @@ function Hero({ location, onLocationChange }: {
   const onPillClick = () => {
     if (longPressedRef.current) { longPressedRef.current = false; return; }
     const now = Date.now();
-    if (now - lastTapRef.current < 650) { lastTapRef.current = 0; openLocationSheet(); return; }
+    if (now - lastTapRef.current < 4000) { lastTapRef.current = 0; openLocationSheet(); return; }
     lastTapRef.current = now;
     setBubbleOrigin(pillRef.current?.getBoundingClientRect() || null);
     setBubbleOpen(true);
