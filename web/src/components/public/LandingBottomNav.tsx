@@ -38,15 +38,15 @@ export function LandingBottomNav() {
       else {
         const step = () => {
           const delta = target - position.current;
-          velocity.current += (delta * 170 - velocity.current * 22) / 60;
+          velocity.current += (delta * 150 - velocity.current * 27) / 60;
           position.current += velocity.current / 60;
           if (Math.abs(delta) < 0.12 && Math.abs(velocity.current) < 0.12) { position.current = target; velocity.current = 0; }
           const x = position.current;
-          const r = 38, d = 34, h = 72;
+          const r = 34, d = 25, h = 72;
           const path = `M24 0 H${Math.max(24, x-r)} C${x-r+19} 0 ${x-19} ${d} ${x} ${d} C${x+19} ${d} ${x+r-19} 0 ${Math.min(width-24,x+r)} 0 H${width-24} Q${width} 0 ${width} 24 V48 Q${width} ${h} ${width-24} ${h} H24 Q0 ${h} 0 48 V24 Q0 0 24 0Z`;
           if (pathRef.current) pathRef.current.setAttribute("d", path);
           if (circleRef.current) {
-            const stretch = reduced ? 1 : Math.min(1.18, 1 + Math.abs(velocity.current) * 0.0006);
+            const stretch = 1;
             circleRef.current.style.transform = `translate3d(${x-28}px,-22px,0) scale(${stretch},${1/stretch})`;
           }
           if (position.current !== target || velocity.current !== 0) frame.current = requestAnimationFrame(step);
@@ -55,7 +55,7 @@ export function LandingBottomNav() {
         frame.current = requestAnimationFrame(step);
         return;
       }
-      const x = position.current, r = 38, d = 34, h = 72;
+      const x = position.current, r = 34, d = 25, h = 72;
       const path = `M24 0 H${Math.max(24,x-r)} C${x-r+19} 0 ${x-19} ${d} ${x} ${d} C${x+19} ${d} ${x+r-19} 0 ${Math.min(width-24,x+r)} 0 H${width-24} Q${width} 0 ${width} 24 V48 Q${width} ${h} ${width-24} ${h} H24 Q0 ${h} 0 48 V24 Q0 0 24 0Z`;
       pathRef.current?.setAttribute("d", path);
       if (circleRef.current) circleRef.current.style.transform = `translate3d(${x-28}px,-22px,0)`;

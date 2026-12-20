@@ -2454,3 +2454,21 @@
   .mvp-root-landing .mvp-location-pill.is-juicing::before,
   .mvp-root-landing .mvp-location-pill.is-juicing::after { animation: none; }
 }
+
+
+/* Refined navigation: a quieter, partially recessed active tab. */
+.mv-liquid-nav-active {
+  width: 50px;
+  height: 50px;
+  border-color: rgba(255,246,236,.22);
+  background: linear-gradient(145deg, #FF8738 0%, #F66A24 100%);
+  box-shadow: 0 5px 14px rgba(190,68,24,.28), inset 0 1px 2px rgba(255,255,255,.24);
+}
+.mv-liquid-nav a.is-active > span { transform: translateY(9px); }
+.mv-liquid-nav a i { opacity: .7; box-shadow: none; }
+@media (max-width: 380px) {
+  .mv-liquid-nav-active { width: 48px; height: 48px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mv-liquid-nav-active { transform: none !important; }
+}
