@@ -46,6 +46,7 @@ export function NearMeBubble({ open, onClose, origin }: Props) {
       <button ref={bubbleRef} type="button" className="mv-nearme-bubble" aria-label="Close NearMe coming soon announcement" onClick={dismiss}>
         <span className="mv-nearme-orbit orbit-one" aria-hidden="true"/><span className="mv-nearme-orbit orbit-two" aria-hidden="true"/><span className="mv-nearme-orbit orbit-three" aria-hidden="true"/>
         <span className="mv-nearme-highlight" aria-hidden="true"/>
+        {Array.from({ length: 12 }, (_, index) => <i key={index} className="mv-nearme-particle" style={{ "--particle": index } as React.CSSProperties} aria-hidden="true"/>)}
         <span className="mv-nearme-content">
           <NearMeLogo size={58}/>
           <strong>NearMe</strong>
