@@ -2421,3 +2421,13 @@
   .mv-nearme-goo { display: none; }
   .mv-nearme-bubble { opacity: 1; transform: none; }
 }
+
+@keyframes mv-liquid-nav-icon-in {
+  0% { opacity: 0; transform: scale(.6); }
+  72% { opacity: 1; transform: scale(1.12); }
+  100% { opacity: 1; transform: scale(1); }
+}
+.mv-liquid-nav-active svg { animation: mv-liquid-nav-icon-in 280ms cubic-bezier(.2,.8,.2,1) both; }
+@media (prefers-reduced-motion: reduce) {
+  .mv-liquid-nav-active svg { animation: none; }
+}
