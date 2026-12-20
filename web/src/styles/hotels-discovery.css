@@ -1,0 +1,77 @@
+/* Hotels discovery page — isolated styles; no global token or route changes. */
+.mvhotel-page{--h-bg:#140B06;--h-surface:#241209;--h-cream:#FFF6EC;--h-muted:#C9B8A8;--h-orange:#FF7A1A;--h-red:#FF4D1C;--h-gold:#FFB020;--h-border:rgba(255,255,255,.08);min-height:70vh;padding:18px 0 110px;color:var(--h-cream);background:var(--h-bg)}
+.mvhotel-page *{box-sizing:border-box}
+.mvhotel-hero,.mvhotel-controls,.mvhotel-list,.mvhotel-state{width:min(100% - 36px,920px);margin-inline:auto}
+.mvhotel-hero{position:relative;isolation:isolate;overflow:hidden;padding:10px 0 20px}
+.mvhotel-hero-top{position:relative;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.mvhotel-kicker{color:var(--h-muted);font-size:9px;font-weight:800;letter-spacing:2px}
+.mvhotel-location{display:inline-flex;align-items:center;gap:7px;max-width:58%;min-height:38px;padding:0 12px;border:1px solid var(--h-border);border-radius:999px;color:var(--h-cream);background:rgba(255,255,255,.055);backdrop-filter:blur(14px);font-size:11px;font-weight:750;cursor:pointer}
+.mvhotel-location span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mvhotel-location>svg:first-child,.mvhotel-gps{color:var(--h-gold);flex:none}
+.mvhotel-watermark{position:absolute;z-index:-1;top:35px;right:-18px;width:min(70vw,410px);opacity:.34;pointer-events:none;user-select:none;transition:opacity .2s,transform .2s;filter:brightness(1.15) saturate(1.15)}.mvhotel-watermark img{display:block;width:100%;height:auto;object-fit:contain;opacity:.24;filter:grayscale(1) brightness(2.2)}
+.mvhotel-title{position:relative;margin:40px 0 0;font-size:clamp(43px,9vw,68px);font-weight:950;line-height:.98;letter-spacing:-.065em}
+.mvhotel-title span,.mvhotel-title em{display:block}
+.mvhotel-title span{color:var(--h-cream)}
+.mvhotel-title em{font-style:normal;background:linear-gradient(110deg,#FF8A3D,#FF7A1A 55%,#FF4D1C);background-clip:text;-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.mvhotel-underline{width:118px;height:5px;margin:13px 0 0 4px;border-radius:100%;background:var(--h-gold);transform:rotate(-2deg);box-shadow:0 0 12px rgba(255,176,32,.25)}
+.mvhotel-subtitle{margin:16px 0 0;color:var(--h-muted);font-size:14px;line-height:1.6}
+.mvhotel-controls{padding:12px 0 8px}
+.mvhotel-search{display:flex;align-items:center;gap:11px;min-height:56px;padding:0 8px 0 17px;border:1px solid rgba(255,255,255,.11);border-radius:999px;color:var(--h-muted);background:rgba(255,255,255,.055);box-shadow:inset 0 1px rgba(255,255,255,.05),0 12px 28px rgba(0,0,0,.13);backdrop-filter:blur(16px)}
+.mvhotel-search>svg{flex:none;color:var(--h-orange)}
+.mvhotel-search input{width:100%;min-width:0;border:0;outline:0;color:var(--h-cream);background:transparent;font:inherit;font-size:14px}
+.mvhotel-search input::placeholder{color:rgba(201,184,168,.72)}
+.mvhotel-search button{display:grid;place-items:center;width:30px;height:30px;flex:none;border-radius:50%;color:var(--h-muted);background:rgba(255,255,255,.07)}
+.mvhotel-filter-icon{display:grid;place-items:center;width:40px;height:40px;flex:none;border:1px solid var(--h-border);border-radius:50%;color:var(--h-gold);background:rgba(255,255,255,.06)}
+.mvhotel-sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+.mvhotel-chips{display:flex;gap:9px;overflow-x:auto;padding:15px 0 8px;scrollbar-width:none;-ms-overflow-style:none}
+.mvhotel-chips::-webkit-scrollbar{display:none}
+.mvhotel-chips button{flex:none;min-height:36px;padding:0 15px;border:1px solid rgba(255,255,255,.1);border-radius:999px;color:var(--h-muted);background:rgba(255,255,255,.045);font-size:11px;font-weight:750;white-space:nowrap;cursor:pointer}
+.mvhotel-chips button.active{border-color:transparent;color:#1B0D06;background:linear-gradient(120deg,#FF8A3D,#FF7A1A,#FF4D1C);box-shadow:0 5px 17px rgba(255,77,28,.22)}
+.mvhotel-chips button:disabled{opacity:.42;cursor:not-allowed}
+.mvhotel-location-hint,.mvhotel-count{margin:8px 2px 0;color:var(--h-muted);font-size:11px}
+.mvhotel-location-hint{color:#E8B98F}
+.mvhotel-list{display:grid;gap:16px;padding:14px 0 25px}
+.mvhotel-card{overflow:hidden;border:1px solid var(--h-border);border-radius:28px;background:linear-gradient(145deg,rgba(49,27,16,.98),var(--h-surface));box-shadow:0 16px 34px rgba(0,0,0,.19);margin:0 0 2px}
+.mvhotel-photo{position:relative;height:180px;overflow:hidden;background:#30190D}
+.mvhotel-photo .mvp-himg{height:100%;border-radius:0}
+.mvhotel-photo .mvp-himg img{width:100%;height:100%;display:block;object-fit:cover;transition:transform .55s cubic-bezier(.2,.7,.2,1)}
+.mvhotel-photo-shade{position:absolute;inset:0;background:linear-gradient(180deg,rgba(20,11,6,.14),transparent 40%,rgba(20,11,6,.72));pointer-events:none}
+.mvhotel-distance,.mvhotel-partner{position:absolute;top:13px;display:inline-flex;align-items:center;gap:6px;min-height:30px;padding:0 11px;border:1px solid rgba(255,255,255,.13);border-radius:999px;color:var(--h-cream);background:rgba(28,17,11,.66);backdrop-filter:blur(12px);font-size:10px;font-weight:750}
+.mvhotel-distance{left:13px}
+.mvhotel-distance svg{color:var(--h-gold)}
+.mvhotel-partner{right:13px;color:#FFE0B2}
+.mvhotel-partner::first-letter{color:var(--h-gold)}
+.mvhotel-heart{position:absolute;right:14px;bottom:13px;display:grid;place-items:center;width:40px;height:40px;border:1px solid rgba(255,255,255,.2);border-radius:50%;color:var(--h-cream);background:rgba(28,17,11,.58);backdrop-filter:blur(12px);cursor:pointer;transition:transform .2s,color .2s}
+.mvhotel-heart:active{transform:scale(.88)}
+.mvhotel-heart.is-saved{color:#FF8750}
+.mvhotel-card-body{padding:17px 17px 16px}
+.mvhotel-card-body h2{margin:0;color:var(--h-cream);font-size:21px;font-weight:850;letter-spacing:-.035em}
+.mvhotel-meta{display:flex;flex-wrap:wrap;align-items:center;gap:7px 13px;margin-top:8px;color:var(--h-muted);font-size:11px}
+.mvhotel-rating,.mvhotel-area{display:inline-flex;align-items:center;gap:5px}
+.mvhotel-rating{color:var(--h-gold);font-weight:800}
+.mvhotel-rating span{color:var(--h-muted);font-weight:500}
+.mvhotel-area svg{color:var(--h-muted)}
+.mvhotel-tags{display:flex;flex-wrap:wrap;gap:7px;margin-top:13px}
+.mvhotel-tags span{padding:6px 10px;border:1px solid rgba(255,255,255,.08);border-radius:999px;color:#E7CDB8;background:rgba(255,255,255,.045);font-size:10px;font-weight:700}
+.mvhotel-card-footer{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:16px;padding-top:14px;border-top:1px solid rgba(255,255,255,.08)}
+.mvhotel-card-footer>div{display:grid;gap:4px}
+.mvhotel-card-footer small{color:var(--h-muted);font-size:10px}
+.mvhotel-card-footer strong{color:var(--h-cream);font-size:15px}
+.mvhotel-view{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:4px 5px 4px 15px;border-radius:999px;color:#1B0D06!important;background:linear-gradient(120deg,#FF8A3D,#FF7A1A,#FF4D1C);font-size:12px;font-weight:850;box-shadow:0 8px 19px rgba(255,77,28,.2)}
+.mvhotel-view>span{display:grid;place-items:center;width:34px;height:34px;border:1px solid rgba(255,255,255,.22);border-radius:50%;background:rgba(255,255,255,.14)}
+.mvhotel-state{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:280px;padding:35px 20px;text-align:center;border:1px solid var(--h-border);border-radius:28px;background:rgba(255,255,255,.035)}
+.mvhotel-state>svg{color:var(--h-orange)}
+.mvhotel-state h2{margin:14px 0 5px;color:var(--h-cream);font-size:21px}
+.mvhotel-state p{max-width:360px;margin:0;color:var(--h-muted);font-size:13px;line-height:1.6}
+.mvhotel-state button{display:inline-flex;align-items:center;gap:9px;min-height:44px;margin-top:18px;padding:0 18px;border-radius:999px;color:#1B0D06;background:linear-gradient(120deg,#FF8A3D,#FF7A1A,#FF4D1C);font-weight:800}
+.mvhotel-skeleton{display:grid;grid-template-columns:40% 1fr;gap:14px;min-height:180px;padding:10px;border:1px solid var(--h-border);border-radius:26px;background:var(--h-surface)}
+.mvhotel-skeleton>div,.mvhotel-skeleton i{display:block;border-radius:15px;background:linear-gradient(100deg,rgba(255,255,255,.045),rgba(255,255,255,.1),rgba(255,255,255,.045));background-size:200% 100%;animation:mvhotel-shimmer 1.4s ease-in-out infinite}
+.mvhotel-skeleton section{display:flex;flex-direction:column;justify-content:center;gap:13px;padding:5px}
+.mvhotel-skeleton i{height:11px;width:85%}
+.mvhotel-skeleton i:nth-child(2){width:60%}.mvhotel-skeleton i:nth-child(3){width:72%}
+@keyframes mvhotel-shimmer{to{background-position:-200% 0}}
+.mvhotel-reveal{opacity:0;transform:translateY(18px);transition:opacity .55s ease,transform .55s cubic-bezier(.2,.7,.2,1);transition-delay:calc(var(--reveal-index,0)*55ms)}
+.mvhotel-reveal.is-visible{opacity:1;transform:translateY(0)}
+@media(hover:hover){.mvhotel-card:hover .mvhotel-photo img{transform:scale(1.03)}.mvhotel-view:hover{filter:brightness(1.08)}}
+@media(min-width:768px){.mvhotel-page{padding-top:28px}.mvhotel-hero,.mvhotel-controls,.mvhotel-list,.mvhotel-state{width:min(100% - 64px,1040px)}.mvhotel-title{font-size:clamp(56px,6vw,76px);margin-top:52px}.mvhotel-subtitle{font-size:15px}.mvhotel-list{grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}.mvhotel-card{margin:0}.mvhotel-photo{height:200px}.mvhotel-card-body{padding:19px}.mvhotel-watermark{right:0;top:20px;width:min(42vw,460px)}.mvhotel-controls{padding-top:18px}}
+@media(prefers-reduced-motion:reduce){.mvhotel-reveal,.mvhotel-photo .mvp-himg img,.mvhotel-heart{transition:none}.mvhotel-reveal{opacity:1;transform:none}.mvhotel-skeleton>div,.mvhotel-skeleton i{animation:none}}
