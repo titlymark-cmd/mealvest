@@ -188,7 +188,7 @@ function PaymentsPolicy() {
       <H>4. Hotel payouts and payout fee</H>
       <L
         items={[
-          "MEALVEST pays hotel partners daily. The current platform-configured payout fee is deducted once from redeemed meal sales; each payout shows gross earnings, the payout fee, and the net amount sent. Payment-provider transfer fees are separate and are not included in the 10% payout fee.",
+          "MEALVEST pays hotel partners daily. The current platform-configured payout fee is deducted once from redeemed meal sales; each payout shows gross earnings, the payout fee, and the net amount sent. Payment-provider transfer fees are separate and are not included in the MEALVEST payout fee.",
           "Payout references, gross/fee/net breakdowns, and statuses are visible to the hotel in its dashboard.",
         ]}
       />
