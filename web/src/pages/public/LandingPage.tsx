@@ -4,6 +4,7 @@ import {
   ArrowRight, Building2, CalendarCheck, GraduationCap, PiggyBank, QrCode, RefreshCw, ScanLine, Store, TrendingUp,
   UtensilsCrossed, Wallet, ClipboardList, ShieldCheck, Users, MapPin, ChevronDown, LocateFixed, House, User,
 } from "lucide-react";
+import "../../styles/hero-see-more.css";
 import { PublicShell } from "../../components/public/PublicShell";
 import { HeroPhoto } from "../../components/public/HeroPhoto";
 import { DemoShowcase } from "../../components/public/DemoShowcase";
