@@ -46,7 +46,7 @@ function haversineKm(lat1: number, lng1: number, lat2: number, lng2: number): nu
   return 6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 }
 export default function LandingPage() {
-  const [location, setLocation] = useState<SavedMealVestLocation | null>(() => readSavedLocation());
+  const [location, setLocation] = useState<SavedMealVestLocation | null>(null);
   useEffect(() => { document.title = "MEALVEST — your food money, already planned"; }, []);
   return (
     <PublicShell>
@@ -164,8 +164,6 @@ function Hero({ location, onLocationChange }: {
     }, { enableHighAccuracy: true, timeout: 10000, maximumAge: 300000 });
   };
   const townLabel = locating ? "Locating..." : location ? location.town + ", KE" : locationError === "denied" ? "Choose town" : "Set location";
-  const distance = location?.lat != null && location.lng != null && featuredHotel?.latitude != null && featuredHotel?.longitude != null
-    ? haversineKm(location.lat, location.lng, featuredHotel.latitude, featuredHotel.longitude) : null;
   return (
     <section className="mv-container mvp-hero mvp-hero-new" aria-labelledby="mvp-hero-title">
       <header className="mvp-hero-header">
@@ -221,7 +219,7 @@ function Hero({ location, onLocationChange }: {
           <div className="mvp-meal-details">
             <div className="mvp-meal-hotel"><strong>{featuredHotel?.name || "Participating hotel"}</strong>
               <span className="mvp-meal-meta">{featuredHotel?.average_rating ? <b>★ {Number(featuredHotel.average_rating).toFixed(1)}</b> : null}
-                {distance != null ? " · " + distance.toFixed(1) + " km away" : featuredHotel?.location ? " · " + featuredHotel.location : ""}
+                {featuredHotel?.location ? " · " + featuredHotel.location : ""}
               </span>
             </div>
             <span className="mvp-scan-label"><QrCode size={23} /> Scan to eat</span>
@@ -421,7 +419,7 @@ function ParticipatingHotels({ location }: { location: SavedMealVestLocation | n
             className="mvp-shelf"
             aria-label="Participating hotels. Move your pointer across the shelf to browse."
           >
-            {featured.map((h) => <HotelCard key={h.id} hotel={h} preview={previews[h.id]} distanceKm={Number.isFinite(h.distance_km) ? h.distance_km : undefined} />)}
+            {featured.map((h) => <HotelCard key={h.id} hotel={h} preview={previews[h.id]} />)}
           </div>
         )}
       </div>
