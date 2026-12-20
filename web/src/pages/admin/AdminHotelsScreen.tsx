@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useCallback } from "react";
-import { PAYOUT_FEE_PERCENT, formatPayoutTime12, isValidPayoutTime, payoutConfigPayload } from "../../utils/payoutMode";
+import { formatPayoutTime12, isValidPayoutTime, payoutConfigPayload } from "../../utils/payoutMode";
 import { Store, Plus, Pencil, MapPin, Search, Eye, EyeOff, Calendar, Wallet, Clock, Ban, Check, RotateCcw } from "lucide-react";
 import { Spinner } from "../../components/Spinner";
 import { COLORS } from "../../styles/theme";
@@ -304,7 +304,7 @@ export default function AdminHotelsScreen() {
                 {item.status === "pending_verification" ? "Requested: " : "Partner since: "}
                 {timeAgo(item.created_at)}
               </span>
-              <span><Wallet size={14} aria-hidden="true" />Payout fee: {PAYOUT_FEE_PERCENT}% (fixed)</span>
+              <span><Wallet size={14} aria-hidden="true" />Payout fee: {item.payout_fee_percent}%</span>
 
               {editingPayoutId === item.id ? (
                 <div className="ah-edit" onClick={(e) => e.stopPropagation()}>
