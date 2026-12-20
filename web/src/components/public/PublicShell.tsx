@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Link, NavLink, useLocation } from "react-router-dom";
-import { Building2, House, LogIn, Store, User, UserPlus, FileText } from "lucide-react";
+import { Building2, House, LogIn, Store, User, UserPlus, FileText, Vote, Compass } from "lucide-react";
 import logo from "../../assets/mealvest-logo.png";
 import { FONTS } from "../../styles/theme";
 import { PublicFooter } from "./PublicFooter";
@@ -69,9 +69,13 @@ function PublicTopBar() {
             <House size={17} aria-hidden />
             <span className="mv-nav-label">Home</span>
           </NavLink>
-          <NavLink to="/hotels" title="Hotels">
-            <Store size={17} aria-hidden />
-            <span className="mv-nav-label">Hotels</span>
+          <NavLink to="/vote" title="Vote">
+            <Vote size={17} aria-hidden />
+            <span className="mv-nav-label">Vote</span>
+          </NavLink>
+          <NavLink to="/hotels" title="Explore Hotels">
+            <Compass size={17} aria-hidden />
+            <span className="mv-nav-label">Explore Hotels</span>
           </NavLink>
         </nav>
 
@@ -106,8 +110,8 @@ function PublicBottomNav() {
   const trigger = useRef<HTMLButtonElement>(null);
   const sheet = useRef<HTMLDivElement>(null);
 
-  const routeIndex = pathname.startsWith("/hotels") ? 1 : 0;
-  const index = open ? 2 : routeIndex;
+  const routeIndex = pathname.startsWith("/vote") ? 1 : pathname.startsWith("/hotels") ? 2 : 0;
+  const index = open ? 3 : routeIndex;
 
   // Every public page mounts its own copy of this pill, so on Home <-> Hotels the thumb
   // element is brand new and would just appear in place. Start it where the previous
@@ -175,19 +179,23 @@ function PublicBottomNav() {
         </>
       )}
       <nav
-        className="mv-bottomnav"
+        className="mv-bottomnav mvp-glass-nav"
         aria-label="Main"
         data-sheet-open={open}
-        style={{ ["--mv-nav-count" as string]: 3, ["--mv-nav-index" as string]: thumbIndex } as React.CSSProperties}
+        style={{ ["--mv-nav-count" as string]: 4, ["--mv-nav-index" as string]: thumbIndex } as React.CSSProperties}
       >
         <span className="mv-bottomnav-thumb" aria-hidden />
         <NavLink to="/" end aria-label="Home" onClick={() => setOpen(false)}>
           <House size={20} aria-hidden />
           <span>Home</span>
         </NavLink>
-        <NavLink to="/hotels" aria-label="Hotels" onClick={() => setOpen(false)}>
-          <Store size={20} aria-hidden />
-          <span>Hotels</span>
+        <NavLink to="/vote" aria-label="Vote" onClick={() => setOpen(false)}>
+          <Vote size={20} aria-hidden />
+          <span>Vote</span>
+        </NavLink>
+        <NavLink to="/hotels" aria-label="Explore Hotels" onClick={() => setOpen(false)}>
+          <Compass className="mvp-compass-icon" size={20} aria-hidden />
+          <span>Explore</span>
         </NavLink>
         <button
           ref={trigger}
