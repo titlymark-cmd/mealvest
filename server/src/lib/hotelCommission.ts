@@ -1,5 +1,6 @@
 /**
- * MEALVEST's hotel payout fee is fixed at 10%. It is applied once when a
+ * MEALVEST's hotel payout fee defaults to 10% and is admin-configurable. The rate is
+ * snapshotted on each new order and applied once when a
  * meal is redeemed and frozen on that order; later settings changes never
  * recalculate an existing order or payout.
  */
@@ -51,7 +52,7 @@ export function splitOrderAmountAtRate(amount: number, commissionPercent: number
   };
 }
 
-/** Splits a redeemed meal amount using integer cents to keep the 10% fee precise. */
+/** Splits a redeemed meal amount using integer cents at the default 10% rate. */
 export function splitOrderAmount(amount: number): { payoutFeeAmount: number; hotelAmount: number } {
   const grossCents = Math.round(amount * 100);
   const payoutFeeCents = Math.round((grossCents * PAYOUT_FEE_PERCENT) / 100);
@@ -62,8 +63,8 @@ export function splitOrderAmount(amount: number): { payoutFeeAmount: number; hot
 }
 
 /**
- * Provider fees are charged against MEALVEST's 10% share only. The hotel
- * always receives its frozen 90% share; any fee above the 10% commission is a
+ * Provider fees are charged against MEALVEST's frozen commission share only. The hotel
+ * always receives its frozen share; any provider fee above the commission is a
  * Mealvest shortfall, not a hotel deduction.
  */
 export function allocateProviderFee(
