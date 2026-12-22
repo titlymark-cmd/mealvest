@@ -5,6 +5,7 @@ import { NotificationBell } from "../components/notifications/NotificationBell";
 import { useWindowSize } from "../hooks/useWindowSize";
 import AdminOverviewScreen from "../pages/admin/AdminOverviewScreen";
 import AdminAnalyticsScreen from "../pages/admin/AdminAnalyticsScreen";
+import AdminUniversitiesScreen from "../pages/admin/AdminUniversitiesScreen";
 import AdminHotelsScreen from "../pages/admin/AdminHotelsScreen";
 import AdminDefaultMenuScreen from "../pages/admin/AdminDefaultMenuScreen";
 import AdminStudentsScreen from "../pages/admin/AdminStudentsScreen";
@@ -37,6 +38,7 @@ function AdminShell({ children }: { children: React.ReactNode }) {
     const labels: Record<string, string> = {
       "/admin/home": "Overview",
       "/admin/analytics": "Analytics",
+      "/admin/universities": "Universities",
       "/admin/hotels": "Hotels",
       "/admin/default-menu": "Default menu",
       "/admin/students": "Students",
@@ -83,6 +85,7 @@ export function AdminRoutes() {
     <Routes>
       <Route path="/admin/home" element={<AdminShell><AdminOverviewScreen /></AdminShell>} />
       <Route path="/admin/analytics" element={<AdminShell><AdminAnalyticsScreen /></AdminShell>} />
+      <Route path="/admin/universities" element={<AdminShell><AdminUniversitiesScreen /></AdminShell>} />
       <Route path="/admin/hotels" element={<AdminShell><AdminHotelsScreen /></AdminShell>} />
       <Route path="/admin/default-menu" element={<AdminShell><AdminDefaultMenuScreen /></AdminShell>} />
       <Route path="/admin/students" element={<AdminShell><AdminStudentsScreen /></AdminShell>} />
