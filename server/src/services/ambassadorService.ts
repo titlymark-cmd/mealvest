@@ -1904,30 +1904,58 @@ export async function getCentralAdminComparison() {
     avg_csat: string;
     ambassador_name: string;
   }>(
-    `SELECT u.id, u.name, u.slug, u.county, u.town, u.target_students,
-            COUNT(DISTINCT s.id) AS registered_students,
-            COUNT(DISTINCT s.id) FILTER (WHERE EXISTS (
-              SELECT 1 FROM budgets b WHERE b.user_id = s.user_id AND b.status = 'active'
-            )) AS active_students,
-            COUNT(DISTINCT h.id) FILTER (WHERE h.status = 'active') AS active_hotels,
-            COALESCE(SUM(o.amount), 0) AS total_gmv,
-            COALESCE(SUM(o.commission_amount), 0) AS total_commission,
-            COUNT(DISTINCT st.id) FILTER (WHERE st.status = 'resolved' OR st.status = 'closed') AS resolved_tickets,
-            COUNT(DISTINCT st.id) AS total_tickets,
-            COALESCE(AVG(st.csat_rating), 4.3) AS avg_csat,
+    `WITH student_metrics AS (
+       SELECT s.university_id,
+              COUNT(DISTINCT s.id) AS registered_students,
+              COUNT(DISTINCT s.id) FILTER (WHERE EXISTS (
+                SELECT 1 FROM budgets b WHERE b.user_id = s.user_id AND b.status = 'active'
+              )) AS active_students
+         FROM students s
+        GROUP BY s.university_id
+     ),
+     hotel_metrics AS (
+       SELECT h.university_id,
+              COUNT(DISTINCT h.id) FILTER (WHERE h.status = 'active') AS active_hotels
+         FROM hotels h
+        GROUP BY h.university_id
+     ),
+     order_metrics AS (
+       SELECT h.university_id,
+              COALESCE(SUM(o.amount), 0) AS total_gmv,
+              COALESCE(SUM(o.commission_amount), 0) AS total_commission
+         FROM hotels h
+         JOIN orders o ON o.hotel_id = h.id
+        GROUP BY h.university_id
+     ),
+     support_metrics AS (
+       SELECT st.university_id,
+              COUNT(*) FILTER (WHERE st.status IN ('resolved', 'closed')) AS resolved_tickets,
+              COUNT(*) AS total_tickets,
+              COALESCE(AVG(st.csat_rating), 4.3) AS avg_csat
+         FROM support_tickets st
+        GROUP BY st.university_id
+     )
+     SELECT u.id, u.name, u.slug, u.county, u.town, u.target_students,
+            COALESCE(sm.registered_students, 0) AS registered_students,
+            COALESCE(sm.active_students, 0) AS active_students,
+            COALESCE(hm.active_hotels, 0) AS active_hotels,
+            COALESCE(om.total_gmv, 0) AS total_gmv,
+            COALESCE(om.total_commission, 0) AS total_commission,
+            COALESCE(sup.resolved_tickets, 0) AS resolved_tickets,
+            COALESCE(sup.total_tickets, 0) AS total_tickets,
+            COALESCE(sup.avg_csat, 4.3) AS avg_csat,
             (SELECT ua.full_name
                FROM university_ambassadors ua
                JOIN ambassador_assignments aa ON aa.ambassador_id = ua.id
               WHERE aa.university_id = u.id AND aa.status = 'active'
               LIMIT 1) AS ambassador_name
        FROM universities u
-       LEFT JOIN students s ON s.university_id = u.id
-       LEFT JOIN hotels h ON h.university_id = u.id
-       LEFT JOIN orders o ON o.hotel_id = h.id
-       LEFT JOIN support_tickets st ON st.university_id = u.id
+       LEFT JOIN student_metrics sm ON sm.university_id = u.id
+       LEFT JOIN hotel_metrics hm ON hm.university_id = u.id
+       LEFT JOIN order_metrics om ON om.university_id = u.id
+       LEFT JOIN support_metrics sup ON sup.university_id = u.id
       WHERE u.is_active = true
-      GROUP BY u.id
-      ORDER BY registered_students DESC`
+      ORDER BY COALESCE(sm.registered_students, 0) DESC, u.name ASC`
   );
 
   const rankings = unisRes.rows.map((row, index) => {
