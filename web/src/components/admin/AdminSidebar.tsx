@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { NavLink, Link, useLocation } from "react-router-dom";
-import { TrendingUp, Building2, Users, ShoppingBag, CreditCard, LogOut, BarChart3, Megaphone, Wallet, UtensilsCrossed, Ellipsis, ShieldCheck } from "lucide-react";
+import { TrendingUp, Building2, Users, ShoppingBag, CreditCard, LogOut, BarChart3, Megaphone, Wallet, UtensilsCrossed, Ellipsis, ShieldCheck, GraduationCap } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { useWindowSize } from "../../hooks/useWindowSize";
 import { SIDEBAR_WIDTH, SIDEBAR_MOBILE_BREAKPOINT } from "../layout/sidebarConfig";
@@ -12,6 +12,7 @@ import { Modal } from "../ui/Modal";
 const NAV_ITEMS = [
   { to: "/admin/home", label: "Overview", icon: TrendingUp, end: true },
   { to: "/admin/analytics", label: "Analytics", icon: BarChart3 },
+  { to: "/admin/universities", label: "Universities", icon: GraduationCap },
   { to: "/admin/hotels", label: "Hotels", icon: Building2 },
   { to: "/admin/default-menu", label: "Default Menu", icon: UtensilsCrossed },
   { to: "/admin/students", label: "Students", icon: Users },
@@ -23,10 +24,10 @@ const NAV_ITEMS = [
 ];
 
 const NAV_GROUPS = [
-  { label: "Workspace", items: NAV_ITEMS.slice(0, 2) },
-  { label: "Partners & users", items: NAV_ITEMS.slice(2, 6) },
-  { label: "Finance", items: NAV_ITEMS.slice(6, 8) },
-  { label: "Platform", items: NAV_ITEMS.slice(8) },
+  { label: "Workspace", items: NAV_ITEMS.slice(0, 3) },
+  { label: "Partners & users", items: NAV_ITEMS.slice(3, 7) },
+  { label: "Finance", items: NAV_ITEMS.slice(7, 9) },
+  { label: "Platform", items: NAV_ITEMS.slice(9) },
 ];
 
 // Re-exported under admin-specific names for existing call sites —
