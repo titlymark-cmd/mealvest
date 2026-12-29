@@ -15,6 +15,7 @@ import AdminPayoutsScreen from "../pages/admin/AdminPayoutsScreen";
 import AdminSecurityScreen from "../pages/admin/AdminSecurityScreen";
 import { VerificationBanner } from "../components/account/VerificationBanner";
 import { VerifyEmailScreen } from "../pages/VerifyEmailScreen";
+import { AmbassadorRoutes } from "./AmbassadorRoutes";
 import { useLocation } from "react-router-dom";
 
 /**
@@ -92,6 +93,8 @@ export function AdminRoutes() {
       <Route path="/admin/payouts" element={<AdminShell><AdminPayoutsScreen /></AdminShell>} />
       <Route path="/admin/security" element={<AdminShell><AdminSecurityScreen /></AdminShell>} />
       <Route path="/verify-email" element={<VerifyEmailScreen />} />
+      {/* Central admins can open the same live ambassador command centre without changing roles. */}
+      <Route path="/ambassador/*" element={<AmbassadorRoutes />} />
       <Route path="*" element={<Navigate to="/admin/home" replace />} />
     </Routes>
   );

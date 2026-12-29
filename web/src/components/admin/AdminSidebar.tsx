@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { NavLink, Link, useLocation } from "react-router-dom";
-import { TrendingUp, Building2, Users, ShoppingBag, CreditCard, LogOut, BarChart3, Megaphone, Wallet, UtensilsCrossed, Ellipsis, ShieldCheck } from "lucide-react";
+import { TrendingUp, Building2, Users, ShoppingBag, CreditCard, LogOut, BarChart3, Megaphone, Wallet, UtensilsCrossed, Ellipsis, ShieldCheck, GraduationCap } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { useWindowSize } from "../../hooks/useWindowSize";
 import { SIDEBAR_WIDTH, SIDEBAR_MOBILE_BREAKPOINT } from "../layout/sidebarConfig";
@@ -19,6 +19,7 @@ const NAV_ITEMS = [
   { to: "/admin/payments", label: "Payments", icon: CreditCard },
   { to: "/admin/payouts", label: "Payouts", icon: Wallet },
   { to: "/admin/notifications", label: "Notifications", icon: Megaphone },
+  { to: "/ambassador/overview", label: "University Ambassadors", icon: GraduationCap },
   { to: "/admin/security", label: "Security", icon: ShieldCheck },
 ];
 
