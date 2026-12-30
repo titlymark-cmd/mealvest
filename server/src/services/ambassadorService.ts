@@ -61,6 +61,18 @@ export async function resolveUniversityScope(
     };
   }
 
+  if (user.role === "student") {
+    const res = await pool.query<{university_id:string;name:string;slug:string}>(
+      `SELECT aa.university_id,u.name,u.slug FROM ambassador_assignments aa
+       JOIN university_ambassadors ua ON ua.id=aa.ambassador_id
+       JOIN universities u ON u.id=aa.university_id
+       WHERE ua.user_id=$1 AND aa.status='active' LIMIT 1`,[user.id]);
+    const assignment=res.rows[0];
+    if(!assignment) throw new ApiError(403,"NO_ACTIVE_ASSIGNMENT","This student account has no active ambassador assignment.");
+    if(requestedUniversityId && requestedUniversityId!==assignment.university_id) throw new ApiError(403,"FORBIDDEN","You are not authorized to access another university.");
+    return {universityId:assignment.university_id,universityName:assignment.name,universitySlug:assignment.slug,role:"university_ambassador",isCentralAdmin:false};
+  }
+
   if (user.role === "university_ambassador") {
     const res = await pool.query<{ university_id: string; name: string; slug: string }>(
       `SELECT aa.university_id, u.name, u.slug
