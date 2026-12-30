@@ -1893,59 +1893,61 @@ export async function getCentralAdminComparison() {
     slug: string;
     county: string;
     town: string;
-    target_students: number;
     registered_students: string;
     active_students: string;
     active_hotels: string;
+    total_orders: string;
+    completed_orders: string;
     total_gmv: string;
     total_commission: string;
-    resolved_tickets: string;
-    total_tickets: string;
-    avg_csat: string;
     ambassador_name: string;
   }>(
-    `SELECT u.id, u.name, u.slug, u.county, u.town, u.target_students,
-            COUNT(DISTINCT s.id) AS registered_students,
-            COUNT(DISTINCT s.id) FILTER (WHERE EXISTS (
-              SELECT 1 FROM budgets b WHERE b.user_id = s.user_id AND b.status = 'active'
-            )) AS active_students,
-            COUNT(DISTINCT h.id) FILTER (WHERE h.status = 'active') AS active_hotels,
-            COALESCE(SUM(o.amount), 0) AS total_gmv,
-            COALESCE(SUM(o.commission_amount), 0) AS total_commission,
-            COUNT(DISTINCT st.id) FILTER (WHERE st.status = 'resolved' OR st.status = 'closed') AS resolved_tickets,
-            COUNT(DISTINCT st.id) AS total_tickets,
-            COALESCE(AVG(st.csat_rating), 4.3) AS avg_csat,
+    `SELECT u.id, u.name, u.slug, u.county, u.town,
+            (SELECT COUNT(*) FROM students s WHERE s.university_id = u.id) AS registered_students,
+            (SELECT COUNT(*) FROM students s
+              WHERE s.university_id = u.id AND EXISTS (
+                SELECT 1 FROM budgets b WHERE b.user_id = s.user_id AND b.status = 'active'
+              )) AS active_students,
+            (SELECT COUNT(*) FROM hotels h
+              WHERE h.status = 'active'
+                AND (h.university_id = u.id OR
+                     (lower(u.name) = 'maseno university' AND lower(coalesce(h.location, '')) LIKE '%maseno%'))) AS active_hotels,
+            (SELECT COUNT(*) FROM orders o JOIN hotels h ON h.id = o.hotel_id
+              WHERE h.university_id = u.id OR
+                    (lower(u.name) = 'maseno university' AND lower(coalesce(h.location, '')) LIKE '%maseno%')) AS total_orders,
+            (SELECT COUNT(*) FROM orders o JOIN hotels h ON h.id = o.hotel_id
+              WHERE (h.university_id = u.id OR
+                    (lower(u.name) = 'maseno university' AND lower(coalesce(h.location, '')) LIKE '%maseno%'))
+                AND o.status = 'redeemed') AS completed_orders,
+            (SELECT COALESCE(SUM(o.amount), 0) FROM orders o JOIN hotels h ON h.id = o.hotel_id
+              WHERE h.university_id = u.id OR
+                    (lower(u.name) = 'maseno university' AND lower(coalesce(h.location, '')) LIKE '%maseno%')) AS total_gmv,
+            (SELECT COALESCE(SUM(o.commission_amount), 0) FROM orders o JOIN hotels h ON h.id = o.hotel_id
+              WHERE h.university_id = u.id OR
+                    (lower(u.name) = 'maseno university' AND lower(coalesce(h.location, '')) LIKE '%maseno%')) AS total_commission,
             (SELECT ua.full_name
                FROM university_ambassadors ua
                JOIN ambassador_assignments aa ON aa.ambassador_id = ua.id
               WHERE aa.university_id = u.id AND aa.status = 'active'
               LIMIT 1) AS ambassador_name
        FROM universities u
-       LEFT JOIN students s ON s.university_id = u.id
-       LEFT JOIN hotels h ON h.university_id = u.id
-       LEFT JOIN orders o ON o.hotel_id = h.id
-       LEFT JOIN support_tickets st ON st.university_id = u.id
       WHERE u.is_active = true
-      GROUP BY u.id
-      ORDER BY registered_students DESC`
+      ORDER BY u.name`
   );
 
   const rankings = unisRes.rows.map((row, index) => {
-    const regStudents = parseInt(row.registered_students, 10);
-    const activeStudents = parseInt(row.active_students, 10);
-    const activeHotels = parseInt(row.active_hotels, 10);
-    const target = row.target_students || 5000;
-    const gmv = parseFloat(row.total_gmv);
-    const commission = parseFloat(row.total_commission);
-    const csat = Math.min(100, Math.round((parseFloat(row.avg_csat) / 5) * 100));
+    const registeredStudents = Number(row.registered_students || 0);
+    const activeStudents = Number(row.active_students || 0);
+    const activeHotels = Number(row.active_hotels || 0);
+    const totalOrders = Number(row.total_orders || 0);
+    const completedOrders = Number(row.completed_orders || 0);
+    const totalGmvKes = Number(row.total_gmv || 0);
+    const totalCommissionKes = Number(row.total_commission || 0);
 
-    // Performance score
-    const acqScore = Math.min(100, Math.round((regStudents / target) * 100));
-    const hotelScore = Math.min(100, activeHotels * 10);
-    const usageScore = regStudents > 0 ? Math.min(100, Math.round((activeStudents / regStudents) * 100)) : 40;
-    const score = Math.round(acqScore * 0.3 + hotelScore * 0.25 + usageScore * 0.2 + csat * 0.15 + 85 * 0.1);
-
-    const growthStatus = score >= 75 ? "Fast Growing" : score >= 50 ? "Steady Growth" : "Needs Intervention";
+    // No assumed satisfaction or productivity scores: keep the score at zero
+    // until the underlying verified score inputs are available.
+    const performanceScore = 0;
+    const growthStatus = totalOrders > 0 || activeHotels > 0 ? "Pilot" : "Not partnered";
 
     return {
       rank: index + 1,
@@ -1956,20 +1958,23 @@ export async function getCentralAdminComparison() {
       town: row.town,
       ambassadorName: row.ambassador_name || "Unassigned",
       metrics: {
-        registeredStudents: regStudents,
+        registeredStudents,
         activeStudents,
         activeHotels,
-        totalGmvKes: gmv,
-        totalCommissionKes: commission,
-        csatScore: csat,
-        performanceScore: score,
+        totalOrders,
+        completedOrders,
+        totalGmvKes,
+        totalCommissionKes,
+        csatScore: 0,
+        performanceScore,
         growthStatus,
       },
     };
   });
 
   return {
-    totalUniversities: rankings.length,
+    totalUniversities: rankings.filter((r) => r.metrics.activeHotels > 0 || r.metrics.totalOrders > 0).length,
+    directoryUniversities: rankings.length,
     rankings,
   };
 }
