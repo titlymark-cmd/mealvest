@@ -81,8 +81,6 @@ export default function ParentDashboardScreen() {
       setInviteUrl(data.inviteUrl || "");
       setInviteCopied(false);
       setStatus((data.invitationType === "new_student" ? "Invitation saved for an unregistered student. " : "Family request sent to a registered student. ") + (data.sms?.sent ? "MobileSasa accepted the SMS request; confirm delivery on the receiving phone." : "SMS was not accepted: " + (data.sms?.error || "SMS provider is not configured.") + " You can copy the registration link below."));
-      setStudentPhone("");
-      setShowLink(false);
       await loadRelationships();
     } catch (err) { setError(err instanceof Error ? err.message : "Could not send the family request."); }
     finally { setLinkBusy(false); }
