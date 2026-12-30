@@ -27,7 +27,8 @@ export default function ParentDashboardScreen() {
   const [studentPhone, setStudentPhone] = useState("");
   const studentPhoneRef = useRef(studentPhone);
   studentPhoneRef.current = studentPhone;
-  const [relationship, setRelationship] = useState("Parent");
+  const [relationship, setRelationship] = useState("Guardian");
+  const [editingLimit, setEditingLimit] = useState(false);
   const [linkBusy, setLinkBusy] = useState(false);
   const [amount, setAmount] = useState("500");
   const [busy, setBusy] = useState(false);
@@ -241,7 +242,7 @@ export default function ParentDashboardScreen() {
         <section className="mv-parent-mini-card" style={s.miniCard}>
           <div style={s.miniIcon}><ShieldCheck size={21}/></div><div style={s.miniLabel}>Daily limit</div>
           <strong className="mv-parent-mini-value" style={s.miniValue}>KSh {kes(dailyLimit)}</strong>
-          <button type="button" style={s.textAction} onClick={() => document.getElementById("parent-wallet-controls")?.scrollIntoView({behavior:"smooth",block:"center"})}>Edit limit <ArrowRight size={15}/></button>
+          <button type="button" style={s.textAction} onClick={() => { setEditingLimit(true); document.getElementById("parent-wallet-controls")?.scrollIntoView({behavior:"smooth",block:"center"}); }}>Edit limit <ArrowRight size={15}/></button>
         </section>
         <section style={s.miniCard}>
           <div style={s.miniIcon}>{paused ? <Pause size={21}/> : <Play size={21}/>}</div><div style={s.miniLabel}>Wallet funding & spending</div>
@@ -253,7 +254,7 @@ export default function ParentDashboardScreen() {
       <section id="parent-wallet-controls" className="mv-parent-section-card" style={s.sectionCard}>
         <div className="mv-parent-section-head" style={s.sectionHead}><div><h2>Wallet controls</h2><p>Changes are enforced by MealVest before meal reservations.</p></div><ShieldCheck size={22}/></div>
         {selected ? <>
-          <label style={s.label}>Daily spending limit <strong>KSh {kes(dailyLimit)}</strong></label>
+          {editingLimit && <p style={s.hint}>Adjust the daily limit below, then save to apply it to this student wallet.</p>}<label style={s.label}>Daily spending limit <strong>KSh {kes(dailyLimit)}</strong></label>
           <input aria-label="Daily spending limit" type="range" min="0" max="5000" step="100" value={dailyLimit} onChange={e => setDailyLimit(Number(e.target.value))} style={s.range}/>
           <div style={s.controlRow}><span>Low balance alerts</span><input aria-label="Low balance alerts" type="checkbox" checked={lowBalanceAlert} onChange={e => setLowBalanceAlert(e.target.checked)}/></div>
           <div style={s.controlRow}><span>Pause wallet spending</span><input aria-label="Pause wallet spending" type="checkbox" checked={paused} onChange={e => setPaused(e.target.checked)}/></div>
@@ -267,7 +268,7 @@ export default function ParentDashboardScreen() {
           <label style={s.label}>Student's registered MealVest phone number</label>
           <input required value={studentPhone} onChange={e => setStudentPhone(e.target.value)} placeholder="07xx xxx xxx" type="tel" style={s.input}/>
           <label style={s.label}>Your relationship</label>
-          <select value={relationship} onChange={e => setRelationship(e.target.value)} style={s.input}><option>Parent</option><option>Mother</option><option>Father</option><option>Guardian</option><option>Other</option></select>
+          <select value={relationship} onChange={e => setRelationship(e.target.value)} style={s.input}><option>Mother</option><option>Father</option><option>Guardian</option><option>Other</option></select>
           <button disabled={linkBusy || !studentPhone.trim()} style={s.secondary}>{linkBusy ? "Sending…" : "Send link request"}</button>
         </form>}
         {loading ? <p style={s.hint}>Loading family links…</p> : relationships.length === 0 ? <p style={s.hint}>No students linked yet. Send a link request and ask the student to approve it.</p> :
