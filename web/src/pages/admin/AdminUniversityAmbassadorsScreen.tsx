@@ -74,6 +74,38 @@ export default function AdminUniversityAmbassadorsScreen() {
     if (digits.startsWith("7") || digits.startsWith("1")) digits = "254" + digits;
     return digits;
   };
+  const shareInvite = async (channel: "whatsapp" | "email" | "sms") => {
+    if (!selected || !contactName.trim() || !contactPhone.trim() || !contactEmail.trim()) {
+      window.alert("Complete the ambassador name, mobile number and email first."); return;
+    }
+    let invite = inviteResult;
+    if (!invite?.inviteUrl) {
+      if (creatingInvite) return;
+      setCreatingInvite(true); setInviteError("");
+      try {
+        invite = await createAdminAmbassadorInvite(authFetch, {
+          universityId: selected.id, fullName: contactName, email: contactEmail, phoneNumber: contactPhone,
+        });
+        setInviteResult(invite);
+        if (!invite.emailSent) setInviteError(invite.emailError || "Email delivery failed. You can still share the activation link.");
+        await refresh();
+      } catch (err) {
+        setInviteError(err instanceof Error ? err.message : "Could not create the invitation."); return;
+      } finally { setCreatingInvite(false); }
+    }
+    const phone = normalisePhone(contactPhone);
+    const message = "Hello " + contactName.trim() + "! You are invited to become the MealVest University Ambassador for " + selected.name + ". Activate your dashboard: " + invite.inviteUrl + ". This single-use link expires in 72 hours. You will set your own password and PIN. MealVest Team";
+    if (channel === "whatsapp") {
+      if (!phone.startsWith("254") || phone.length !== 12) { window.alert("Enter a valid Kenyan mobile number."); return; }
+      window.location.href = "https://wa.me/" + phone + "?text=" + encodeURIComponent(message);
+    } else if (channel === "email") {
+      window.location.href = "https://mail.google.com/mail/?view=cm&fs=1&to=" + encodeURIComponent(contactEmail.trim()) + "&su=" + encodeURIComponent("MealVest University Ambassador Invitation") + "&body=" + encodeURIComponent(message);
+    } else {
+      if (!phone.startsWith("254") || phone.length !== 12) { window.alert("Enter a valid Kenyan mobile number."); return; }
+      window.location.href = "sms:+" + phone + "?body=" + encodeURIComponent(message);
+    }
+  };
+
   const openWhatsApp = () => {
     const phone = normalisePhone(contactPhone);
     if (!phone.startsWith("254") || phone.length !== 12) { window.alert("Enter a valid Kenyan mobile number, e.g. 07XX XXX XXX."); return; }
@@ -172,7 +204,7 @@ export default function AdminUniversityAmbassadorsScreen() {
           <button className="uac-send email" style={{width:"100%",marginTop:4}} type="button" onClick={() => void createInvite()} disabled={creatingInvite || !contactName.trim() || !contactPhone.trim() || !contactEmail.trim()}>{creatingInvite ? "Creating secure account…" : "Create account & issue activation link"}</button>
           {inviteError && <div className="uac-error" role="alert">{inviteError}</div>}
           {inviteResult && <div className="uac-message"><b>{inviteResult.fullName}</b> · {inviteResult.universityName}<br/>{inviteResult.emailSent ? "Activation email sent." : "Email not sent."}<br/>{inviteResult.inviteUrl ? inviteResult.inviteUrl : "No active link is available. Use resend after resolving email configuration."}</div>}
-          <div className="uac-send-grid"><button className="uac-send whatsapp" type="button" onClick={openWhatsApp} disabled={!contactPhone.trim() || !inviteResult?.inviteUrl}><MessageCircle size={15}/> WhatsApp</button><button className="uac-send email" type="button" onClick={openEmail} disabled={!contactEmail.trim() || !inviteResult?.inviteUrl}><Mail size={15}/> Gmail</button><button className="uac-send sms" type="button" onClick={openSms} disabled={!contactPhone.trim() || !inviteResult?.inviteUrl}><Smartphone size={15}/> Messages</button></div>
+          <div className="uac-send-grid"><button className="uac-send whatsapp" type="button" onClick={() => void shareInvite("whatsapp")} disabled={creatingInvite || !contactPhone.trim() || !contactName.trim() || !contactEmail.trim()}><MessageCircle size={15}/> WhatsApp</button><button className="uac-send email" type="button" onClick={() => void shareInvite("email")} disabled={creatingInvite || !contactEmail.trim() || !contactName.trim() || !contactPhone.trim()}><Mail size={15}/> Gmail</button><button className="uac-send sms" type="button" onClick={() => void shareInvite("sms")} disabled={creatingInvite || !contactPhone.trim() || !contactName.trim() || !contactEmail.trim()}><Smartphone size={15}/> Messages</button></div>
           <div className="uac-message">{inviteMessage}</div>
           <p className="uac-note">Activation links are single-use and expire after 72 hours. The ambassador sets their own password and PIN; no credentials are sent in messages.</p>
         </div>
