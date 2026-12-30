@@ -152,7 +152,7 @@ export default function ParentDashboardScreen() {
       .mv-parent-dashboard h2 { font-size:clamp(19px,4.8vw,25px)!important; line-height:1.2; }
       .mv-parent-dashboard input,.mv-parent-dashboard select { max-width:100%; min-width:0; }
       .mv-parent-dashboard button { max-width:100%; }
-      .mv-parent-dashboard [style*="walletStats"] { gap:12px!important; }
+      .mv-parent-dashboard .mv-parent-wallet-stats { gap:12px!important; }
       .mv-parent-dashboard [style*="walletStats"] > div { min-width:0; flex:1 1 135px; }
       .mv-parent-dashboard [style*="primary"] { font-size:clamp(14px,3.8vw,16px)!important; gap:8px; padding:0 14px!important; }
       .mv-parent-dashboard [style*="sectionHead"] { align-items:flex-start!important; }
@@ -160,7 +160,7 @@ export default function ParentDashboardScreen() {
       .mv-parent-dashboard [style*="linkIdentity"] { flex:1 1 150px; }
       .mv-parent-dashboard [style*="linkActions"] { flex-wrap:wrap; }
       .mv-parent-dashboard [style*="miniValue"] { font-size:clamp(18px,5vw,22px)!important; }
-      .mv-parent-dashboard [style*="sectionCard"] { padding:clamp(14px,4vw,18px)!important; }
+      .mv-parent-dashboard .mv-parent-section-card { padding:clamp(14px,4vw,18px)!important; }
       @media(max-width:520px) {
         .mv-parent-dashboard { padding-top:12px!important; padding-bottom:32px!important; }
         .mv-parent-dashboard header { margin-bottom:20px!important; }
@@ -174,7 +174,7 @@ export default function ParentDashboardScreen() {
         .mv-parent-dashboard [style*="walletStats"] b { font-size:13px; }
         .mv-parent-dashboard [style*="walletStats"] small { display:block; font-size:11px; }
         .mv-parent-dashboard [style*="primary"] { height:49px!important; }
-        .mv-parent-dashboard [style*="actionGrid"] { grid-template-columns:1fr!important; gap:10px!important; }
+        .mv-parent-dashboard .mv-parent-action-grid { grid-template-columns:1fr!important; gap:10px!important; }
         .mv-parent-dashboard [style*="miniCard"] { padding:14px!important; }
         .mv-parent-dashboard [style*="miniValue"] { margin-bottom:6px!important; }
         .mv-parent-dashboard [style*="sectionHead"] { flex-wrap:wrap; }
@@ -208,7 +208,7 @@ export default function ParentDashboardScreen() {
           <div style={s.walletLabel}><Wallet size={18}/> {selected ? selected.student_name + "'s Wallet" : "Student Wallet"}<button type="button" style={s.eye} aria-label={balanceVisible ? "Hide balance" : "Show balance"} onClick={() => setBalanceVisible(v => !v)}>{balanceVisible ? <Eye size={18}/> : <EyeOff size={18}/>}</button></div>
           <div style={s.balanceLabel}>Available balance</div>
           <div style={s.balance}>{selected ? (balanceVisible ? "KSh " + kes(selected.remaining_amount) : "KSh ••••••") : "—"}</div>
-          <div style={s.walletStats}>
+          <div className="mv-parent-wallet-stats" style={s.walletStats}>
             <div><ShieldCheck size={19}/><span><b>KSh {kes(selected?.daily_limit ?? dailyLimit)}</b><small>Daily limit</small></span></div>
             <div><Wallet size={19}/><span><b>{selected?.paused ? "Paused" : "Active"}</b><small>Wallet status</small></span></div>
           </div>
@@ -222,7 +222,7 @@ export default function ParentDashboardScreen() {
         </div>
       </section>
 
-      <div style={s.actionGrid}>
+      <div className="mv-parent-action-grid" style={s.actionGrid}>
         <section style={s.miniCard}>
           <div style={s.miniIcon}><ShieldCheck size={21}/></div><div style={s.miniLabel}>Daily limit</div>
           <strong style={s.miniValue}>KSh {kes(dailyLimit)}</strong>
@@ -235,7 +235,7 @@ export default function ParentDashboardScreen() {
         </section>
       </div>
 
-      <section id="parent-wallet-controls" style={s.sectionCard}>
+      <section id="parent-wallet-controls" className="mv-parent-section-card" style={s.sectionCard}>
         <div style={s.sectionHead}><div><h2>Wallet controls</h2><p>Changes are enforced by MealVest before meal reservations.</p></div><ShieldCheck size={22}/></div>
         {selected ? <>
           <label style={s.label}>Daily spending limit <strong>KSh {kes(dailyLimit)}</strong></label>
@@ -246,7 +246,7 @@ export default function ParentDashboardScreen() {
         </> : <p style={s.hint}>Accept a student link before setting wallet controls.</p>}
       </section>
 
-      <section style={s.sectionCard}>
+      <section className="mv-parent-section-card" style={s.sectionCard}>
         <div style={s.sectionHead}><div><h2>Students</h2><p>Linked accounts and approval requests.</p></div><button type="button" style={s.addButton} onClick={() => setShowLink(v => !v)}><Plus size={16}/> Link student</button></div>
         {showLink && <form onSubmit={requestLink} style={s.linkForm}>
           <label style={s.label}>Student's registered MealVest phone number</label>
