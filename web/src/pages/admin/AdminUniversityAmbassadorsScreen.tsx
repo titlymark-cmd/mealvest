@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { Activity, Bell, GraduationCap, RefreshCw, ShoppingBag, Users, X, Eye, Send } from "lucide-react";
+import { Activity, Bell, GraduationCap, RefreshCw, ShoppingBag, Users, X, Eye, Send, MessageCircle, Mail, Smartphone } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { fetchUniversities, UniversityItem } from "../../services/ambassadorApi";
 import { Spinner } from "../../components/Spinner";
@@ -43,6 +43,14 @@ export default function AdminUniversityAmbassadorsScreen() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [selected, setSelected] = useState<UniversityItem | null>(null);
+  const [contactName, setContactName] = useState("");
+  const [contactPhone, setContactPhone] = useState("");
+  const [contactEmail, setContactEmail] = useState("");
+  const inviteMessage = selected ? "Hello " + (contactName.trim() || "there") + "! 👋\n\nYou are invited to become the MealVest University Ambassador for " + selected.name + ". Help students on your campus discover easier meal planning, hotel subscriptions and smarter student spending.\n\nGet started at https://mealvest.co.ke\n\nReply here if you are interested and we will guide you through onboarding.\n\nMealVest Team" : "";
+  const normalisePhone = (value: string) => { let digits = value.replace(/\D/g, ""); if (digits.startsWith("0")) digits = "254" + digits.slice(1); if (digits.startsWith("7") || digits.startsWith("1")) digits = "254" + digits; return digits; };
+  const openWhatsApp = () => { const phone = normalisePhone(contactPhone); if (phone.length < 11 || !phone.startsWith("254")) { window.alert("Enter a valid Kenyan mobile number, e.g. 07XX XXX XXX."); return; } window.open("https://wa.me/" + phone + "?text=" + encodeURIComponent(inviteMessage), "_blank", "noopener,noreferrer"); };
+  const openEmail = () => { if (!contactEmail.trim()) { window.alert("Add the ambassador's email address first."); return; } window.location.href = "mailto:" + contactEmail.trim() + "?subject=" + encodeURIComponent("MealVest University Ambassador Invitation") + "&body=" + encodeURIComponent(inviteMessage); };
+  const openSms = () => { const phone = normalisePhone(contactPhone); if (!phone) { window.alert("Add a mobile number first."); return; } window.location.href = "sms:+" + phone + "?body=" + encodeURIComponent(inviteMessage); };
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -109,6 +117,8 @@ export default function AdminUniversityAmbassadorsScreen() {
       .uac-modal p{font-size:12px;line-height:1.5;color:#8b7564;margin:0}
       .uac-close{border:0;background:#f4e8dc;border-radius:50%;width:34px;height:34px;display:grid;place-items:center;color:#56331f}
       .uac-note{margin-top:14px;border-radius:12px;background:#fff0df;padding:12px;font-size:12px;line-height:1.5;color:#81400f}
+      .uac-form{display:grid;gap:10px;margin-top:15px}.uac-field{display:grid;gap:5px;font-size:11px;font-weight:750;color:#79563f}.uac-field input{width:100%;box-sizing:border-box;border:1px solid #ead9c8;background:#fff;border-radius:10px;padding:11px 12px;color:#432718;font:inherit;font-size:13px}
+      .uac-send-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:7px;margin-top:13px}.uac-send{border:0;border-radius:11px;padding:11px 7px;display:flex;align-items:center;justify-content:center;gap:5px;font-size:11px;font-weight:850;min-height:42px}.uac-send.whatsapp{background:#168b4b;color:white}.uac-send.email{background:#fff0df;color:#80400f}.uac-send.sms{background:#eee9ff;color:#563c9d}.uac-send:disabled{opacity:.45}.uac-message{white-space:pre-wrap;margin-top:12px;padding:11px;border:1px solid #efdfcf;border-radius:10px;background:#fff;font-size:11px;line-height:1.5;color:#70513b;max-height:150px;overflow:auto}
       @media(min-width:760px){.uac-hero{border-radius:18px;margin:0;padding:24px}.uac-kpis{grid-template-columns:repeat(4,minmax(0,1fr))}.uac-row{padding:13px 2px}}
       @media(max-width:380px){.uac-action{padding:7px 6px;font-size:9px}.uac-row{gap:7px}.uac-school strong{font-size:11px}}
     `}</style>
@@ -165,8 +175,20 @@ export default function AdminUniversityAmbassadorsScreen() {
 
     {selected && <div className="uac-modal-backdrop" role="presentation" onClick={()=>setSelected(null)}>
       <section className="uac-modal" role="dialog" aria-modal="true" aria-label={selected.name} onClick={e=>e.stopPropagation()}>
-        <div className="uac-modal-head"><div><h3>{selected.name}</h3><p>University profile and onboarding status.</p></div><button className="uac-close" onClick={()=>setSelected(null)} aria-label="Close"><X size={17}/></button></div>
-        <div className="uac-note">{universities.some(u=>u.id===selected.id) ? "This university is in the MealVest directory. The temporary ambassador invitation workflow is the next implementation step." : "This is a directory entry. It must be registered in MealVest before an invitation can be issued."}</div>
+        <div className="uac-modal-head"><div><h3>Invite an ambassador</h3><p>{selected.name}</p></div><button className="uac-close" onClick={()=>setSelected(null)} aria-label="Close"><X size={17}/></button></div>
+        <div className="uac-note">Add their contact details. WhatsApp is the active invitation channel for now; Gmail and Messages are available as alternatives.</div>
+        <div className="uac-form">
+          <label className="uac-field">Full name<input value={contactName} onChange={e=>setContactName(e.target.value)} placeholder="Ambassador's name"/></label>
+          <label className="uac-field">WhatsApp / mobile number<input type="tel" value={contactPhone} onChange={e=>setContactPhone(e.target.value)} placeholder="07XX XXX XXX"/></label>
+          <label className="uac-field">Email address<input type="email" value={contactEmail} onChange={e=>setContactEmail(e.target.value)} placeholder="name@example.com"/></label>
+          <div className="uac-send-grid">
+            <button className="uac-send whatsapp" type="button" onClick={openWhatsApp} disabled={!contactPhone.trim()}><MessageCircle size={15}/> WhatsApp</button>
+            <button className="uac-send email" type="button" onClick={openEmail} disabled={!contactEmail.trim()}><Mail size={15}/> Gmail</button>
+            <button className="uac-send sms" type="button" onClick={openSms} disabled={!contactPhone.trim()}><Smartphone size={15}/> Messages</button>
+          </div>
+          <div className="uac-message">{inviteMessage}</div>
+          <p style={{fontSize:10,color:"#927d6d",lineHeight:1.4,margin:"2px 0 0"}}>WhatsApp opens a pre-filled chat. Tap Send in WhatsApp to deliver it. Automatic background sending requires an approved WhatsApp Business API integration.</p>
+        </div>
       </section>
     </div>}
   </section>;
