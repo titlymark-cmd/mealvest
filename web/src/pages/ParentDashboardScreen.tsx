@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useAuth } from "../context/AuthContext";
 import { ApiError } from "../services/authApi";
-import { Wallet, ArrowRight, CheckCircle2, Clock3, AlertCircle, Users, ShieldCheck, Plus, Eye, EyeOff, Smartphone, Pause, Play, ChevronRight, LogOut, Copy } from "lucide-react";
+import { Wallet, ArrowRight, CheckCircle2, Clock3, AlertCircle, Users, ShieldCheck, Plus, Eye, EyeOff, Smartphone, Pause, Play, ChevronRight, LogOut, Copy, Send, UserRound, KeyRound } from "lucide-react";
 import logo from "../assets/mealvest-logo.png";
 
 type Relationship = {
@@ -43,7 +43,7 @@ export default function ParentDashboardScreen() {
   const [lowBalanceAlert, setLowBalanceAlert] = useState(true);
   const [controlsBusy, setControlsBusy] = useState(false);
   const [controlsNotice, setControlsNotice] = useState("");
-  const [balanceVisible, setBalanceVisible] = useState(true);
+  const [balanceVisible, setBalanceVisible] = useState(true);\n  const [profileOpen, setProfileOpen] = useState(false);
 
   const active = relationships.filter((item) => item.status === "active");
   const selected = active.find((item) => item.student_phone === studentPhone) || active[0] || null;
@@ -51,7 +51,7 @@ export default function ParentDashboardScreen() {
   const loadRelationships = useCallback(async () => {
     try {
       const data = await readBody(await authFetch("/api/family/relationships"));
-      const rows: Relationship[] = data.relationships || [];
+      const rows: Relationship[] = Array.isArray(data.relationships) ? data.relationships.filter((item: unknown): item is Relationship => Boolean(item && typeof item === "object" && "id" in item && "status" in item)) : [];
       setRelationships(rows);
       const current = rows.find((item) => item.status === "active" && item.student_phone === studentPhoneRef.current)
         || rows.find((item) => item.status === "active");
@@ -163,6 +163,11 @@ export default function ParentDashboardScreen() {
       .mv-parent-dashboard { position:relative; isolation:isolate; width:100%; max-width:820px; min-width:0; overflow-x:clip; padding-left:clamp(12px,3.5vw,24px)!important; padding-right:clamp(12px,3.5vw,24px)!important; }
       .mv-parent-dashboard .mv-parent-watermark { position:absolute; z-index:-1; top:12px; right:12px; width:96px; height:96px; object-fit:contain; opacity:.055; pointer-events:none; filter:grayscale(1); }
       .mv-parent-dashboard .mv-parent-logout { display:grid; place-items:center; width:38px; height:38px; padding:0; border:1px solid rgba(255,174,116,.28); border-radius:50%; background:rgba(255,138,61,.08); color:#ffb16e; cursor:pointer; }
+      .mv-parent-dashboard .mv-parent-profile-button { display:flex;align-items:center;gap:7px;min-height:38px;padding:0 13px;border:1px solid rgba(255,174,116,.28);border-radius:999px;background:rgba(255,138,61,.08);color:#ffcfaa;font:700 12px Poppins,sans-serif;cursor:pointer; }
+      .mv-parent-dashboard .mv-kite-flight { display:inline-flex;align-items:center;gap:9px;animation:mv-kite-launch 1.25s ease-in-out infinite; }
+      .mv-parent-dashboard .mv-kite-flight svg { filter:drop-shadow(0 0 7px rgba(255,245,220,.45));transform:rotate(-18deg); }
+      @keyframes mv-kite-launch { 0%{transform:translate(-8px,7px) rotate(-5deg);opacity:.45} 45%{transform:translate(3px,-5px) rotate(4deg);opacity:1} 100%{transform:translate(13px,-13px) rotate(-2deg);opacity:.7} }
+      @media(prefers-reduced-motion:reduce){.mv-parent-dashboard .mv-kite-flight{animation:none}}
       .mv-parent-dashboard main,.mv-parent-dashboard section,.mv-parent-dashboard form { min-width:0; max-width:100%; }
       .mv-parent-dashboard h1 { font-size:clamp(27px,6vw,42px)!important; overflow-wrap:anywhere; }
       .mv-parent-dashboard h2 { font-size:clamp(19px,4.8vw,25px)!important; line-height:1.2; }
@@ -244,7 +249,7 @@ export default function ParentDashboardScreen() {
           <form onSubmit={start}>
             <label style={s.srOnly} htmlFor="parent-fund-amount">Amount in Kenyan shillings</label>
             <input id="parent-fund-amount" type="number" required min="100" max="50000" step="1" value={amount} onChange={e => setAmount(e.target.value)} style={s.amountInput} />
-            <button className="mv-parent-primary" type="submit" disabled={busy || !selected || !amount.trim()} style={{...s.primary,opacity:busy || !selected ? .62 : 1,cursor:busy || !selected ? "not-allowed" : "pointer"}}><Smartphone size={20}/>{busy ? "Sending M-PESA prompt…" : "Send via M-PESA"}<ArrowRight size={21}/></button>
+            <button className="mv-parent-primary" type="submit" disabled={busy || !selected || !amount.trim()} style={{...s.primary,opacity:busy || !selected ? .62 : 1,cursor:busy || !selected ? "not-allowed" : "pointer"}}><Smartphone size={20}/>{busy ? <span className="mv-kite-flight"><Send size={19}/> Sending request…</span> : "Send via M-PESA"}<ArrowRight size={21}/></button>
           </form>
           <p style={s.hint}>M-PESA prompt is sent to your registered parent phone. Minimum KSh 100 · Maximum KSh 50,000.</p>
           {payment && <div style={s.result}><b>Payment request created</b><p>{payment.studentName} · KSh {kes(payment.amount)}</p><small>Reference: {payment.reference}</small><button type="button" disabled={busy} onClick={verify} style={s.verify}><CheckCircle2 size={16}/> Verify payment</button></div>}
@@ -287,11 +292,11 @@ export default function ParentDashboardScreen() {
           <input required value={studentPhone} onChange={e => setStudentPhone(e.target.value)} placeholder="Student mobile e.g. 07xx xxx xxx" type="tel" style={s.input}/>
           <label style={s.label}>Your relationship</label>
           <select value={relationship} onChange={e => setRelationship(e.target.value)} style={s.input}><option>Mother</option><option>Father</option><option>Guardian</option><option>Other</option></select>
-          <button disabled={linkBusy || !studentPhone.trim()} style={s.secondary}>{linkBusy ? "Preparing invitation…" : "Send student invitation"}</button>
+          <button disabled={linkBusy || !studentPhone.trim()} style={s.secondary}>{linkBusy ? <span className="mv-kite-flight"><Send size={19}/> Kite is on its way…</span> : "Send student invitation"}</button>
           {inviteUrl && <div style={s.inviteLink}><span>Registration link (phone prefilled)</span><button type="button" onClick={() => { void navigator.clipboard.writeText(inviteUrl).then(() => { setInviteCopied(true); setStatus("Registration link copied. Share it with the student."); }).catch(() => setStatus("Copy failed. Long-press the link to copy it.")); }}><Copy size={15}/>{inviteCopied ? "Copied" : "Copy link"}</button><small>{inviteUrl}</small></div>}
         </form>}
         {loading ? <p style={s.hint}>Loading family links…</p> : relationships.length === 0 ? <p style={s.hint}>No family links yet. You can invite a student using their mobile number, even if they have not registered with MealVest.</p> :
-          relationships.map(item => <div key={item.id} className="mv-parent-link-row" style={s.linkRow}>
+          relationships.filter(item => item && item.id).map(item => <div key={item.id} className="mv-parent-link-row" style={s.linkRow}>
             <div className="mv-parent-link-identity" style={s.linkIdentity}><div style={s.smallAvatar}><Users size={17}/></div><div><b>{item.student_name}</b><small>{item.institution || "MealVest student"} · {item.relationship_label}</small></div></div>
             <div className="mv-parent-link-actions" style={s.linkActions}><span style={{...s.pill,color:item.status==="active"?"#ff9b3d":"#ffc17d"}}>{item.status}</span>{item.status==="active" && <button type="button" onClick={() => void revokeLink(item.id)} style={s.unlink}>Disconnect</button>}<ChevronRight size={16}/></div>
           </div>)}
