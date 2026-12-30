@@ -81,7 +81,7 @@ export async function createFamilyRelationship(req: AuthedRequest, res: Response
       invitationType = "new_student";
     }
 
-    const registrationUrl = env.appBaseUrl.replace(/\/$/, "") + "/?role=student";
+    const registrationUrl = env.appBaseUrl.replace(/\/$/, "") + "/register/student";
     const message = invitationType === "existing_student"
       ? "Hello! " + parentName + " has invited you to link your MealVest student account as their " + parsed.data.relationship.toLowerCase() + ". Sign in to MealVest and review the family request: " + registrationUrl
       : "Hello! " + parentName + " invites you to join MealVest for easier student meal planning and funding. Create your student account using this link: " + registrationUrl + ". After registering with this phone number, the family request will appear for your approval.";
