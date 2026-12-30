@@ -144,7 +144,45 @@ export default function ParentDashboardScreen() {
     finally { setControlsBusy(false); }
   };
 
-  return <div style={s.page}>
+  return <div className="mv-parent-dashboard" style={s.page}>
+    <style>{`
+      .mv-parent-dashboard { width:100%; max-width:820px; min-width:0; overflow-x:clip; padding-left:clamp(12px,3.5vw,24px)!important; padding-right:clamp(12px,3.5vw,24px)!important; }
+      .mv-parent-dashboard main,.mv-parent-dashboard section,.mv-parent-dashboard form { min-width:0; max-width:100%; }
+      .mv-parent-dashboard h1 { font-size:clamp(27px,6vw,42px)!important; overflow-wrap:anywhere; }
+      .mv-parent-dashboard h2 { font-size:clamp(19px,4.8vw,25px)!important; line-height:1.2; }
+      .mv-parent-dashboard input,.mv-parent-dashboard select { max-width:100%; min-width:0; }
+      .mv-parent-dashboard button { max-width:100%; }
+      .mv-parent-dashboard [style*="walletStats"] { gap:12px!important; }
+      .mv-parent-dashboard [style*="walletStats"] > div { min-width:0; flex:1 1 135px; }
+      .mv-parent-dashboard [style*="primary"] { font-size:clamp(14px,3.8vw,16px)!important; gap:8px; padding:0 14px!important; }
+      .mv-parent-dashboard [style*="sectionHead"] { align-items:flex-start!important; }
+      .mv-parent-dashboard [style*="linkRow"] { flex-wrap:wrap; }
+      .mv-parent-dashboard [style*="linkIdentity"] { flex:1 1 150px; }
+      .mv-parent-dashboard [style*="linkActions"] { flex-wrap:wrap; }
+      .mv-parent-dashboard [style*="miniValue"] { font-size:clamp(18px,5vw,22px)!important; }
+      .mv-parent-dashboard [style*="sectionCard"] { padding:clamp(14px,4vw,18px)!important; }
+      @media(max-width:520px) {
+        .mv-parent-dashboard { padding-top:12px!important; padding-bottom:32px!important; }
+        .mv-parent-dashboard header { margin-bottom:20px!important; }
+        .mv-parent-dashboard [style*="studentHead"] { padding:15px!important; gap:10px!important; flex-wrap:wrap; }
+        .mv-parent-dashboard [style*="avatar"] { width:44px!important; height:44px!important; }
+        .mv-parent-dashboard [style*="studentName"] { font-size:18px!important; }
+        .mv-parent-dashboard [style*="walletBody"] { padding:15px!important; }
+        .mv-parent-dashboard [style*="balance"] { font-size:clamp(32px,9vw,42px)!important; }
+        .mv-parent-dashboard [style*="walletStats"] { display:grid!important; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px!important; }
+        .mv-parent-dashboard [style*="walletStats"] > div { display:flex; align-items:flex-start; gap:7px; font-size:12px; }
+        .mv-parent-dashboard [style*="walletStats"] b { font-size:13px; }
+        .mv-parent-dashboard [style*="walletStats"] small { display:block; font-size:11px; }
+        .mv-parent-dashboard [style*="primary"] { height:49px!important; }
+        .mv-parent-dashboard [style*="actionGrid"] { grid-template-columns:1fr!important; gap:10px!important; }
+        .mv-parent-dashboard [style*="miniCard"] { padding:14px!important; }
+        .mv-parent-dashboard [style*="miniValue"] { margin-bottom:6px!important; }
+        .mv-parent-dashboard [style*="sectionHead"] { flex-wrap:wrap; }
+        .mv-parent-dashboard [style*="linkRow"] { align-items:flex-start!important; }
+        .mv-parent-dashboard [style*="linkActions"] { padding-left:46px; }
+        .mv-parent-dashboard [style*="studentSelect"] { max-width:100%!important; flex:1 1 100%; }
+      }
+    `}</style>
     <header style={s.header}>
       <div style={s.brand}><img src={logo} alt="MealVest" /><span>MEALVEST</span></div>
       <button type="button" style={s.logout} onClick={() => void logout()}>Sign out</button>
