@@ -1,0 +1,33 @@
+name: MealVest CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main, feat/family-mpesa-parent-signup]
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - name: Install workspaces
+        run: npm ci
+      - name: Build backend
+        run: npm run build --workspace=server
+      - name: Run backend tests
+        run: npm test --workspace=server
+      - name: Build frontend
+        run: npm run build --workspace=web
+      - name: Run frontend tests
+        run: CI=true npm test --workspace=web -- --watchAll=false --runInBand
