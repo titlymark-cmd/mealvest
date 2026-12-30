@@ -49,34 +49,60 @@ export async function createFamilyRelationship(req: AuthedRequest, res: Response
     const parsed = relationshipSchema.safeParse(req.body);
     if (!parsed.success) throw new ApiError(400, "VALIDATION_ERROR", parsed.error.errors[0]?.message || "Invalid student details.");
     const phone = normalizeKenyanPhone(parsed.data.studentPhone);
-    if (!phone) throw new ApiError(400, "INVALID_STUDENT_PHONE", "Enter a valid registered student phone number.");
+    if (!phone) throw new ApiError(400, "INVALID_STUDENT_PHONE", "Enter a valid Kenyan mobile number.");
+    const parent = await pool.query(
+      "SELECT COALESCE(fp.full_name, 'A parent') AS full_name FROM family_parents fp WHERE fp.user_id = $1",
+      [req.user!.id]
+    );
+    const parentName = parent.rows[0]?.full_name || "A parent";
     const found = await pool.query(
       "SELECT u.id, s.full_name FROM users u JOIN students s ON s.user_id = u.id WHERE u.role = 'student' AND u.phone_number = $1 AND u.account_status = 'active' LIMIT 2",
       [phone]
     );
-    if (found.rows.length === 0) throw new ApiError(404, "STUDENT_NOT_FOUND", "No active student account was found for that phone number.");
     if (found.rows.length > 1) throw new ApiError(409, "AMBIGUOUS_STUDENT", "That phone number matches multiple student accounts.");
-    const student = found.rows[0];
-    if (student.id === req.user!.id) throw new ApiError(400, "INVALID_RELATIONSHIP", "You cannot link an account to itself.");
-    const inserted = await pool.query(
-      "INSERT INTO family_relationships (parent_user_id, student_user_id, relationship_label, status, accepted_at) VALUES ($1, $2, $3, 'active', now()) ON CONFLICT (parent_user_id, student_user_id) DO UPDATE SET relationship_label = EXCLUDED.relationship_label, status = 'active', accepted_at = COALESCE(family_relationships.accepted_at, now()), updated_at = now() RETURNING id, status, relationship_label, created_at",
-      [req.user!.id, student.id, parsed.data.relationship]
-    );
+    let invitationType: "existing_student" | "new_student";
+    let studentName: string | null = null;
+    let relationshipId: string | null = null;
+    if (found.rows[0]) {
+      const student = found.rows[0];
+      if (student.id === req.user!.id) throw new ApiError(400, "INVALID_RELATIONSHIP", "You cannot link an account to itself.");
+      const inserted = await pool.query(
+        "INSERT INTO family_relationships (parent_user_id, student_user_id, relationship_label, status) VALUES ($1, $2, $3, 'pending') ON CONFLICT (parent_user_id, student_user_id) DO UPDATE SET relationship_label = EXCLUDED.relationship_label, status = CASE WHEN family_relationships.status = 'active' THEN 'active' ELSE 'pending' END, updated_at = now() RETURNING id, status, relationship_label, created_at",
+        [req.user!.id, student.id, parsed.data.relationship]
+      );
+      relationshipId = inserted.rows[0].id;
+      studentName = student.full_name;
+      invitationType = "existing_student";
+    } else {
+      await pool.query(
+        "INSERT INTO family_invites (parent_user_id, student_phone, relationship_label, status) VALUES ($1, $2, $3, 'pending') ON CONFLICT (parent_user_id, student_phone) DO UPDATE SET relationship_label = EXCLUDED.relationship_label, status = 'pending', updated_at = now()",
+        [req.user!.id, phone, parsed.data.relationship]
+      );
+      invitationType = "new_student";
+    }
+
+    const registrationUrl = env.appBaseUrl.replace(/\/$/, "") + "/?role=student";
+    const message = invitationType === "existing_student"
+      ? "Hello! " + parentName + " has invited you to link your MealVest student account as their " + parsed.data.relationship.toLowerCase() + ". Sign in to MealVest and review the family request: " + registrationUrl
+      : "Hello! " + parentName + " invites you to join MealVest for easier student meal planning and funding. Create your student account using this link: " + registrationUrl + ". After registering with this phone number, the family request will appear for your approval.";
     let sms: { sent: boolean; messageId?: string; error?: string } = { sent: false, error: "SMS is not configured yet." };
     if (isSmsConfigured()) {
-      const familyUrl = env.appBaseUrl + "/student/family";
       try {
-        const sent = await sendSMS({
-          phoneNumber: phone,
-          message: "MealVest: " + "A parent" + " has linked your student account as their " + parsed.data.relationship.toLowerCase() + ". You can sign in to view your family link and contact MealVest support if this is unexpected: " + familyUrl,
-        });
+        const sent = await sendSMS({ phoneNumber: phone, message });
         sms = { sent: true, messageId: sent.providerMessageId };
       } catch (smsError) {
         sms = { sent: false, error: smsError instanceof Error ? smsError.message : "SMS could not be sent." };
-        console.error("[family-link] notification SMS failed:", smsError);
+        console.error("[family-invite] notification SMS failed:", smsError);
       }
     }
-    res.status(201).json({ relationship: { ...inserted.rows[0], student_name: student.full_name }, sms });
+    res.status(201).json({
+      invitationType,
+      relationship: relationshipId ? { id: relationshipId, status: "pending", student_name: studentName } : null,
+      sms,
+      message: invitationType === "new_student"
+        ? "Invitation saved. The student can register with this phone number; the family request will then be available for approval."
+        : "Family request created. The student must accept it before funding is enabled.",
+    });
   } catch (err) { next(err); }
 }
 
