@@ -8,6 +8,7 @@ import { env } from "../config/env";
 import { cyzoraProvider } from "../services/cyzoraProvider";
 import { isCyzoraConfigured } from "../services/cyzoraClient";
 import { createPendingTransaction, generatePaymentReference, recordProviderTransactionId } from "../services/paymentService";
+import { sendSMS, isSmsConfigured } from "../services/smsService";
 const fundSchema = z.object({ studentPhone: z.string().trim().min(9).max(20), amount: z.number().int().min(100).max(50000) });
 export async function initializeFamilyFunding(req: AuthedRequest, res: Response, next: NextFunction) {
   try {
@@ -61,7 +62,21 @@ export async function createFamilyRelationship(req: AuthedRequest, res: Response
       "INSERT INTO family_relationships (parent_user_id, student_user_id, relationship_label, status) VALUES ($1, $2, $3, 'pending') ON CONFLICT (parent_user_id, student_user_id) DO UPDATE SET relationship_label = EXCLUDED.relationship_label, status = CASE WHEN family_relationships.status = 'active' THEN 'active' ELSE 'pending' END, updated_at = now() RETURNING id, status, relationship_label, created_at",
       [req.user!.id, student.id, parsed.data.relationship]
     );
-    res.status(201).json({ relationship: { ...inserted.rows[0], student_name: student.full_name } });
+    let sms: { sent: boolean; messageId?: string; error?: string } = { sent: false, error: "SMS is not configured yet." };
+    if (inserted.rows[0].status === "pending" && isSmsConfigured()) {
+      const inviteUrl = env.appBaseUrl + "/student/family";
+      try {
+        const sent = await sendSMS({
+          phoneNumber: phone,
+          message: "MealVest: A parent has requested to link with your student account. Sign in to review and accept or decline the request: " + inviteUrl,
+        });
+        sms = { sent: true, messageId: sent.providerMessageId };
+      } catch (smsError) {
+        sms = { sent: false, error: smsError instanceof Error ? smsError.message : "SMS could not be sent." };
+        console.error("[family-link] invitation SMS failed:", smsError);
+      }
+    }
+    res.status(201).json({ relationship: { ...inserted.rows[0], student_name: student.full_name }, sms });
   } catch (err) { next(err); }
 }
 
