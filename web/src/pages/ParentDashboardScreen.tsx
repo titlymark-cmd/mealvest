@@ -152,35 +152,47 @@ export default function ParentDashboardScreen() {
       .mv-parent-dashboard h2 { font-size:clamp(19px,4.8vw,25px)!important; line-height:1.2; }
       .mv-parent-dashboard input,.mv-parent-dashboard select { max-width:100%; min-width:0; }
       .mv-parent-dashboard button { max-width:100%; }
-      .mv-parent-dashboard .mv-parent-wallet-stats { gap:12px!important; }
-      .mv-parent-dashboard [style*="walletStats"] > div { min-width:0; flex:1 1 135px; }
-      .mv-parent-dashboard [style*="primary"] { font-size:clamp(14px,3.8vw,16px)!important; gap:8px; padding:0 14px!important; }
-      .mv-parent-dashboard [style*="sectionHead"] { align-items:flex-start!important; }
-      .mv-parent-dashboard [style*="linkRow"] { flex-wrap:wrap; }
-      .mv-parent-dashboard [style*="linkIdentity"] { flex:1 1 150px; }
-      .mv-parent-dashboard [style*="linkActions"] { flex-wrap:wrap; }
-      .mv-parent-dashboard [style*="miniValue"] { font-size:clamp(18px,5vw,22px)!important; }
+      .mv-parent-dashboard .mv-parent-wallet-stats { gap:12px!important; min-width:0; }
+      .mv-parent-dashboard .mv-parent-wallet-body { min-width:0; padding:18px clamp(14px,4vw,20px) 20px!important; }
+      .mv-parent-dashboard .mv-parent-student-head { min-width:0; flex-wrap:wrap; padding:16px!important; }
+      .mv-parent-dashboard .mv-parent-student-name { font-size:clamp(17px,4.5vw,23px)!important; white-space:normal!important; overflow-wrap:anywhere; }
+      .mv-parent-dashboard .mv-parent-balance { font-size:clamp(32px,9vw,52px)!important; }
+      .mv-parent-dashboard .mv-parent-primary { min-width:0; font-size:clamp(13px,3.6vw,16px)!important; padding:0 14px!important; gap:8px; }
+      .mv-parent-dashboard .mv-parent-mini-card { min-width:0; padding:clamp(12px,3.5vw,16px)!important; }
+      .mv-parent-dashboard .mv-parent-mini-value { font-size:clamp(18px,5vw,23px)!important; }
+      .mv-parent-dashboard .mv-parent-section-head { flex-wrap:wrap; align-items:flex-start!important; }
+      .mv-parent-dashboard .mv-parent-link-row { min-width:0; flex-wrap:wrap; gap:10px; }
+      .mv-parent-dashboard .mv-parent-link-identity { min-width:0; flex:1 1 180px; }
+      .mv-parent-dashboard .mv-parent-link-actions { min-width:0; flex-wrap:wrap; }
+      .mv-parent-dashboard .mv-parent-student-select { max-width:100%!important; }
+      .mv-parent-dashboard .mv-parent-wallet-stats > div { min-width:0; flex:1 1 135px; }
+      
+      
+      
+      
+      
+      
       .mv-parent-dashboard .mv-parent-section-card { padding:clamp(14px,4vw,18px)!important; }
       @media(max-width:520px) {
         .mv-parent-dashboard { padding-top:12px!important; padding-bottom:32px!important; }
         .mv-parent-dashboard header { margin-bottom:20px!important; }
-        .mv-parent-dashboard [style*="studentHead"] { padding:15px!important; gap:10px!important; flex-wrap:wrap; }
-        .mv-parent-dashboard [style*="avatar"] { width:44px!important; height:44px!important; }
-        .mv-parent-dashboard [style*="studentName"] { font-size:18px!important; }
-        .mv-parent-dashboard [style*="walletBody"] { padding:15px!important; }
-        .mv-parent-dashboard [style*="balance"] { font-size:clamp(32px,9vw,42px)!important; }
-        .mv-parent-dashboard [style*="walletStats"] { display:grid!important; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px!important; }
-        .mv-parent-dashboard [style*="walletStats"] > div { display:flex; align-items:flex-start; gap:7px; font-size:12px; }
-        .mv-parent-dashboard [style*="walletStats"] b { font-size:13px; }
-        .mv-parent-dashboard [style*="walletStats"] small { display:block; font-size:11px; }
-        .mv-parent-dashboard [style*="primary"] { height:49px!important; }
+        .mv-parent-dashboard .mv-parent-student-head { padding:15px!important; gap:10px!important; flex-wrap:wrap; }
+        .mv-parent-dashboard .mv-parent-avatar { width:44px!important; height:44px!important; }
+        .mv-parent-dashboard .mv-parent-student-name { font-size:18px!important; }
+        .mv-parent-dashboard .mv-parent-wallet-body { padding:15px!important; }
+        .mv-parent-dashboard .mv-parent-balance { font-size:clamp(32px,9vw,42px)!important; }
+        .mv-parent-dashboard .mv-parent-wallet-stats { display:grid!important; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px!important; }
+        .mv-parent-dashboard .mv-parent-wallet-stats > div { display:flex; align-items:flex-start; gap:7px; font-size:12px; }
+        .mv-parent-dashboard .mv-parent-wallet-stats b { font-size:13px; }
+        .mv-parent-dashboard .mv-parent-wallet-stats small { display:block; font-size:11px; }
+        .mv-parent-dashboard .mv-parent-primary { height:49px!important; }
         .mv-parent-dashboard .mv-parent-action-grid { grid-template-columns:1fr!important; gap:10px!important; }
-        .mv-parent-dashboard [style*="miniCard"] { padding:14px!important; }
-        .mv-parent-dashboard [style*="miniValue"] { margin-bottom:6px!important; }
-        .mv-parent-dashboard [style*="sectionHead"] { flex-wrap:wrap; }
-        .mv-parent-dashboard [style*="linkRow"] { align-items:flex-start!important; }
-        .mv-parent-dashboard [style*="linkActions"] { padding-left:46px; }
-        .mv-parent-dashboard [style*="studentSelect"] { max-width:100%!important; flex:1 1 100%; }
+        .mv-parent-dashboard .mv-parent-mini-card { padding:14px!important; }
+        .mv-parent-dashboard .mv-parent-mini-value { margin-bottom:6px!important; }
+        .mv-parent-dashboard .mv-parent-section-head { flex-wrap:wrap; }
+        .mv-parent-dashboard .mv-parent-link-row { align-items:flex-start!important; }
+        .mv-parent-dashboard .mv-parent-link-actions { padding-left:46px; }
+        .mv-parent-dashboard .mv-parent-student-select { max-width:100%!important; flex:1 1 100%; }
       }
     `}</style>
     <header style={s.header}>
@@ -195,19 +207,19 @@ export default function ParentDashboardScreen() {
       </section>
 
       <section style={s.walletCard}>
-        <div style={s.studentHead}>
-          <div style={s.avatar}><Users size={25}/></div>
+        <div className="mv-parent-student-head" style={s.studentHead}>
+          <div className="mv-parent-avatar" style={s.avatar}><Users size={25}/></div>
           <div style={{minWidth:0,flex:1}}>
-            <div style={s.studentName}>{selected?.student_name || "Your student"}</div>
+            <div className="mv-parent-student-name" style={s.studentName}>{selected?.student_name || "Your student"}</div>
             <div style={s.studentMeta}>{selected ? (selected.institution || "MealVest student") : "Link a student to get started"}</div>
             {selected && <span style={s.linked}><CheckCircle2 size={13}/> Linked</span>}
           </div>
-          {active.length > 1 && <select aria-label="Choose student" value={selected?.student_phone || ""} onChange={e => { const item = active.find(row => row.student_phone === e.target.value); if (item) selectStudent(item); }} style={s.studentSelect}>{active.map(item => <option key={item.id} value={item.student_phone}>{item.student_name}</option>)}</select>}
+          {active.length > 1 && <select aria-label="Choose student" value={selected?.student_phone || ""} onChange={e => { const item = active.find(row => row.student_phone === e.target.value); if (item) selectStudent(item); }} className="mv-parent-student-select" style={s.studentSelect}>{active.map(item => <option key={item.id} value={item.student_phone}>{item.student_name}</option>)}</select>}
         </div>
-        <div style={s.walletBody}>
+        <div className="mv-parent-wallet-body" style={s.walletBody}>
           <div style={s.walletLabel}><Wallet size={18}/> {selected ? selected.student_name + "'s Wallet" : "Student Wallet"}<button type="button" style={s.eye} aria-label={balanceVisible ? "Hide balance" : "Show balance"} onClick={() => setBalanceVisible(v => !v)}>{balanceVisible ? <Eye size={18}/> : <EyeOff size={18}/>}</button></div>
           <div style={s.balanceLabel}>Available balance</div>
-          <div style={s.balance}>{selected ? (balanceVisible ? "KSh " + kes(selected.remaining_amount) : "KSh ••••••") : "—"}</div>
+          <div className="mv-parent-balance" style={s.balance}>{selected ? (balanceVisible ? "KSh " + kes(selected.remaining_amount) : "KSh ••••••") : "—"}</div>
           <div className="mv-parent-wallet-stats" style={s.walletStats}>
             <div><ShieldCheck size={19}/><span><b>KSh {kes(selected?.daily_limit ?? dailyLimit)}</b><small>Daily limit</small></span></div>
             <div><Wallet size={19}/><span><b>{selected?.paused ? "Paused" : "Active"}</b><small>Wallet status</small></span></div>
@@ -215,7 +227,7 @@ export default function ParentDashboardScreen() {
           <form onSubmit={start}>
             <label style={s.srOnly} htmlFor="parent-fund-amount">Amount in Kenyan shillings</label>
             <input id="parent-fund-amount" type="number" required min="100" max="50000" step="1" value={amount} onChange={e => setAmount(e.target.value)} style={s.amountInput} />
-            <button disabled={busy || !selected} style={s.primary}><Smartphone size={20}/>{busy ? "Please wait…" : "Send via M-PESA"}<ArrowRight size={21}/></button>
+            <button className="mv-parent-primary" disabled={busy || !selected} style={s.primary}><Smartphone size={20}/>{busy ? "Please wait…" : "Send via M-PESA"}<ArrowRight size={21}/></button>
           </form>
           <p style={s.hint}>M-PESA prompt is sent to your registered parent phone. Minimum KSh 100 · Maximum KSh 50,000.</p>
           {payment && <div style={s.result}><b>Payment request created</b><p>{payment.studentName} · KSh {kes(payment.amount)}</p><small>Reference: {payment.reference}</small><button disabled={busy} onClick={verify} style={s.verify}><CheckCircle2 size={16}/> Verify payment</button></div>}
@@ -223,9 +235,9 @@ export default function ParentDashboardScreen() {
       </section>
 
       <div className="mv-parent-action-grid" style={s.actionGrid}>
-        <section style={s.miniCard}>
+        <section className="mv-parent-mini-card" style={s.miniCard}>
           <div style={s.miniIcon}><ShieldCheck size={21}/></div><div style={s.miniLabel}>Daily limit</div>
-          <strong style={s.miniValue}>KSh {kes(dailyLimit)}</strong>
+          <strong className="mv-parent-mini-value" style={s.miniValue}>KSh {kes(dailyLimit)}</strong>
           <button type="button" style={s.textAction} onClick={() => document.getElementById("parent-wallet-controls")?.scrollIntoView({behavior:"smooth",block:"center"})}>Edit limit <ArrowRight size={15}/></button>
         </section>
         <section style={s.miniCard}>
@@ -236,7 +248,7 @@ export default function ParentDashboardScreen() {
       </div>
 
       <section id="parent-wallet-controls" className="mv-parent-section-card" style={s.sectionCard}>
-        <div style={s.sectionHead}><div><h2>Wallet controls</h2><p>Changes are enforced by MealVest before meal reservations.</p></div><ShieldCheck size={22}/></div>
+        <div className="mv-parent-section-head" style={s.sectionHead}><div><h2>Wallet controls</h2><p>Changes are enforced by MealVest before meal reservations.</p></div><ShieldCheck size={22}/></div>
         {selected ? <>
           <label style={s.label}>Daily spending limit <strong>KSh {kes(dailyLimit)}</strong></label>
           <input aria-label="Daily spending limit" type="range" min="0" max="5000" step="100" value={dailyLimit} onChange={e => setDailyLimit(Number(e.target.value))} style={s.range}/>
@@ -256,9 +268,9 @@ export default function ParentDashboardScreen() {
           <button disabled={linkBusy || !studentPhone.trim()} style={s.secondary}>{linkBusy ? "Sending…" : "Send link request"}</button>
         </form>}
         {loading ? <p style={s.hint}>Loading family links…</p> : relationships.length === 0 ? <p style={s.hint}>No students linked yet. Send a link request and ask the student to approve it.</p> :
-          relationships.map(item => <div key={item.id} style={s.linkRow}>
-            <div style={s.linkIdentity}><div style={s.smallAvatar}><Users size={17}/></div><div><b>{item.student_name}</b><small>{item.institution || "MealVest student"} · {item.relationship_label}</small></div></div>
-            <div style={s.linkActions}><span style={{...s.pill,color:item.status==="active"?"#ff9b3d":"#ffc17d"}}>{item.status}</span>{item.status==="active" && <button type="button" onClick={() => void revokeLink(item.id)} style={s.unlink}>Disconnect</button>}<ChevronRight size={16}/></div>
+          relationships.map(item => <div key={item.id} className="mv-parent-link-row" style={s.linkRow}>
+            <div className="mv-parent-link-identity" style={s.linkIdentity}><div style={s.smallAvatar}><Users size={17}/></div><div><b>{item.student_name}</b><small>{item.institution || "MealVest student"} · {item.relationship_label}</small></div></div>
+            <div className="mv-parent-link-actions" style={s.linkActions}><span style={{...s.pill,color:item.status==="active"?"#ff9b3d":"#ffc17d"}}>{item.status}</span>{item.status==="active" && <button type="button" onClick={() => void revokeLink(item.id)} style={s.unlink}>Disconnect</button>}<ChevronRight size={16}/></div>
           </div>)}
       </section>
 
