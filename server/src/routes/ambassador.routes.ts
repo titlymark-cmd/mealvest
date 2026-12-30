@@ -59,6 +59,8 @@ ambassadorRouter.post("/announcements", ambassadorCtrl.createAnnouncement);
 ambassadorRouter.get("/admin/comparison", ambassadorCtrl.getAdminComparison);
 
  
-ambassadorRouter.post("/admin/assign-existing-student", requireRole("mealvest_admin"), ambassadorCtrl.assignExistingStudentAmbassador);\n\n// Central administrator account provisioning (never available to campus ambassadors).
+ambassadorRouter.post("/admin/assign-existing-student", requireRole("mealvest_admin"), ambassadorCtrl.assignExistingStudentAmbassador);
+
+// Central administrator account provisioning (never available to campus ambassadors).
 ambassadorRouter.post("/admin/invitations", requireRole("mealvest_admin"), ambassadorCtrl.createAdminAmbassadorInvite);
 ambassadorRouter.post("/admin/invitations/:userId/resend", requireRole("mealvest_admin"), ambassadorCtrl.resendAdminAmbassadorInvite);
