@@ -1,21 +1,56 @@
-import React, { useCallback, useEffect, useState } from "react";
-import { GraduationCap, RefreshCw, Check, X } from "lucide-react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { Activity, Bell, Building2, GraduationCap, RefreshCw, ShoppingBag, Users, X, Eye, Send, ChevronRight } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { fetchUniversities, UniversityItem } from "../../services/ambassadorApi";
 import { Spinner } from "../../components/Spinner";
+
+const DIRECTORY = [
+  "University of Nairobi",
+  "Kenyatta University",
+  "Jomo Kenyatta University of Agriculture and Technology",
+  "Moi University",
+  "Maseno University",
+  "Egerton University",
+  "Jaramogi Oginga Odinga University of Science and Technology",
+  "Technical University of Kenya",
+  "Technical University of Mombasa",
+  "Strathmore University",
+  "United States International University-Africa",
+  "Mount Kenya University",
+  "Daystar University",
+  "Catholic University of Eastern Africa",
+  "KCA University",
+  "Africa Nazarene University",
+  "Kabarak University",
+  "University of Eldoret",
+  "Kisii University",
+  "Chuka University",
+  "Pwani University",
+  "Murang'a University of Technology",
+  "Dedan Kimathi University of Technology",
+  "South Eastern Kenya University",
+  "Maasai Mara University",
+  "Laikipia University",
+  "Tom Mboya University",
+  "Rongo University",
+  "Kaimosi Friends University",
+  "Co-operative University of Kenya",
+];
+
+const money = (value: number) => `KSh ${value.toLocaleString()}`;
 
 export default function AdminUniversityAmbassadorsScreen() {
   const { authFetch } = useAuth();
   const [universities, setUniversities] = useState<UniversityItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [selected, setSelected] = useState<UniversityItem | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const rows = await fetchUniversities(authFetch);
-      setUniversities(rows);
+      setUniversities(await fetchUniversities(authFetch));
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not load universities.");
     } finally {
@@ -25,54 +60,116 @@ export default function AdminUniversityAmbassadorsScreen() {
 
   useEffect(() => { void load(); }, [load]);
 
-  const partnered = (item: UniversityItem) => {
-    const row = item as UniversityItem & { partnered?: boolean; isPartnered?: boolean; partnershipStatus?: string };
-    return row.partnered === true || row.isPartnered === true || ["partnered", "active", "approved"].includes(String(row.partnershipStatus || "").toLowerCase());
-  };
+  const rows = useMemo(() => {
+    const byName = new Map(universities.map((u) => [u.name.trim().toLowerCase(), u]));
+    return DIRECTORY.map((name) => byName.get(name.toLowerCase()) || {
+      id: `directory-${name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`,
+      name,
+      slug: name.toLowerCase().replace(/[^a-z0-9]+/g, "-"),
+    });
+  }, [universities]);
 
-  return <section className="ua-page">
+  return <section className="uac-page">
     <style>{`
-      .ua-page{box-sizing:border-box;display:flex;flex-direction:column;gap:16px;width:100%;max-width:100%;min-width:0;overflow:hidden;color:#342016}
-      .ua-intro{box-sizing:border-box;width:100%;min-width:0;padding:20px 22px;border-radius:18px;background:radial-gradient(ellipse at 90% 0%,rgba(255,145,39,.45),transparent 45%),linear-gradient(125deg,#24130D,#71300D);color:#fff8ee;display:flex;align-items:center;justify-content:space-between;gap:14px}
-      .ua-intro-copy{min-width:0;flex:1}
-      .ua-kicker{font-size:10px;font-weight:850;letter-spacing:1.4px;color:#ffc16b}
-      .ua-intro h2{font-size:clamp(22px,3vw,30px);line-height:1.2;margin:7px 0;color:#fff8ee;overflow-wrap:break-word;word-break:normal}
-      .ua-intro p{font-size:13px;line-height:1.55;color:rgba(255,248,238,.78);margin:0;max-width:680px;overflow-wrap:break-word;word-break:normal}
-      .ua-refresh{flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:42px;padding:10px 14px;border:1px solid rgba(255,255,255,.24);border-radius:12px;background:#fff9f0;color:#49230f;font-weight:750;white-space:nowrap}
-      .ua-list{box-sizing:border-box;width:100%;min-width:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-      .ua-row{box-sizing:border-box;display:flex;align-items:center;justify-content:space-between;gap:12px;min-width:0;width:100%;padding:15px 16px;border:1px solid #eee2d5;border-radius:14px;background:#fffdf9;box-shadow:0 4px 14px rgba(60,35,18,.05)}
-      .ua-row-main{display:flex;align-items:center;gap:11px;min-width:0;flex:1}
-      .ua-row-icon{width:36px;height:36px;flex:0 0 36px;display:grid;place-items:center;border-radius:11px;background:#fff0df;color:#a94b12}
-      .ua-row-name{min-width:0;flex:1;font-size:14px;line-height:1.45;font-weight:750;color:#402719;white-space:normal;overflow-wrap:anywhere;word-break:normal}
-      .ua-status{display:inline-flex;align-items:center;justify-content:center;gap:5px;flex:0 0 auto;font-size:11px;font-weight:750;white-space:nowrap}
-      .ua-status.yes{color:#168044}.ua-status.no{color:#c53b32}
-      .ua-empty{padding:18px;border:1px dashed #d9cabb;border-radius:14px;background:#fffdf9;color:#806e60;font-size:13px;line-height:1.5}
-      .ua-error{padding:12px 14px;border-radius:10px;background:#fff0ea;border:1px solid #f3c5b5;color:#a62e1b;font-size:13px;line-height:1.5}
-      .ua-loading{min-height:180px;display:flex;align-items:center;justify-content:center;gap:10px;color:#806e60}
-      @media(max-width:680px){.ua-page{gap:12px}.ua-intro{padding:16px;align-items:flex-start;flex-direction:column}.ua-intro-copy{width:100%}.ua-intro p{font-size:13px}.ua-refresh{align-self:flex-start}.ua-list{grid-template-columns:minmax(0,1fr)}.ua-row{padding:14px}.ua-row-name{font-size:14px}}
-      @media(min-width:681px){.ua-list{grid-template-columns:repeat(2,minmax(0,1fr))}}
+      .uac-page{--ink:#432718;--muted:#8b7564;--orange:#cf5100;--cream:#fff8ec;display:flex;flex-direction:column;gap:15px;width:100%;min-width:0;color:var(--ink);padding-bottom:18px}
+      .uac-hero{position:relative;overflow:hidden;border-radius:0 0 20px 20px;margin:-16px -16px 0;padding:22px 18px 20px;background:radial-gradient(ellipse at 88% 5%,rgba(255,139,0,.48),transparent 42%),linear-gradient(120deg,#32170c,#8e3100 72%,#b64a00);color:#fff8ee}
+      .uac-kicker{font-size:10px;letter-spacing:1.5px;font-weight:850;color:#ffc477}
+      .uac-hero h1{font-size:clamp(22px,5vw,30px);line-height:1.12;margin:7px 0 5px;font-weight:850}
+      .uac-hero p{font-size:13px;line-height:1.5;color:#f1d6bf;margin:0;max-width:520px}
+      .uac-bell{position:absolute;right:18px;top:18px;width:46px;height:46px;border:0;border-radius:50%;background:#2b170f;color:#fff;display:grid;place-items:center;box-shadow:0 5px 15px #1c0d0870}
+      .uac-refresh{margin-top:15px;border:0;border-radius:12px;background:#fffaf2;color:#452414;padding:11px 15px;display:inline-flex;align-items:center;gap:8px;font-size:13px;font-weight:800;min-height:42px}
+      .uac-kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+      .uac-kpi{background:#fffdf9;border:1px solid #f1e6d9;border-radius:15px;padding:13px;display:flex;align-items:center;gap:10px;min-width:0;box-shadow:0 4px 14px #4a2a1010}
+      .uac-kpi-icon{width:40px;height:40px;flex:0 0 40px;border-radius:50%;display:grid;place-items:center;background:#fff0df;color:#b84c08}
+      .uac-kpi-label{font-size:11px;color:#927d6d;display:block;margin-bottom:2px}
+      .uac-kpi-value{font-size:23px;line-height:1.05;font-weight:850;color:#492817}
+      .uac-chart,.uac-directory{background:#fffdf9;border:1px solid #f1e6d9;border-radius:16px;padding:14px;box-shadow:0 4px 14px #4a2a1010}
+      .uac-section-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
+      .uac-section-head h2{font-size:15px;font-weight:850;margin:0}
+      .uac-zero{font-size:10px;color:#986e4e;background:#fff0df;padding:5px 8px;border-radius:20px;white-space:nowrap}
+      .uac-chart-legend{display:flex;gap:14px;flex-wrap:wrap;font-size:10px;color:#8c7767;margin:8px 0}
+      .uac-dot{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:5px;background:#ce5200}
+      .uac-graph{width:100%;height:auto;display:block}
+      .uac-directory-top{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px}
+      .uac-directory-top p{font-size:11px;color:#917c6c;margin:4px 0 0}
+      .uac-count{font-size:10px;font-weight:800;color:#a94c0b;background:#fff0df;padding:5px 8px;border-radius:20px;white-space:nowrap}
+      .uac-list{display:flex;flex-direction:column}
+      .uac-row{display:flex;align-items:center;gap:10px;padding:12px 0;border-bottom:1px solid #f1e8de;min-width:0}
+      .uac-row:last-child{border-bottom:0}
+      .uac-rank{width:25px;height:25px;flex:0 0 25px;border-radius:8px;background:#fff0df;color:#b94c08;display:grid;place-items:center;font-size:11px;font-weight:850}
+      .uac-school{min-width:0;flex:1}
+      .uac-school strong{display:block;font-size:12px;line-height:1.35;color:#4a2a19;overflow-wrap:anywhere}
+      .uac-school span{display:block;font-size:10px;color:#9a8574;margin-top:2px}
+      .uac-actions{display:flex;gap:5px;flex:0 0 auto}
+      .uac-action{border:1px solid #efd9c4;border-radius:9px;background:#fffaf4;color:#8d3c0b;padding:7px 8px;display:inline-flex;align-items:center;gap:4px;font-size:10px;font-weight:800}
+      .uac-action.invite{background:#b84b08;border-color:#b84b08;color:#fff}
+      .uac-error{padding:10px 12px;border-radius:10px;background:#fff0ea;color:#a62e1b;font-size:12px}
+      .uac-modal-backdrop{position:fixed;inset:0;background:#1d100bcc;z-index:1000;display:flex;align-items:flex-end;justify-content:center;padding:14px}
+      .uac-modal{width:min(100%,480px);background:#fffaf3;border-radius:20px;padding:18px;color:#432718;box-shadow:0 20px 70px #0005}
+      .uac-modal-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+      .uac-modal h3{font-size:18px;margin:0 0 6px}
+      .uac-modal p{font-size:12px;line-height:1.5;color:#8b7564;margin:0}
+      .uac-close{border:0;background:#f4e8dc;border-radius:50%;width:34px;height:34px;display:grid;place-items:center;color:#56331f}
+      .uac-note{margin-top:14px;border-radius:12px;background:#fff0df;padding:12px;font-size:12px;line-height:1.5;color:#81400f}
+      @media(min-width:760px){.uac-hero{border-radius:18px;margin:0;padding:24px}.uac-kpis{grid-template-columns:repeat(4,minmax(0,1fr))}.uac-row{padding:13px 2px}}
+      @media(max-width:380px){.uac-action{padding:7px 6px;font-size:9px}.uac-row{gap:7px}.uac-school strong{font-size:11px}}
     `}</style>
-    <header className="ua-intro">
-      <div className="ua-intro-copy">
-        <div className="ua-kicker">CENTRAL ADMINISTRATION</div>
-        <h2>University Partnerships</h2>
-        <p>Universities available on MealVest and their current partnership status.</p>
-      </div>
-      <button className="ua-refresh" type="button" onClick={() => void load()} disabled={loading}><RefreshCw size={15}/>{loading ? "Refreshing…" : "Refresh"}</button>
+
+    <header className="uac-hero">
+      <button className="uac-bell" type="button" aria-label="Notifications"><Bell size={20}/></button>
+      <div className="uac-kicker">CENTRAL ADMINISTRATION</div>
+      <h1>University Analytics</h1>
+      <p>Performance across campuses at a glance.</p>
+      <button className="uac-refresh" type="button" onClick={() => void load()} disabled={loading}>
+        <RefreshCw size={15}/>{loading ? "Refreshing…" : "Refresh"}
+      </button>
     </header>
-    {error && <p className="ua-error" role="alert">{error}</p>}
-    {loading && universities.length === 0 ? <div className="ua-loading"><Spinner size="large" color="#D85B0B"/><span>Loading universities…</span></div> :
-      universities.length === 0 ? <p className="ua-empty">No universities are currently available in the university directory.</p> :
-      <div className="ua-list">
-        {universities.map(item => {
-          const hasPartner = partnered(item);
-          return <article className="ua-row" key={item.id}>
-            <div className="ua-row-main"><span className="ua-row-icon"><GraduationCap size={19}/></span><span className="ua-row-name">{item.name}</span></div>
-            <span className={`ua-status ${hasPartner ? "yes" : "no"}`} aria-label={hasPartner ? "Partnered" : "Not partnered"}>
-              {hasPartner ? <><Check size={16} strokeWidth={3}/> Partnered</> : <><X size={16} strokeWidth={3}/> Not partnered</>}
-            </span>
-          </article>;
-        })}
-      </div>}
+
+    {error && <div className="uac-error" role="alert">{error}</div>}
+
+    <div className="uac-kpis">
+      <div className="uac-kpi"><span className="uac-kpi-icon"><GraduationCap size={21}/></span><div><span className="uac-kpi-label">Universities</span><div className="uac-kpi-value">0</div></div></div>
+      <div className="uac-kpi"><span className="uac-kpi-icon"><Users size={21}/></span><div><span className="uac-kpi-label">Ambassadors</span><div className="uac-kpi-value">0</div></div></div>
+      <div className="uac-kpi"><span className="uac-kpi-icon"><Activity size={21}/></span><div><span className="uac-kpi-label">Top Score</span><div className="uac-kpi-value">0<small style={{fontSize:11,fontWeight:650}}> /100</small></div></div></div>
+      <div className="uac-kpi"><span className="uac-kpi-icon"><ShoppingBag size={21}/></span><div><span className="uac-kpi-label">Orders</span><div className="uac-kpi-value">0</div></div></div>
+    </div>
+
+    <section className="uac-chart">
+      <div className="uac-section-head"><h2>Orders Trend</h2><span className="uac-zero">No activity yet</span></div>
+      <div className="uac-chart-legend"><span><i className="uac-dot"/> Orders</span><span><i className="uac-dot" style={{background:"#e9b77d"}}/> Students</span></div>
+      <svg className="uac-graph" viewBox="0 0 640 190" role="img" aria-label="Orders and students trend, currently zero">
+        {[25,65,105,145].map((y)=><g key={y}><line x1="42" y1={y} x2="620" y2={y} stroke="#eee7df" strokeDasharray="3 4"/><text x="30" y={y+3} textAnchor="end" fontSize="9" fill="#9a8b7d">0</text></g>)}
+        <line x1="42" y1="145" x2="620" y2="145" stroke="#d8c8b9"/>
+        <path d="M42 145 L620 145" fill="none" stroke="#c94e00" strokeWidth="2.5" strokeLinecap="round"/>
+        <path d="M42 145 L620 145" fill="none" stroke="#e9b77d" strokeWidth="2" strokeDasharray="5 5"/>
+        {["Mon","Tue","Wed","Thu","Fri","Sat","Sun"].map((d,i)=><text key={d} x={42+i*96} y="169" textAnchor="middle" fontSize="10" fill="#8e7a69">{d}</text>)}
+      </svg>
+    </section>
+
+    <section className="uac-directory">
+      <div className="uac-directory-top">
+        <div><div className="uac-section-head" style={{marginBottom:0}}><h2>University Directory</h2></div><p>Inspect university details and invite campus representatives.</p></div>
+        <span className="uac-count">30 universities</span>
+      </div>
+      {loading && universities.length === 0 ? <div style={{padding:20,display:"flex",justifyContent:"center"}}><Spinner size="large" color="#c94e00"/></div> : (
+        <div className="uac-list">
+          {rows.map((item,index)=><article className="uac-row" key={item.id}>
+            <span className="uac-rank">{index+1}</span>
+            <div className="uac-school"><strong>{item.name}</strong><span>{item.town || item.county || "Kenya"}</span></div>
+            <div className="uac-actions">
+              <button className="uac-action" type="button" onClick={()=>setSelected(item)}><Eye size={12}/> Inspect</button>
+              <button className="uac-action invite" type="button" onClick={()=>setSelected(item)}><Send size={12}/> Invite</button>
+            </div>
+          </article>)}
+        </div>
+      )}
+    </section>
+
+    {selected && <div className="uac-modal-backdrop" role="presentation" onClick={()=>setSelected(null)}>
+      <section className="uac-modal" role="dialog" aria-modal="true" aria-label={selected.name} onClick={e=>e.stopPropagation()}>
+        <div className="uac-modal-head"><div><h3>{selected.name}</h3><p>University profile and onboarding status.</p></div><button className="uac-close" onClick={()=>setSelected(null)} aria-label="Close"><X size={17}/></button></div>
+        <div className="uac-note">{universities.some(u=>u.id===selected.id) ? "This university is in the MealVest directory. The temporary ambassador invitation workflow is the next implementation step." : "This is a directory entry. It must be registered in MealVest before an invitation can be issued."}</div>
+      </section>
+    </div>}
   </section>;
 }
