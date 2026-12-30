@@ -23,7 +23,8 @@ import { COLORS } from "../styles/theme";
 import { Spinner } from "../components/Spinner";
 import { VerifyEmailScreen } from "../pages/VerifyEmailScreen";
 import { VerificationBanner } from "../components/account/VerificationBanner";
-import { StudentAccountInfoPrompt } from "../components/account/StudentAccountInfoPrompt";\nimport { AmbassadorRoutes } from "./AmbassadorRoutes";
+import { StudentAccountInfoPrompt } from "../components/account/StudentAccountInfoPrompt";
+import { AmbassadorRoutes } from "./AmbassadorRoutes";
 
 /**
  * Persistent student shell: sticky top bar (desktop nav + bell + account),
@@ -96,7 +97,8 @@ function StudentIndexGate() {
 export function StudentRoutes() {
   return (
     <Routes>
-      <Route path="/student" element={<StudentIndexGate />} />\n      <Route path="/ambassador/*" element={<AmbassadorRoutes />} />
+      <Route path="/student" element={<StudentIndexGate />} />
+      <Route path="/ambassador/*" element={<AmbassadorRoutes />} />
       <Route path="/student/hotels/:hotelId/menu" element={<HotelMenuScreen />} />
       <Route path="/student/budget-onboarding" element={<BudgetOnboardingScreen />} />
       <Route path="/student/home" element={<StudentDashboardShell><StudentHomeScreen /></StudentDashboardShell>} />
