@@ -59,21 +59,21 @@ export async function createFamilyRelationship(req: AuthedRequest, res: Response
     const student = found.rows[0];
     if (student.id === req.user!.id) throw new ApiError(400, "INVALID_RELATIONSHIP", "You cannot link an account to itself.");
     const inserted = await pool.query(
-      "INSERT INTO family_relationships (parent_user_id, student_user_id, relationship_label, status) VALUES ($1, $2, $3, 'pending') ON CONFLICT (parent_user_id, student_user_id) DO UPDATE SET relationship_label = EXCLUDED.relationship_label, status = CASE WHEN family_relationships.status = 'active' THEN 'active' ELSE 'pending' END, updated_at = now() RETURNING id, status, relationship_label, created_at",
+      "INSERT INTO family_relationships (parent_user_id, student_user_id, relationship_label, status, accepted_at) VALUES ($1, $2, $3, 'active', now()) ON CONFLICT (parent_user_id, student_user_id) DO UPDATE SET relationship_label = EXCLUDED.relationship_label, status = 'active', accepted_at = COALESCE(family_relationships.accepted_at, now()), updated_at = now() RETURNING id, status, relationship_label, created_at",
       [req.user!.id, student.id, parsed.data.relationship]
     );
     let sms: { sent: boolean; messageId?: string; error?: string } = { sent: false, error: "SMS is not configured yet." };
-    if (inserted.rows[0].status === "pending" && isSmsConfigured()) {
-      const inviteUrl = env.appBaseUrl + "/student/family";
+    if (isSmsConfigured()) {
+      const familyUrl = env.appBaseUrl + "/student/family";
       try {
         const sent = await sendSMS({
           phoneNumber: phone,
-          message: "MealVest: A parent has requested to link with your student account. Sign in to review and accept or decline the request: " + inviteUrl,
+          message: "MealVest: " + (req.user!.fullName || "A parent") + " has linked your student account as their " + parsed.data.relationship.toLowerCase() + ". You can sign in to view your family link and contact MealVest support if this is unexpected: " + familyUrl,
         });
         sms = { sent: true, messageId: sent.providerMessageId };
       } catch (smsError) {
         sms = { sent: false, error: smsError instanceof Error ? smsError.message : "SMS could not be sent." };
-        console.error("[family-link] invitation SMS failed:", smsError);
+        console.error("[family-link] notification SMS failed:", smsError);
       }
     }
     res.status(201).json({ relationship: { ...inserted.rows[0], student_name: student.full_name }, sms });
