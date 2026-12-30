@@ -14,7 +14,7 @@ import { GoogleSignInButton } from "../components/GoogleSignInButton";
  * same errors, same PIN second step handled by RootGate); only the
  * presentation was rebuilt.
  */
-export function LoginFormContent({ onSwitchToRegister }: { onSwitchToRegister: (role: "student" | "hotel") => void }) {
+export function LoginFormContent({ onSwitchToRegister }: { onSwitchToRegister: (role: "student" | "hotel" | "parent") => void }) {
   const navigate = useNavigate();
   const { loginWithPassword, loginWithGoogle } = useAuth();
   const [identifier, setIdentifier] = useState("");
@@ -85,6 +85,9 @@ export function LoginFormContent({ onSwitchToRegister }: { onSwitchToRegister: (
       <div style={styles.links}>
         <PrimaryButton variant="secondary" type="button" showArrow={false} onPress={() => onSwitchToRegister("student")}>
           New student? Create an account
+        </PrimaryButton>
+        <PrimaryButton variant="secondary" type="button" showArrow={false} onPress={() => onSwitchToRegister("parent")}>
+          Parent or guardian? Create an account
         </PrimaryButton>
       </div>
     </form>
