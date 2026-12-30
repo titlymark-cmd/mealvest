@@ -67,7 +67,7 @@ export async function createFamilyRelationship(req: AuthedRequest, res: Response
 export async function listParentRelationships(req: AuthedRequest, res: Response, next: NextFunction) {
   try {
     const result = await pool.query(
-      "SELECT fr.id, fr.relationship_label, fr.status, fr.created_at, fr.accepted_at, s.full_name AS student_name, s.institution, s.admission_number, b.id AS budget_id, b.remaining_amount, b.amount_spent, b.spent_today, b.status AS budget_status FROM family_relationships fr JOIN students s ON s.user_id = fr.student_user_id LEFT JOIN budgets b ON b.user_id = fr.student_user_id AND b.status = 'active' WHERE fr.parent_user_id = $1 ORDER BY fr.created_at DESC",
+      "SELECT fr.id, fr.relationship_label, fr.status, fr.created_at, fr.accepted_at, s.full_name AS student_name, s.institution, s.admission_number, u.phone_number AS student_phone, b.id AS budget_id, b.remaining_amount, b.amount_spent, b.spent_today, b.status AS budget_status, COALESCE(c.daily_limit, 1000) AS daily_limit, COALESCE(c.paused, false) AS paused, COALESCE(c.low_balance_alert, true) AS low_balance_alert, COALESCE(c.low_balance_threshold, 300) AS low_balance_threshold FROM family_relationships fr JOIN students s ON s.user_id = fr.student_user_id JOIN users u ON u.id = fr.student_user_id LEFT JOIN budgets b ON b.user_id = fr.student_user_id AND b.status = 'active' LEFT JOIN family_wallet_controls c ON c.student_user_id = fr.student_user_id WHERE fr.parent_user_id = $1 ORDER BY fr.created_at DESC",
       [req.user!.id]
     );
     res.json({ relationships: result.rows });
