@@ -75,7 +75,7 @@ export default function ParentDashboardScreen() {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ studentPhone, relationship }),
       }));
-      setStatus(data.relationship.status === "active" ? "This student is already linked." : "Request sent. The student must accept before you can fund or manage the wallet.");
+      setStatus(data.relationship.status === "active" ? "This student is already linked." : data.sms?.sent ? "Link request saved and SMS invitation accepted by Mobile Sasa. The student must accept before you can fund or manage the wallet." : "Link request saved, but SMS invitation was not sent: " + (data.sms?.error || "SMS provider is not configured."));
       setStudentPhone("");
       setShowLink(false);
       await loadRelationships();
