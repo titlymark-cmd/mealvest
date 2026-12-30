@@ -617,6 +617,16 @@ export async function createAdminAmbassadorInvite(req: AuthedRequest, res: Respo
   }
 }
 
+export async function assignExistingStudentAmbassador(req: AuthedRequest, res: Response, next: NextFunction) {
+  try {
+    if (req.user?.role !== "mealvest_admin") throw new ApiError(403,"FORBIDDEN","Only central administrators can assign ambassadors.");
+    const { universityId, email, phoneNumber } = req.body ?? {};
+    if (![universityId,email,phoneNumber].every((v)=>typeof v==="string" && v.trim())) throw new ApiError(400,"VALIDATION_FAILED","University, registered email and phone number are required.");
+    const result = await ambassadorInviteService.assignExistingStudentAsAmbassador({universityId,email,phoneNumber});
+    res.status(201).json(result);
+  } catch(err) { next(err); }
+}
+
 export async function resendAdminAmbassadorInvite(req: AuthedRequest, res: Response, next: NextFunction) {
   try {
     if (req.user?.role !== "mealvest_admin") {
