@@ -68,7 +68,7 @@ beforeEach(() => {
 describe("logged-out routing", () => {
   it("shows the public landing page at / (not the login form)", async () => {
     at("/");
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(/food money, already planned/i);
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(/Your foodMONEY/i);
     expect(screen.queryByTestId("auth")).toBeNull();
     expect(await screen.findByText("Caro Hives")).toBeInTheDocument();
   });
@@ -77,7 +77,7 @@ describe("logged-out routing", () => {
     at("/");
     const link = (name: RegExp, within = document.body) => within.querySelector(`a[href][class*="mvp-cta"]`) && screen.getAllByRole("link", { name }).map((a) => a.getAttribute("href"));
     expect(link(/^Login$/)).toContain("/login");
-    expect(link(/^Sign Up$/)).toContain("/register/student");
+    expect(link(/Create student account/i)).toContain("/register/student");
     expect(link(/Register a Hotel/i)).toContain("/register/hotel");
     expect(screen.getAllByRole("link", { name: /^Hotels$/ })[0]).toHaveAttribute("href", "/hotels");
   });
@@ -97,7 +97,7 @@ describe("logged-out routing", () => {
 
   it("redirects the old /welcome URL to the landing page", () => {
     at("/welcome");
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(/food money/i);
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(/foodMONEY/i);
   });
 });
 
@@ -136,7 +136,7 @@ describe("hotels pages", () => {
   it("shows an empty state and a way to register when no hotel is active", async () => {
     (loadPublicHotels as jest.Mock).mockResolvedValue([]);
     at("/hotels");
-    expect(await screen.findByText(/no participating hotels yet/i)).toBeInTheDocument();
+    expect(await screen.findByText(/no hotels here yet/i)).toBeInTheDocument();
   });
 
   it("shows an error with a working retry, never fake data", async () => {
