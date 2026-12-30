@@ -1976,10 +1976,19 @@ export async function getCentralAdminComparison() {
     "SELECT COUNT(*) AS count FROM students WHERE university_id IS NULL"
   );
 
+  const dailyTrendRes = await pool.query<{ day: string; orders: string; gmv: string }>(
+    `SELECT date_trunc('day', o.created_at)::date::text AS day,
+            COUNT(*) AS orders, COALESCE(SUM(o.amount), 0) AS gmv
+       FROM orders o
+      WHERE o.created_at >= NOW() - INTERVAL '30 days'
+      GROUP BY 1 ORDER BY 1`
+  );
+
   return {
     unassignedStudentAccounts: Number(unassignedStudentsRes.rows[0]?.count || 0),
     totalUniversities: rankings.filter((r) => r.metrics.activeHotels > 0 || r.metrics.totalOrders > 0).length,
     directoryUniversities: rankings.length,
     rankings,
+    dailyTrend: dailyTrendRes.rows.map((row) => ({ date: row.day, orders: Number(row.orders), gmvKes: Number(row.gmv) })),
   };
 }
