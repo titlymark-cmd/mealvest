@@ -89,9 +89,6 @@ export function LoginFormContent({ onSwitchToRegister }: { onSwitchToRegister: (
         <PrimaryButton variant="secondary" type="button" showArrow={false} onPress={() => onSwitchToRegister("parent")}>
           Parent or guardian? Create an account
         </PrimaryButton>
-        <PrimaryButton variant="secondary" type="button" showArrow={false} onPress={() => onSwitchToRegister("parent")}>
-          Parent or guardian? Create an account
-        </PrimaryButton>
       </div>
     </form>
   );
