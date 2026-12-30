@@ -137,3 +137,45 @@ export async function resendUniversityAmbassadorInvite(userId: string): Promise<
     universityId: row.university_id, universityName: row.university_name, status: "invited", ...delivery,
   };
 }
+
+
+export interface AssignExistingStudentInput {
+  universityId: string;
+  email: string;
+  phoneNumber: string;
+}
+export async function assignExistingStudentAsAmbassador(input: AssignExistingStudentInput) {
+  const email = input.email.trim().toLowerCase();
+  const phoneNumber = normalizeKenyanPhone(input.phoneNumber);
+  if (!EMAIL_RE.test(email) || !phoneNumber) throw new ApiError(400, "INVALID_CONTACT", "Enter the student's registered email and Kenyan phone number.");
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [`ambassador-invite:${input.universityId}`]);
+    const uni = await client.query<{id:string;name:string;is_active:boolean}>("SELECT id,name,is_active FROM universities WHERE id=$1 FOR SHARE",[input.universityId]);
+    if (!uni.rows[0] || !uni.rows[0].is_active) throw new ApiError(404,"UNIVERSITY_NOT_FOUND","This university is unavailable.");
+    const matches = await client.query<{id:string;role:string;email:string;phone_number:string;full_name:string}>(
+      "SELECT u.id,u.role,u.email,u.phone_number,s.full_name FROM users u JOIN students s ON s.user_id=u.id WHERE lower(u.email)=$1 OR u.phone_number=$2 FOR UPDATE",
+      [email,phoneNumber]
+    );
+    if (matches.rows.length !== 1 || matches.rows[0].email.toLowerCase() !== email || matches.rows[0].phone_number !== phoneNumber) {
+      throw new ApiError(409,"STUDENT_ACCOUNT_MISMATCH","Email and phone must both belong to the same existing student account.");
+    }
+    const student = matches.rows[0];
+    if (student.role !== "student") throw new ApiError(409,"NOT_STUDENT_ACCOUNT","This account is not a student account.");
+    const existingProfile = await client.query<{id:string}>("SELECT id FROM university_ambassadors WHERE user_id=$1 FOR UPDATE",[student.id]);
+    if (existingProfile.rows.length) throw new ApiError(409,"ALREADY_AMBASSADOR","This student already has an ambassador profile.");
+    const count = await client.query<{count:string}>("SELECT COUNT(*)::text AS count FROM ambassador_assignments aa JOIN university_ambassadors ua ON ua.id=aa.ambassador_id WHERE aa.university_id=$1 AND aa.status='active'",[input.universityId]);
+    if (Number(count.rows[0].count) >= 2) throw new ApiError(409,"AMBASSADOR_CAPACITY_REACHED","This university already has two active ambassador positions.");
+    const profile = await client.query<{id:string}>(
+      "INSERT INTO university_ambassadors (user_id,full_name,phone_number,email,activated_at) VALUES ($1,$2,$3,$4,now()) RETURNING id",
+      [student.id,student.full_name,student.phone_number,student.email]
+    );
+    await client.query("INSERT INTO ambassador_assignments (ambassador_id,university_id,status) VALUES ($1,$2,'active')",[profile.rows[0].id,input.universityId]);
+    await client.query("COMMIT");
+    return { userId:student.id, fullName:student.full_name, email:student.email, phoneNumber:student.phone_number, universityId:input.universityId, universityName:uni.rows[0].name, status:"assigned", accountRole:"student", reusedExistingAccount:true };
+  } catch(err) {
+    await client.query("ROLLBACK").catch(()=>{});
+    throw err;
+  } finally { client.release(); }
+}
