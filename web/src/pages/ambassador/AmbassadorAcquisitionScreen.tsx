@@ -57,6 +57,7 @@ export default function AmbassadorAcquisitionScreen() {
   }
 
   const { studentAnalytics } = analytics;
+  const dailyAverage = studentAnalytics.dailyRegistrationTrend.length ? (studentAnalytics.dailyRegistrationTrend.reduce((sum, day) => sum + day.count, 0) / studentAnalytics.dailyRegistrationTrend.length).toFixed(1) : "0";
 
   return (
     <div style={styles.container}>
@@ -64,7 +65,7 @@ export default function AmbassadorAcquisitionScreen() {
         <div>
           <h1 style={styles.title}>Student Acquisition Command</h1>
           <p style={styles.subtitle}>
-            Tracking student registrations, admission onboarding & conversion funnel for {currentUniversity?.name}
+            Verified student registrations and onboarding activity for {currentUniversity?.name}
           </p>
         </div>
       </div>
@@ -90,8 +91,8 @@ export default function AmbassadorAcquisitionScreen() {
         </div>
         <div style={styles.kpiCard}>
           <span style={styles.kpiLabel}>Daily Acquisition Run Rate</span>
-          <span style={styles.kpiVal}>~12/day</span>
-          <span style={styles.kpiSub}>Average new signups</span>
+          <span style={styles.kpiVal}>{dailyAverage}/day</span>
+          <span style={styles.kpiSub}>Based on selected 30-day data</span>
         </div>
       </div>
 
