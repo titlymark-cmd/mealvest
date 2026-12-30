@@ -100,8 +100,8 @@ export default function AdminUniversityAmbassadorsScreen() {
         <section className="uac-card">
           <div className="uac-head"><h2>Orders by University</h2><span className="uac-pill">Verified totals</span></div>
           <svg className="uac-chart" viewBox="0 0 640 190" role="img" aria-label="Orders recorded per university">
-            {[0,1,2,3].map(i=>{const y=145-i*38;return <g key={i}><line x1="35" y1={y} x2="625" y2={y} stroke="#eee7df" strokeDasharray="3 4"/><text x="26" y={y+3} textAnchor="end" fontSize="9" fill="#9a8b7d">{Math.round(maxOrders*i/3)}</text></g>;})}
-            {rankings.length>0 ? rankings.slice(0,7).map((r,i)=>{const x=52+i*86;const y=145-(r.metrics.totalOrders/maxOrders)*112;return <g key={r.universityId}><rect x={x-13} y={y} width="26" height={145-y} rx="5" fill={r.metrics.totalOrders?COLORS[i%COLORS.length]:"#e7ddd2"}/><text x={x} y="166" textAnchor="middle" fontSize="10" fill="#8e7a69">{r.name.split(" ")[0]}</text></g>;}) : <text x="320" y="92" textAnchor="middle" fontSize="12" fill="#8e7a69">No university records yet</text>}
+            {Array.from({ length: 4 }, (_, i) => <g key={i}><line x1="35" y1={145-i*38} x2="625" y2={145-i*38} stroke="#eee7df" strokeDasharray="3 4"/><text x="26" y={148-i*38} textAnchor="end" fontSize="9" fill="#9a8b7d">{Math.round(maxOrders*i/3)}</text></g>)}
+            {rankings.length ? rankings.slice(0,7).map((r,i) => <g key={r.universityId}><rect x={39+i*86} y={145-(r.metrics.totalOrders/maxOrders)*112} width="26" height={(r.metrics.totalOrders/maxOrders)*112} rx="5" fill={r.metrics.totalOrders ? COLORS[i%COLORS.length] : "#e7ddd2"}/><text x={52+i*86} y="166" textAnchor="middle" fontSize="10" fill="#8e7a69">{r.name.split(" ")[0]}</text></g>) : <text x="320" y="92" textAnchor="middle" fontSize="12" fill="#8e7a69">No university records yet</text>}
           </svg>
         </section>
 
