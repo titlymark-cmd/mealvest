@@ -26,7 +26,7 @@ export default function AdminUniversityAmbassadorsScreen() {
 
   useEffect(() => { void refresh(); }, [refresh]);
 
-  const rankings = comparison?.rankings ?? [];
+  const rankings = useMemo(() => comparison?.rankings ?? [], [comparison]);
   const partnered = rankings.filter(r => r.metrics.activeHotels > 0 || r.metrics.totalOrders > 0);
   const assigned = partnered.filter(r => r.ambassadorName && r.ambassadorName !== "Unassigned").length;
   const orders = partnered.reduce((sum, r) => sum + r.metrics.totalOrders, 0);
@@ -40,11 +40,11 @@ export default function AdminUniversityAmbassadorsScreen() {
   })), [rankings]);
 
   const inviteMessage = selected
-    ? "Hello " + (contactName.trim() || "there") + "! 👋\n\nYou are invited to become the MealVest University Ambassador for " + selected.name + ". Help students on your campus discover easier meal planning, hotel subscriptions and smarter student spending.\n\nGet started at https://mealvest.co.ke\n\nReply to this message if you are interested and our team will guide you through onboarding.\n\nMealVest Team"
+    ? "Hello " + (contactName.trim() || "there") + "! 👋\n\nYou are invited to become the MealVest University Ambassador for " + selected.name + ". Help students on your campus discover easier meal planning, hotel subscriptions and smarter student spending.\n\nIf you are interested, reply to this message. Our team will verify your details and send you a secure, personal dashboard activation link.\n\nMealVest Team"
     : "";
 
   const normalisePhone = (value: string) => {
-    let digits = value.replace(/\\D/g, "");
+    let digits = value.replace(/\D/g, "");
     if (digits.startsWith("0")) digits = "254" + digits.slice(1);
     if (digits.startsWith("7") || digits.startsWith("1")) digits = "254" + digits;
     return digits;
@@ -56,7 +56,7 @@ export default function AdminUniversityAmbassadorsScreen() {
   };
   const openEmail = () => {
     if (!contactEmail.trim()) { window.alert("Add the ambassador's email address first."); return; }
-    window.location.href = "mailto:" + contactEmail.trim() + "?subject=" + encodeURIComponent("MealVest University Ambassador Invitation") + "&body=" + encodeURIComponent(inviteMessage);
+    window.open("https://mail.google.com/mail/?view=cm&fs=1&to=" + encodeURIComponent(contactEmail.trim()) + "&su=" + encodeURIComponent("MealVest University Ambassador Invitation") + "&body=" + encodeURIComponent(inviteMessage), "_blank", "noopener,noreferrer");
   };
   const openSms = () => {
     const phone = normalisePhone(contactPhone);
@@ -146,7 +146,7 @@ export default function AdminUniversityAmbassadorsScreen() {
           <label className="uac-field">Email address<input type="email" value={contactEmail} onChange={e=>setContactEmail(e.target.value)} placeholder="name@example.com"/></label>
           <div className="uac-send-grid"><button className="uac-send whatsapp" type="button" onClick={openWhatsApp} disabled={!contactPhone.trim()}><MessageCircle size={15}/> WhatsApp</button><button className="uac-send email" type="button" onClick={openEmail} disabled={!contactEmail.trim()}><Mail size={15}/> Gmail</button><button className="uac-send sms" type="button" onClick={openSms} disabled={!contactPhone.trim()}><Smartphone size={15}/> Messages</button></div>
           <div className="uac-message">{inviteMessage}</div>
-          <p className="uac-note">WhatsApp opens the message for your review; tap Send in WhatsApp. Automatic sending needs an approved WhatsApp Business API.</p>
+          <p className="uac-note">These buttons open a pre-filled message for your review. The secure dashboard activation link must be issued separately after the ambassador is verified; these channels do not create accounts or grant access.</p>
         </div>
       </section></div>}
     </div>
