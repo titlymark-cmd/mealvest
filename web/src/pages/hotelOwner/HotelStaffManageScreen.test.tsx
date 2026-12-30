@@ -108,7 +108,7 @@ describe("HotelStaffManageScreen", () => {
       password: "StrongPass123",
       passwordConfirmation: "StrongPass123",
     }));
-    expect(await screen.findByText(/staff account created/i)).toBeInTheDocument();
+    expect(await screen.findByText(/invitation sent to/i)).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     expect(mockAuthFetch.count("GET /api/hotel/staff")).toBe(2); // list reloaded
   });
