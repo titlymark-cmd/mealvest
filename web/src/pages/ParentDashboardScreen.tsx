@@ -75,7 +75,7 @@ export default function ParentDashboardScreen() {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ studentPhone, relationship }),
       }));
-      setStatus(data.sms?.sent ? "Student linked. Mobile Sasa accepted the SMS notification request; the student will receive a text message." : "Student linked, but the SMS notification was not sent: " + (data.sms?.error || "SMS provider is not configured."));
+      setStatus((data.invitationType === "new_student" ? "Invitation saved for an unregistered student. " : "Family request sent to a registered student. ") + (data.sms?.sent ? "MobileSasa accepted the SMS request; confirm delivery on the receiving phone." : "SMS was not accepted: " + (data.sms?.error || "SMS provider is not configured.")));
       setStudentPhone("");
       setShowLink(false);
       await loadRelationships();
@@ -275,13 +275,13 @@ export default function ParentDashboardScreen() {
       <section className="mv-parent-section-card" style={s.sectionCard}>
         <div style={s.sectionHead}><div><h2>Students</h2><p>Linked accounts and approval requests.</p></div><button type="button" style={s.addButton} onClick={() => setShowLink(v => !v)}><Plus size={16}/> Link student</button></div>
         {showLink && <form onSubmit={requestLink} style={s.linkForm}>
-          <label style={s.label}>Student's registered MealVest phone number</label>
-          <input required value={studentPhone} onChange={e => setStudentPhone(e.target.value)} placeholder="07xx xxx xxx" type="tel" style={s.input}/>
+          <label style={s.label}>Student's mobile number (registered or not)</label>
+          <input required value={studentPhone} onChange={e => setStudentPhone(e.target.value)} placeholder="Student mobile e.g. 07xx xxx xxx" type="tel" style={s.input}/>
           <label style={s.label}>Your relationship</label>
           <select value={relationship} onChange={e => setRelationship(e.target.value)} style={s.input}><option>Mother</option><option>Father</option><option>Guardian</option><option>Other</option></select>
-          <button disabled={linkBusy || !studentPhone.trim()} style={s.secondary}>{linkBusy ? "Linking & sending SMS…" : "Link student & send SMS"}</button>
+          <button disabled={linkBusy || !studentPhone.trim()} style={s.secondary}>{linkBusy ? "Preparing invitation…" : "Send student invitation"}</button>
         </form>}
-        {loading ? <p style={s.hint}>Loading family links…</p> : relationships.length === 0 ? <p style={s.hint}>No students linked yet. Enter the student's registered phone number to link them and send an SMS notification.</p> :
+        {loading ? <p style={s.hint}>Loading family links…</p> : relationships.length === 0 ? <p style={s.hint}>No family links yet. You can invite a student using their mobile number, even if they have not registered with MealVest.</p> :
           relationships.map(item => <div key={item.id} className="mv-parent-link-row" style={s.linkRow}>
             <div className="mv-parent-link-identity" style={s.linkIdentity}><div style={s.smallAvatar}><Users size={17}/></div><div><b>{item.student_name}</b><small>{item.institution || "MealVest student"} · {item.relationship_label}</small></div></div>
             <div className="mv-parent-link-actions" style={s.linkActions}><span style={{...s.pill,color:item.status==="active"?"#ff9b3d":"#ffc17d"}}>{item.status}</span>{item.status==="active" && <button type="button" onClick={() => void revokeLink(item.id)} style={s.unlink}>Disconnect</button>}<ChevronRight size={16}/></div>
