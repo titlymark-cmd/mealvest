@@ -353,6 +353,7 @@ export interface AdminComparisonData {
   totalUniversities: number;
   directoryUniversities?: number;
   rankings: AdminUniversityRanking[];
+  dailyTrend?: Array<{ date: string; orders: number; gmvKes: number }>;
 }
 
 // API Functions
