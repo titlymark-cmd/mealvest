@@ -46,6 +46,7 @@ function AdminShell({ children }: { children: React.ReactNode }) {
       "/admin/notifications": "Notifications",
       "/admin/payouts": "Payouts",
       "/admin/security": "Account & security",
+      "/admin/universities": "University Ambassadors",
     };
     return labels[pathname] ?? "Administration";
   })();
