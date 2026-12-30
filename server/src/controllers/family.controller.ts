@@ -68,7 +68,7 @@ export async function createFamilyRelationship(req: AuthedRequest, res: Response
       try {
         const sent = await sendSMS({
           phoneNumber: phone,
-          message: "MealVest: " + (req.user!.fullName || "A parent") + " has linked your student account as their " + parsed.data.relationship.toLowerCase() + ". You can sign in to view your family link and contact MealVest support if this is unexpected: " + familyUrl,
+          message: "MealVest: " + "A parent" + " has linked your student account as their " + parsed.data.relationship.toLowerCase() + ". You can sign in to view your family link and contact MealVest support if this is unexpected: " + familyUrl,
         });
         sms = { sent: true, messageId: sent.providerMessageId };
       } catch (smsError) {
