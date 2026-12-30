@@ -43,9 +43,10 @@ async function sendInvite(userId: string, fullName: string, email: string, unive
     });
     return { inviteUrl, emailSent: true };
   } catch (err) {
-    await pool.query("DELETE FROM password_reset_tokens WHERE user_id = $1", [userId]).catch(() => {});
+    // Keep the one-time token alive so the administrator can share the
+    // same secure URL through WhatsApp, Gmail or SMS when email is unavailable.
     return {
-      inviteUrl: "",
+      inviteUrl,
       emailSent: false,
       emailError: err instanceof Error ? err.message : "Invitation email could not be sent.",
     };
