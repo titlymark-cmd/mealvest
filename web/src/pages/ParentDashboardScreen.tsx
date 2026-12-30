@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useAuth } from "../context/AuthContext";
 import { ApiError } from "../services/authApi";
-import { Wallet, ArrowRight, CheckCircle2, Clock3, AlertCircle, Users, ShieldCheck, Plus, Eye, EyeOff, Smartphone, Pause, Play, ChevronRight, LogOut } from "lucide-react";
+import { Wallet, ArrowRight, CheckCircle2, Clock3, AlertCircle, Users, ShieldCheck, Plus, Eye, EyeOff, Smartphone, Pause, Play, ChevronRight, LogOut, Copy, Check } from "lucide-react";
 import logo from "../assets/mealvest-logo.png";
 
 type Relationship = {
@@ -25,6 +25,8 @@ export default function ParentDashboardScreen() {
   const [loading, setLoading] = useState(true);
   const [showLink, setShowLink] = useState(false);
   const [studentPhone, setStudentPhone] = useState("");
+  const [inviteUrl, setInviteUrl] = useState("");
+  const [inviteCopied, setInviteCopied] = useState(false);
   const studentPhoneRef = useRef(studentPhone);
   studentPhoneRef.current = studentPhone;
   const [relationship, setRelationship] = useState("Guardian");
@@ -36,6 +38,7 @@ export default function ParentDashboardScreen() {
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
   const [dailyLimit, setDailyLimit] = useState(1000);
+  const dailyLimitInputRef = useRef<HTMLInputElement>(null);
   const [paused, setPaused] = useState(false);
   const [lowBalanceAlert, setLowBalanceAlert] = useState(true);
   const [controlsBusy, setControlsBusy] = useState(false);
@@ -75,9 +78,9 @@ export default function ParentDashboardScreen() {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ studentPhone, relationship }),
       }));
-      setStatus((data.invitationType === "new_student" ? "Invitation saved for an unregistered student. " : "Family request sent to a registered student. ") + (data.sms?.sent ? "MobileSasa accepted the SMS request; confirm delivery on the receiving phone." : "SMS was not accepted: " + (data.sms?.error || "SMS provider is not configured.")));
-      setStudentPhone("");
-      setShowLink(false);
+      setInviteUrl(data.inviteUrl || "");
+      setInviteCopied(false);
+      setStatus((data.invitationType === "new_student" ? "Invitation saved for an unregistered student. " : "Family request sent to a registered student. ") + (data.sms?.sent ? "MobileSasa accepted the SMS request; confirm delivery on the receiving phone." : "SMS was not accepted: " + (data.sms?.error || "SMS provider is not configured.") + " You can copy the registration link below."));
       await loadRelationships();
     } catch (err) { setError(err instanceof Error ? err.message : "Could not send the family request."); }
     finally { setLinkBusy(false); }
@@ -149,6 +152,7 @@ export default function ParentDashboardScreen() {
         body: JSON.stringify({ dailyLimit, paused, lowBalanceAlert, lowBalanceThreshold: 300 }),
       }));
       setControlsNotice("Wallet controls saved and enforced by MealVest.");
+      setEditingLimit(false);
       await loadRelationships();
     } catch (err) { setError(err instanceof Error ? err.message : "Could not save wallet controls."); }
     finally { setControlsBusy(false); }
@@ -251,7 +255,7 @@ export default function ParentDashboardScreen() {
         <section className="mv-parent-mini-card" style={s.miniCard}>
           <div style={s.miniIcon}><ShieldCheck size={21}/></div><div style={s.miniLabel}>Daily limit</div>
           <strong className="mv-parent-mini-value" style={s.miniValue}>KSh {kes(dailyLimit)}</strong>
-          <button type="button" style={s.textAction} onClick={() => { setEditingLimit(true); document.getElementById("parent-wallet-controls")?.scrollIntoView({behavior:"smooth",block:"center"}); }}>Edit limit <ArrowRight size={15}/></button>
+          <button type="button" style={s.textAction} onClick={() => { setEditingLimit(true); document.getElementById("parent-wallet-controls")?.scrollIntoView({behavior:"smooth",block:"center"}); window.setTimeout(() => dailyLimitInputRef.current?.focus(), 250); }}>Edit limit <ArrowRight size={15}/></button>
         </section>
         <section style={s.miniCard}>
           <div style={s.miniIcon}>{paused ? <Pause size={21}/> : <Play size={21}/>}</div><div style={s.miniLabel}>Wallet funding & spending</div>
@@ -263,12 +267,16 @@ export default function ParentDashboardScreen() {
       <section id="parent-wallet-controls" className="mv-parent-section-card" style={s.sectionCard}>
         <div className="mv-parent-section-head" style={s.sectionHead}><div><h2>Wallet controls</h2><p>Changes are enforced by MealVest before meal reservations.</p></div><ShieldCheck size={22}/></div>
         {selected ? <>
-          {editingLimit && <p style={s.hint}>Adjust the daily limit below, then save to apply it to this student wallet.</p>}<label style={s.label}>Daily spending limit <strong>KSh {kes(dailyLimit)}</strong></label>
-          <input aria-label="Daily spending limit in Kenyan shillings" type="number" inputMode="numeric" min="0" max="50000" step="50" value={dailyLimit} onChange={e => setDailyLimit(Math.min(50000, Math.max(0, Number(e.target.value) || 0)))} style={s.input}/>
-          <input aria-label="Adjust daily spending limit" type="range" min="0" max="50000" step="50" value={dailyLimit} onChange={e => setDailyLimit(Number(e.target.value))} style={s.range}/>
-          <div style={s.controlRow}><span>Low balance alerts</span><input aria-label="Low balance alerts" type="checkbox" checked={lowBalanceAlert} onChange={e => setLowBalanceAlert(e.target.checked)}/></div>
-          <div style={s.controlRow}><span>Pause wallet spending</span><input aria-label="Pause wallet spending" type="checkbox" checked={paused} onChange={e => setPaused(e.target.checked)}/></div>
-          <button type="button" disabled={controlsBusy} style={s.secondary} onClick={saveControls}>{controlsBusy ? "Saving…" : "Save wallet controls"}</button>
+          {!editingLimit ? <div style={s.controlSummary}><span>Current daily spending limit</span><strong>KSh {kes(dailyLimit)}</strong><button type="button" style={s.secondary} onClick={() => { setEditingLimit(true); window.setTimeout(() => dailyLimitInputRef.current?.focus(), 50); }}>Edit daily limit</button></div> : <>
+            <p style={s.hint}>Adjust the daily limit below, then save to apply it to this student wallet.</p>
+            <label style={s.label}>Daily spending limit <strong>KSh {kes(dailyLimit)}</strong></label>
+            <input ref={dailyLimitInputRef} aria-label="Daily spending limit in Kenyan shillings" type="number" inputMode="numeric" min="0" max="50000" step="50" value={dailyLimit} onChange={e => setDailyLimit(Math.min(50000, Math.max(0, Number(e.target.value) || 0)))} style={s.input}/>
+            <input aria-label="Adjust daily spending limit" type="range" min="0" max="50000" step="50" value={dailyLimit} onChange={e => setDailyLimit(Number(e.target.value))} style={s.range}/>
+            <div style={s.controlRow}><span>Low balance alerts</span><input aria-label="Low balance alerts" type="checkbox" checked={lowBalanceAlert} onChange={e => setLowBalanceAlert(e.target.checked)}/></div>
+            <div style={s.controlRow}><span>Pause wallet spending</span><input aria-label="Pause wallet spending" type="checkbox" checked={paused} onChange={e => setPaused(e.target.checked)}/></div>
+            <button type="button" disabled={controlsBusy} style={s.secondary} onClick={saveControls}>{controlsBusy ? "Saving…" : "Save wallet controls"}</button>
+            <button type="button" style={s.cancelEdit} onClick={() => { setEditingLimit(false); setDailyLimit(Number(selected.daily_limit ?? 1000)); }}>Cancel</button>
+          </>}
         </> : <p style={s.hint}>Accept a student link before setting wallet controls.</p>}
       </section>
 
@@ -280,6 +288,7 @@ export default function ParentDashboardScreen() {
           <label style={s.label}>Your relationship</label>
           <select value={relationship} onChange={e => setRelationship(e.target.value)} style={s.input}><option>Mother</option><option>Father</option><option>Guardian</option><option>Other</option></select>
           <button disabled={linkBusy || !studentPhone.trim()} style={s.secondary}>{linkBusy ? "Preparing invitation…" : "Send student invitation"}</button>
+          {inviteUrl && <div style={s.inviteLink}><span>Registration link (phone prefilled)</span><button type="button" onClick={() => { void navigator.clipboard.writeText(inviteUrl).then(() => { setInviteCopied(true); setStatus("Registration link copied. Share it with the student."); }).catch(() => setStatus("Copy failed. Long-press the link to copy it.")); }}><Copy size={15}/>{inviteCopied ? "Copied" : "Copy link"}</button><small>{inviteUrl}</small></div>}
         </form>}
         {loading ? <p style={s.hint}>Loading family links…</p> : relationships.length === 0 ? <p style={s.hint}>No family links yet. You can invite a student using their mobile number, even if they have not registered with MealVest.</p> :
           relationships.map(item => <div key={item.id} className="mv-parent-link-row" style={s.linkRow}>
@@ -333,6 +342,9 @@ const s: Record<string, React.CSSProperties> = {
   range:{width:"100%",accentColor:"#ff8a3d"},
   controlRow:{display:"flex",justifyContent:"space-between",alignItems:"center",padding:"13px 0",borderBottom:"1px solid rgba(255,225,199,.1)",fontSize:14},
   secondary:{marginTop:14,width:"100%",height:46,border:0,borderRadius:12,background:"linear-gradient(100deg,#ff9b22,#f04420)",color:"#fff8ed",fontWeight:800},
+  controlSummary:{display:"grid",gap:10,padding:14,borderRadius:13,background:"rgba(255,138,61,.08)",border:"1px solid rgba(255,138,61,.18)",fontSize:13,color:"#d2b8a5"},
+  cancelEdit:{marginTop:8,width:"100%",height:42,border:"1px solid rgba(255,174,116,.25)",borderRadius:11,background:"transparent",color:"#ffcfaa",fontWeight:750},
+  inviteLink:{display:"grid",gap:8,marginTop:12,padding:12,borderRadius:12,background:"rgba(255,138,61,.08)",border:"1px solid rgba(255,138,61,.22)",fontSize:12,color:"#ffcfaa"},
   addButton:{display:"inline-flex",alignItems:"center",gap:5,padding:"8px 11px",borderRadius:999,border:"1px solid rgba(255,138,61,.38)",background:"rgba(255,138,61,.08)",color:"#ff9b3d",fontWeight:750,whiteSpace:"nowrap"},
   linkForm:{padding:"4px 0 14px"},
   input:{boxSizing:"border-box",width:"100%",height:46,padding:"0 13px",borderRadius:11,border:"1px solid rgba(255,138,61,.25)",background:"#21150f",color:"#fcf4ea",fontSize:16},

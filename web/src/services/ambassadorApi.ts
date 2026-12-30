@@ -726,3 +726,34 @@ export async function fetchAdminUniversityComparison(authFetch: AuthFetch): Prom
   const res = await authFetch("/api/ambassador/admin/comparison");
   return parseOrError(res, "Could not load multi-university rankings.");
 }
+
+
+export interface AdminAmbassadorInviteResult {
+  userId: string;
+  fullName: string;
+  email: string;
+  phoneNumber: string;
+  universityId: string;
+  universityName: string;
+  status: "invited";
+  inviteUrl: string;
+  emailSent: boolean;
+  emailError?: string;
+}
+
+export async function createAdminAmbassadorInvite(
+  authFetch: AuthFetch,
+  input: { universityId: string; fullName: string; email: string; phoneNumber: string }
+): Promise<AdminAmbassadorInviteResult> {
+  const res = await authFetch("/api/ambassador/admin/invitations", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(input),
+  });
+  return parseOrError(res, "Could not create the ambassador invitation.");
+}
+
+export async function resendAdminAmbassadorInvite(authFetch: AuthFetch, userId: string): Promise<AdminAmbassadorInviteResult> {
+  const res = await authFetch(`/api/ambassador/admin/invitations/${encodeURIComponent(userId)}/resend`, { method: "POST" });
+  return parseOrError(res, "Could not resend the ambassador invitation.");
+}

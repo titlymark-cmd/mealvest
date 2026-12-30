@@ -149,3 +149,24 @@ export async function sendStaffInviteEmail(
   });
   await deliver({ label: "staff-invite", to, subject: `You've been added to ${params.hotelName} on MEALVEST`, html, text });
 }
+
+
+/** Invitation for a university ambassador provisioned by a central MealVest administrator. */
+export async function sendUniversityAmbassadorInviteEmail(
+  to: string,
+  params: { ambassadorName: string; universityName: string; inviteUrl: string; ttlHours: number }
+): Promise<void> {
+  const { html, text } = renderEmail({
+    preheader: `You're invited to represent ${params.universityName} on MEALVEST.`,
+    heading: "Your MealVest ambassador account is ready",
+    paragraphs: [
+      `Hi ${params.ambassadorName},`,
+      `A MealVest administrator has created your University Ambassador account for ${params.universityName}.`,
+      "Use the secure link below to set your password. You will create your 4-digit PIN when you first sign in.",
+    ],
+    buttonLabel: "Activate my account",
+    buttonUrl: params.inviteUrl,
+    footnote: `This invitation expires in ${params.ttlHours} hours and works once. If you weren't expecting it, ignore this email.`,
+  });
+  await deliver({ label: "university-ambassador-invite", to, subject: `Activate your MealVest ambassador account — ${params.universityName}`, html, text });
+}

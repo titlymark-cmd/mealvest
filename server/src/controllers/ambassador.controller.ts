@@ -3,6 +3,7 @@ import { AuthedRequest } from "../middleware/auth";
 import { ApiError } from "../middleware/errorHandler";
 import { pool } from "../config/db";
 import * as ambassadorService from "../services/ambassadorService";
+import * as ambassadorInviteService from "../services/universityAmbassadorInviteService";
 import {
   universityQuerySchema,
   createCampaignSchema,
@@ -594,6 +595,35 @@ export async function getAdminComparison(req: AuthedRequest, res: Response, next
     }
     const comparison = await ambassadorService.getCentralAdminComparison();
     res.json(comparison);
+  } catch (err) {
+    next(err);
+  }
+}
+
+
+export async function createAdminAmbassadorInvite(req: AuthedRequest, res: Response, next: NextFunction) {
+  try {
+    if (req.user?.role !== "mealvest_admin") {
+      throw new ApiError(403, "FORBIDDEN", "Only central administrators can invite university ambassadors.");
+    }
+    const { universityId, fullName, email, phoneNumber } = req.body ?? {};
+    if (![universityId, fullName, email, phoneNumber].every((v) => typeof v === "string" && v.trim())) {
+      throw new ApiError(400, "VALIDATION_FAILED", "University, full name, email and phone number are required.");
+    }
+    const result = await ambassadorInviteService.createUniversityAmbassadorInvite({ universityId, fullName, email, phoneNumber });
+    res.status(201).json(result);
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function resendAdminAmbassadorInvite(req: AuthedRequest, res: Response, next: NextFunction) {
+  try {
+    if (req.user?.role !== "mealvest_admin") {
+      throw new ApiError(403, "FORBIDDEN", "Only central administrators can resend ambassador invitations.");
+    }
+    const result = await ambassadorInviteService.resendUniversityAmbassadorInvite(req.params.userId);
+    res.json(result);
   } catch (err) {
     next(err);
   }

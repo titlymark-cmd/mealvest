@@ -82,9 +82,10 @@ export async function createFamilyRelationship(req: AuthedRequest, res: Response
     }
 
     const registrationUrl = env.appBaseUrl.replace(/\/$/, "") + "/register/student";
+    const inviteUrl = registrationUrl + "?phone=" + encodeURIComponent(phone);
     const message = invitationType === "existing_student"
-      ? "Hello! " + parentName + " has invited you to link your MealVest student account as their " + parsed.data.relationship.toLowerCase() + ". Sign in to MealVest and review the family request: " + registrationUrl
-      : "Hello! " + parentName + " invites you to join MealVest for easier student meal planning and funding. Create your student account using this link: " + registrationUrl + ". After registering with this phone number, the family request will appear for your approval.";
+      ? "Hello! " + parentName + " has invited you to link your MealVest student account as their " + parsed.data.relationship.toLowerCase() + ". Sign in to MealVest and review the family request: " + inviteUrl
+      : "Hello! " + parentName + " invites you to join MealVest for easier student meal planning and funding. Create your student account using this link: " + inviteUrl + ". Your phone number is prefilled. After registering, accept the family request so your parent can fund your wallet.";
     let sms: { sent: boolean; messageId?: string; error?: string } = { sent: false, error: "SMS is not configured yet." };
     if (isSmsConfigured()) {
       try {
@@ -97,6 +98,7 @@ export async function createFamilyRelationship(req: AuthedRequest, res: Response
     }
     res.status(201).json({
       invitationType,
+      inviteUrl,
       relationship: relationshipId ? { id: relationshipId, status: "pending", student_name: studentName } : null,
       sms,
       message: invitationType === "new_student"

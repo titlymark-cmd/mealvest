@@ -701,11 +701,15 @@ export async function resetPassword(token: string, newPassword: string): Promise
 
     // First time an invited staff member sets a password: the emailed link proved they
     // control the address, so activate the invite and mark the email verified.
-    const activated = await client.query(
+    const activatedStaff = await client.query(
       "UPDATE hotel_staff SET activated_at = now() WHERE user_id = $1 AND activated_at IS NULL RETURNING user_id",
       [userId]
     );
-    if ((activated.rowCount ?? 0) > 0) {
+    const activatedAmbassador = await client.query(
+      "UPDATE university_ambassadors SET activated_at = now() WHERE user_id = $1 AND activated_at IS NULL RETURNING user_id",
+      [userId]
+    );
+    if ((activatedStaff.rowCount ?? 0) > 0 || (activatedAmbassador.rowCount ?? 0) > 0) {
       firstActivation = true;
       await client.query(
         "UPDATE users SET email_verified = true, email_verified_at = COALESCE(email_verified_at, now()) WHERE id = $1 AND email_verified = false",

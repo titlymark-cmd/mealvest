@@ -57,3 +57,8 @@ ambassadorRouter.post("/announcements", ambassadorCtrl.createAnnouncement);
 
 // 14. Central Admin Multi-University Comparison
 ambassadorRouter.get("/admin/comparison", ambassadorCtrl.getAdminComparison);
+
+ 
+// Central administrator account provisioning (never available to campus ambassadors).
+ambassadorRouter.post("/admin/invitations", requireRole("mealvest_admin"), ambassadorCtrl.createAdminAmbassadorInvite);
+ambassadorRouter.post("/admin/invitations/:userId/resend", requireRole("mealvest_admin"), ambassadorCtrl.resendAdminAmbassadorInvite);

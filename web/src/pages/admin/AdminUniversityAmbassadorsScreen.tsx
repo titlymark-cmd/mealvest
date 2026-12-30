@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { Activity, Bell, GraduationCap, RefreshCw, ShoppingBag, Users, X, Eye, Send, MessageCircle, Mail, Smartphone } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
-import { fetchAdminUniversityComparison, AdminComparisonData, UniversityItem } from "../../services/ambassadorApi";
+import { fetchAdminUniversityComparison, createAdminAmbassadorInvite, AdminComparisonData, UniversityItem, AdminAmbassadorInviteResult } from "../../services/ambassadorApi";
 import { Spinner } from "../../components/Spinner";
 
 const COLORS = ["#c94e00", "#57270d", "#e99a00", "#d9a16d", "#f5d7b9", "#a94c0b"];
@@ -15,6 +15,9 @@ export default function AdminUniversityAmbassadorsScreen() {
   const [contactName, setContactName] = useState("");
   const [contactPhone, setContactPhone] = useState("");
   const [contactEmail, setContactEmail] = useState("");
+  const [creatingInvite, setCreatingInvite] = useState(false);
+  const [inviteResult, setInviteResult] = useState<AdminAmbassadorInviteResult | null>(null);
+  const [inviteError, setInviteError] = useState("");
 
   const refresh = useCallback(async () => {
     setLoading(true);
@@ -26,7 +29,7 @@ export default function AdminUniversityAmbassadorsScreen() {
 
   useEffect(() => { void refresh(); }, [refresh]);
 
-  const rankings = comparison?.rankings ?? [];
+  const rankings = useMemo(() => comparison?.rankings ?? [], [comparison]);
   const partnered = rankings.filter(r => r.metrics.activeHotels > 0 || r.metrics.totalOrders > 0);
   const assigned = partnered.filter(r => r.ambassadorName && r.ambassadorName !== "Unassigned").length;
   const orders = partnered.reduce((sum, r) => sum + r.metrics.totalOrders, 0);
@@ -40,11 +43,33 @@ export default function AdminUniversityAmbassadorsScreen() {
   })), [rankings]);
 
   const inviteMessage = selected
-    ? "Hello " + (contactName.trim() || "there") + "! 👋\n\nYou are invited to become the MealVest University Ambassador for " + selected.name + ". Help students on your campus discover easier meal planning, hotel subscriptions and smarter student spending.\n\nGet started at https://mealvest.co.ke\n\nReply to this message if you are interested and our team will guide you through onboarding.\n\nMealVest Team"
+    ? "Hello " + (contactName.trim() || "there") + "! 👋\n\nYou have been invited to become the MealVest University Ambassador for " + selected.name + ".\n\nActivate your personal dashboard securely using this link: " + (inviteResult?.inviteUrl || "[create the invitation first]") + "\n\nThis personal link expires in 72 hours and can only be used once. You will set your password and PIN during first sign-in.\n\nMealVest Team"
     : "";
 
+  const createInvite = async () => {
+    if (!selected || creatingInvite) return;
+    setCreatingInvite(true);
+    setInviteError("");
+    setInviteResult(null);
+    try {
+      const result = await createAdminAmbassadorInvite(authFetch, {
+        universityId: selected.id,
+        fullName: contactName,
+        email: contactEmail,
+        phoneNumber: contactPhone,
+      });
+      setInviteResult(result);
+      if (!result.emailSent) setInviteError(result.emailError || "The account was created, but email delivery failed. Share the activation link manually.");
+      await refresh();
+    } catch (err) {
+      setInviteError(err instanceof Error ? err.message : "Could not create the ambassador invitation.");
+    } finally {
+      setCreatingInvite(false);
+    }
+  };
+
   const normalisePhone = (value: string) => {
-    let digits = value.replace(/\\D/g, "");
+    let digits = value.replace(/\D/g, "");
     if (digits.startsWith("0")) digits = "254" + digits.slice(1);
     if (digits.startsWith("7") || digits.startsWith("1")) digits = "254" + digits;
     return digits;
@@ -56,7 +81,7 @@ export default function AdminUniversityAmbassadorsScreen() {
   };
   const openEmail = () => {
     if (!contactEmail.trim()) { window.alert("Add the ambassador's email address first."); return; }
-    window.location.href = "mailto:" + contactEmail.trim() + "?subject=" + encodeURIComponent("MealVest University Ambassador Invitation") + "&body=" + encodeURIComponent(inviteMessage);
+    window.open("https://mail.google.com/mail/?view=cm&fs=1&to=" + encodeURIComponent(contactEmail.trim()) + "&su=" + encodeURIComponent("MealVest University Ambassador Invitation") + "&body=" + encodeURIComponent(inviteMessage), "_blank", "noopener,noreferrer");
   };
   const openSms = () => {
     const phone = normalisePhone(contactPhone);
@@ -71,14 +96,14 @@ export default function AdminUniversityAmbassadorsScreen() {
         .uac-hero{position:relative;border-radius:0 0 20px 20px;margin:-16px -12px 0;padding:25px 18px 22px;background:radial-gradient(ellipse at 88% 5%,rgba(255,139,0,.48),transparent 42%),linear-gradient(120deg,#32170c,#8e3100 72%,#b64a00);color:#fff8ee}
         .uac-kicker{font-size:10px;letter-spacing:1.5px;font-weight:850;color:#ffc477}.uac-hero h1{font-size:clamp(24px,6vw,32px);line-height:1.12;margin:7px 0 8px;font-weight:900}.uac-hero p{font-size:13px;line-height:1.5;color:#f1d6bf;margin:0;max-width:520px}
         .uac-bell{position:absolute;right:18px;top:18px;width:44px;height:44px;border:0;border-radius:50%;background:#2b170f;color:#fff;display:grid;place-items:center}.uac-refresh{margin-top:17px;border:0;border-radius:12px;background:#fffaf2;color:#452414;padding:11px 15px;display:inline-flex;align-items:center;gap:8px;font-size:13px;font-weight:800;min-height:42px}
-        .uac-kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.uac-kpi{background:#fffdf9;border:1px solid #f1e6d9;border-radius:17px;padding:13px;display:flex;align-items:center;gap:10px;min-width:0;min-height:78px;box-shadow:0 4px 14px #4a2a1010}.uac-kpi-icon{width:43px;height:43px;flex:0 0 43px;border-radius:50%;display:grid;place-items:center;background:#fff0df;color:#b84c08}.uac-kpi-label{font-size:11px;color:#927d6d;display:block;margin-bottom:3px}.uac-kpi-value{font-size:25px;line-height:1.05;font-weight:900;color:#492817;overflow-wrap:anywhere}.uac-kpi-sub{font-size:10px;color:#a94c0b;background:#fff0df;border-radius:20px;padding:4px 7px;display:inline-block;margin-top:5px}
-        .uac-card{background:#fffdf9;border:1px solid #f1e6d9;border-radius:17px;padding:14px;box-shadow:0 4px 14px #4a2a1010;min-width:0}.uac-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}.uac-head h2{font-size:15px;font-weight:850;margin:0}.uac-pill{font-size:10px;color:#986e4e;background:#fff0df;padding:6px 9px;border-radius:20px;white-space:nowrap}.uac-chart{width:100%;height:auto;display:block}.uac-two{display:grid;grid-template-columns:1fr;gap:12px}
-        .uac-donut-wrap{display:flex;align-items:center;gap:10px;min-height:130px}.uac-donut{width:112px;height:112px;flex:0 0 112px}.uac-legend{display:grid;gap:7px;min-width:0;flex:1}.uac-legend-row{display:flex;align-items:center;gap:6px;font-size:10px;color:#654832;min-width:0}.uac-legend-row span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}.uac-swatch{width:8px;height:8px;border-radius:50%;flex:0 0 8px}
-        .uac-list{display:flex;flex-direction:column}.uac-row{display:grid;grid-template-columns:28px minmax(0,1fr) auto;align-items:center;gap:9px;padding:10px 0;border-bottom:1px solid #f1e8de}.uac-row:last-child{border-bottom:0}.uac-rank{width:27px;height:27px;border-radius:8px;background:#f7d8bd;color:#8c3a08;display:grid;place-items:center;font-size:12px;font-weight:900}.uac-rank.first{background:#ce5200;color:white}.uac-name{font-size:11px;font-weight:850;line-height:1.3}.uac-meta{font-size:9px;color:#9a8574;margin-top:2px}.uac-score{display:flex;align-items:center;gap:6px;font-size:10px;font-weight:850;color:#70452b}.uac-track{width:70px;height:8px;background:#eee5d9;border-radius:20px;overflow:hidden}.uac-fill{height:100%;background:#ce5200;border-radius:20px}
+        .uac-kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.uac-kpi{background:#fffdf9;border:1px solid #f1e6d9;border-radius:18px;padding:14px;display:flex;align-items:center;gap:10px;min-width:0;min-height:78px;box-shadow:0 4px 14px #4a2a1010}.uac-kpi-icon{width:43px;height:43px;flex:0 0 43px;border-radius:50%;display:grid;place-items:center;background:#fff0df;color:#b84c08}.uac-kpi-label{font-size:11px;color:#927d6d;display:block;margin-bottom:3px}.uac-kpi-value{font-size:25px;line-height:1.05;font-weight:900;color:#492817;overflow-wrap:anywhere}.uac-kpi-sub{font-size:10px;color:#a94c0b;background:#fff0df;border-radius:20px;padding:4px 7px;display:inline-block;margin-top:5px}
+        .uac-card{background:#fffdf9;border:1px solid #f1e6d9;border-radius:18px;padding:15px;box-shadow:0 4px 14px #4a2a1010;min-width:0}.uac-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}.uac-head h2{font-size:15px;font-weight:850;margin:0}.uac-pill{font-size:10px;color:#986e4e;background:#fff0df;padding:6px 9px;border-radius:20px;white-space:nowrap}.uac-chart{width:100%;height:auto;display:block}.uac-two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;align-items:stretch}
+        .uac-donut-wrap{display:flex;align-items:center;gap:8px;min-height:118px}.uac-donut{width:88px;height:88px;flex:0 0 88px}.uac-legend{display:grid;gap:7px;min-width:0;flex:1}.uac-legend-row{display:flex;align-items:center;gap:5px;font-size:9px;color:#654832;min-width:0}.uac-legend-row span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}.uac-swatch{width:8px;height:8px;border-radius:50%;flex:0 0 8px}
+        .uac-list{display:flex;flex-direction:column}.uac-row{display:grid;grid-template-columns:28px minmax(0,1fr) auto;align-items:center;gap:9px;padding:11px 0;border-bottom:1px solid #f1e8de}.uac-row:last-child{border-bottom:0}.uac-rank{width:27px;height:27px;border-radius:8px;background:#f7d8bd;color:#8c3a08;display:grid;place-items:center;font-size:12px;font-weight:900}.uac-rank.first{background:#ce5200;color:white}.uac-name{font-size:11px;font-weight:850;line-height:1.3}.uac-meta{font-size:9px;color:#9a8574;margin-top:2px}.uac-score{display:flex;align-items:center;gap:6px;font-size:10px;font-weight:850;color:#70452b}.uac-track{width:70px;height:8px;background:#eee5d9;border-radius:20px;overflow:hidden}.uac-fill{height:100%;background:#ce5200;border-radius:20px}
         .uac-actions{display:flex;gap:5px}.uac-action{border:1px solid #efd9c4;border-radius:9px;background:#fffaf4;color:#8d3c0b;padding:7px 8px;display:inline-flex;align-items:center;gap:4px;font-size:10px;font-weight:800}.uac-action.primary{background:#b84b08;border-color:#b84b08;color:#fff}.uac-note{font-size:11px;color:#917c6c;line-height:1.5;margin:4px 0 12px}.uac-error{padding:11px 13px;border-radius:11px;background:#fff0ea;color:#a62e1b;font-size:12px}
         .uac-backdrop{position:fixed;inset:0;background:#1d100bcc;z-index:1000;display:flex;align-items:flex-end;justify-content:center;padding:14px}.uac-modal{width:min(100%,480px);background:#fffaf3;border-radius:20px;padding:18px;color:#432718;box-shadow:0 20px 70px #0005;max-height:90vh;overflow:auto}.uac-modal-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}.uac-modal h3{font-size:18px;margin:0 0 6px}.uac-modal p{font-size:12px;line-height:1.5;color:#8b7564;margin:0}.uac-close{border:0;background:#f4e8dc;border-radius:50%;width:34px;height:34px;display:grid;place-items:center;color:#56331f}.uac-form{display:grid;gap:10px;margin-top:15px}.uac-field{display:grid;gap:5px;font-size:11px;font-weight:750;color:#79563f}.uac-field input{width:100%;box-sizing:border-box;border:1px solid #ead9c8;background:#fff;border-radius:10px;padding:11px 12px;color:#432718;font:inherit;font-size:13px}.uac-send-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin-top:13px}.uac-send{border:0;border-radius:11px;padding:11px 5px;display:flex;align-items:center;justify-content:center;gap:5px;font-size:11px;font-weight:850;min-height:42px}.uac-send.whatsapp{background:#168b4b;color:white}.uac-send.email{background:#fff0df;color:#80400f}.uac-send.sms{background:#eee9ff;color:#563c9d}.uac-message{white-space:pre-wrap;margin-top:12px;padding:11px;border:1px solid #efdfcf;border-radius:10px;background:#fff;font-size:11px;line-height:1.5;color:#70513b;max-height:150px;overflow:auto}
-        @media(min-width:760px){.uac-hero{border-radius:18px;margin:0;padding:25px}.uac-kpis{grid-template-columns:repeat(4,minmax(0,1fr))}.uac-two{grid-template-columns:1fr 1fr}.uac-track{width:130px}}
-        @media(max-width:380px){.uac-donut{width:92px;height:92px;flex-basis:92px}.uac-track{width:45px}.uac-actions{gap:3px}.uac-action{padding:6px;font-size:9px}}
+        @media(min-width:760px){.uac-hero{border-radius:18px;margin:0;padding:25px}.uac-kpis{grid-template-columns:repeat(4,minmax(0,1fr))}.uac-two{grid-template-columns:1fr 1fr}.uac-donut{width:112px;height:112px;flex-basis:112px}.uac-track{width:130px}}
+        @media(max-width:380px){.uac-two{grid-template-columns:1fr}.uac-donut{width:92px;height:92px;flex-basis:92px}.uac-track{width:45px}.uac-actions{gap:3px}.uac-action{padding:6px;font-size:9px}}
       `}</style>
       <section className="uac-hero">
         <span className="uac-kicker">CENTRAL ADMINISTRATION</span>
@@ -134,19 +159,22 @@ export default function AdminUniversityAmbassadorsScreen() {
       </>}
 
       <section className="uac-card"><div className="uac-head"><h2>University Directory</h2><span className="uac-pill">{directory.length} listed</span></div><p className="uac-note">Invite a campus representative. Unpartnered universities are listed here but are not counted as partners.</p>
-        <div className="uac-list">{directory.map((item,index)=>{const isPartner=partnered.some(r=>r.universityId===item.id);return <div className="uac-row" key={item.id}><span className={"uac-rank "+(isPartner?"first":"")}>{index+1}</span><div><div className="uac-name">{item.name}</div><div className="uac-meta">{[item.town,item.county].filter(Boolean).join(", ") || "Not yet partnered"}</div></div><div className="uac-actions"><button className="uac-action" type="button" onClick={()=>setSelected(item)}><Eye size={12}/> View</button><button className="uac-action primary" type="button" onClick={()=>setSelected(item)}><Send size={12}/> Invite</button></div></div>;})}</div>
+        <div className="uac-list">{directory.map((item,index)=>{const isPartner=partnered.some(r=>r.universityId===item.id);return <div className="uac-row" key={item.id}><span className={"uac-rank "+(isPartner?"first":"")}>{index+1}</span><div><div className="uac-name">{item.name}</div><div className="uac-meta">{[item.town,item.county].filter(Boolean).join(", ") || "Not yet partnered"}</div></div><div className="uac-actions"><button className="uac-action" type="button" onClick={()=>{setSelected(item);setContactName("");setContactPhone("");setContactEmail("");setInviteResult(null);setInviteError("");}}><Eye size={12}/> View</button><button className="uac-action primary" type="button" onClick={()=>{setSelected(item);setContactName("");setContactPhone("");setContactEmail("");setInviteResult(null);setInviteError("");}}><Send size={12}/> Invite</button></div></div>;})}</div>
       </section>
 
       {selected && <div className="uac-backdrop" role="presentation" onClick={()=>setSelected(null)}><section className="uac-modal" role="dialog" aria-modal="true" aria-label="Invite university ambassador" onClick={e=>e.stopPropagation()}>
         <div className="uac-modal-head"><div><h3>Invite an ambassador</h3><p>{selected.name}</p></div><button className="uac-close" type="button" onClick={()=>setSelected(null)} aria-label="Close"><X size={17}/></button></div>
-        <p className="uac-note">WhatsApp opens a pre-filled message. Gmail and Messages are available as alternatives.</p>
+        <p className="uac-note">Create the ambassador account first. A personal, single-use activation link will then be available to share by WhatsApp, Gmail or SMS.</p>
         <div className="uac-form">
           <label className="uac-field">Full name<input value={contactName} onChange={e=>setContactName(e.target.value)} placeholder="Ambassador's name"/></label>
           <label className="uac-field">WhatsApp / mobile number<input type="tel" value={contactPhone} onChange={e=>setContactPhone(e.target.value)} placeholder="07XX XXX XXX"/></label>
           <label className="uac-field">Email address<input type="email" value={contactEmail} onChange={e=>setContactEmail(e.target.value)} placeholder="name@example.com"/></label>
-          <div className="uac-send-grid"><button className="uac-send whatsapp" type="button" onClick={openWhatsApp} disabled={!contactPhone.trim()}><MessageCircle size={15}/> WhatsApp</button><button className="uac-send email" type="button" onClick={openEmail} disabled={!contactEmail.trim()}><Mail size={15}/> Gmail</button><button className="uac-send sms" type="button" onClick={openSms} disabled={!contactPhone.trim()}><Smartphone size={15}/> Messages</button></div>
+          <button className="uac-send email" style={{width:"100%",marginTop:4}} type="button" onClick={() => void createInvite()} disabled={creatingInvite || !contactName.trim() || !contactPhone.trim() || !contactEmail.trim()}>{creatingInvite ? "Creating secure account…" : "Create account & issue activation link"}</button>
+          {inviteError && <div className="uac-error" role="alert">{inviteError}</div>}
+          {inviteResult && <div className="uac-message"><b>{inviteResult.fullName}</b> · {inviteResult.universityName}<br/>{inviteResult.emailSent ? "Activation email sent." : "Email not sent."}<br/>{inviteResult.inviteUrl ? inviteResult.inviteUrl : "No active link is available. Use resend after resolving email configuration."}</div>}
+          <div className="uac-send-grid"><button className="uac-send whatsapp" type="button" onClick={openWhatsApp} disabled={!contactPhone.trim() || !inviteResult?.inviteUrl}><MessageCircle size={15}/> WhatsApp</button><button className="uac-send email" type="button" onClick={openEmail} disabled={!contactEmail.trim() || !inviteResult?.inviteUrl}><Mail size={15}/> Gmail</button><button className="uac-send sms" type="button" onClick={openSms} disabled={!contactPhone.trim() || !inviteResult?.inviteUrl}><Smartphone size={15}/> Messages</button></div>
           <div className="uac-message">{inviteMessage}</div>
-          <p className="uac-note">WhatsApp opens the message for your review; tap Send in WhatsApp. Automatic sending needs an approved WhatsApp Business API.</p>
+          <p className="uac-note">Activation links are single-use and expire after 72 hours. The ambassador sets their own password and PIN; no credentials are sent in messages.</p>
         </div>
       </section></div>}
     </div>
