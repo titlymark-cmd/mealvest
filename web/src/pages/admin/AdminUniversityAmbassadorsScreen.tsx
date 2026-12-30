@@ -72,12 +72,13 @@ export default function AdminUniversityAmbassadorsScreen() {
   const rankings = comparison?.rankings || [];
   const assigned = rankings.filter((r) => r.metrics.activeHotels > 0 && r.ambassadorName && r.ambassadorName !== "Unassigned").length;
   const totalGmv = rankings.reduce((sum, r) => sum + (r.metrics.totalGmvKes || 0), 0);
-  const avgScore = rankings.length ? Math.round(rankings.reduce((sum, r) => sum + r.metrics.performanceScore, 0) / rankings.length) : 0;
-  const topScore = rankings[0]?.metrics.performanceScore || 0;
-  const maxScore = Math.max(1, ...rankings.map((r) => r.metrics.performanceScore));
-  const shareTotal = rankings.reduce((sum, r) => sum + r.metrics.totalGmvKes, 0);
-  const chartPoints = rankings.slice(0, 7).map((r, i) => ({ label: r.name.split(" ")[0], score: r.metrics.performanceScore, x: 34 + i * 88 }));
-  const pathPoints = chartPoints.map((p) => p.x + "," + (145 - (p.score / 100) * 112)).join(" ");
+  const totalOrders = rankings.reduce((sum, r) => sum + (r.metrics.totalOrders || 0), 0);
+  const verifiedStudents = rankings.reduce((sum, r) => sum + (r.metrics.registeredStudents || 0), 0);
+  const unassignedStudentAccounts = comparison?.unassignedStudentAccounts ?? 0;
+  const shareTotal = totalGmv;
+  const maxOrders = Math.max(1, ...rankings.map((r) => r.metrics.totalOrders || 0));
+  const chartPoints = rankings.slice(0, 7).map((r, i) => ({ label: r.name.split(" ")[0], orders: r.metrics.totalOrders || 0, x: 34 + i * 88 }));
+  const pathPoints = chartPoints.map((p) => p.x + "," + (145 - (p.orders / maxOrders) * 112)).join(" ");
   const rows = useMemo(() => {
     const byId = new Map(rankings.map((r) => [r.universityId, r]));
     return DIRECTORY.map((name) => {
