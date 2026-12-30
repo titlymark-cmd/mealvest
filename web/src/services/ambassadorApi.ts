@@ -338,6 +338,8 @@ export interface AdminUniversityRanking {
     registeredStudents: number;
     activeStudents: number;
     activeHotels: number;
+    totalOrders: number;
+    completedOrders: number;
     totalGmvKes: number;
     totalCommissionKes: number;
     csatScore: number;
@@ -347,7 +349,9 @@ export interface AdminUniversityRanking {
 }
 
 export interface AdminComparisonData {
+  unassignedStudentAccounts?: number;
   totalUniversities: number;
+  directoryUniversities?: number;
   rankings: AdminUniversityRanking[];
 }
 
