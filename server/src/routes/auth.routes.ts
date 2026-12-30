@@ -5,6 +5,7 @@ import {
   refresh,
   registerHotel,
   registerStudent,
+  registerParent,
   googleLogin,
   setPin,
   verifyPin,
@@ -30,6 +31,7 @@ export const authRouter = Router();
 // accounts are created only via scripts/seedAdmin.js against the DB
 // directly (see README "Creating an admin account").
 authRouter.post("/register/student", authRateLimiter, registerStudent);
+authRouter.post("/register/parent", authRateLimiter, registerParent);
 authRouter.post("/register/hotel", authRateLimiter, registerHotel);
 authRouter.post("/login", authRateLimiter, accountRateLimiter, login);
 // Step 2 of login — mandatory PIN second factor. No requireAuth (see
