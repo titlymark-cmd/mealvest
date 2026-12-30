@@ -131,6 +131,11 @@ export async function resendUniversityAmbassadorInvite(userId: string): Promise<
   const row = r.rows[0];
   if (!row) throw new ApiError(404, "AMBASSADOR_NOT_FOUND", "Ambassador account not found.");
   if (row.activated_at || row.email_verified) throw new ApiError(409, "INVITE_ALREADY_ACTIVATED", "This ambassador has already activated their account.");
+  const recent = await pool.query(
+    "SELECT 1 FROM password_reset_tokens WHERE user_id = $1 AND expires_at > now()",
+    [userId]
+  );
+  if (recent.rows.length) throw new ApiError(429, "INVITE_ALREADY_ACTIVE", "An activation link is already active. Wait for it to expire before requesting another.");
   const delivery = await sendInvite(row.user_id, row.full_name, row.email, row.university_name);
   return {
     userId: row.user_id, fullName: row.full_name, email: row.email, phoneNumber: row.phone_number,
