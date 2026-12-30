@@ -9,6 +9,7 @@ import { cyzoraProvider } from "../services/cyzoraProvider";
 import { isCyzoraConfigured } from "../services/cyzoraClient";
 import { createPendingTransaction, generatePaymentReference, recordProviderTransactionId } from "../services/paymentService";
 import { sendSMS, isSmsConfigured } from "../services/smsService";
+import { verifyPassword } from "../lib/password";
 const fundSchema = z.object({ studentPhone: z.string().trim().min(9).max(20), amount: z.number().int().min(100).max(50000) });
 export async function initializeFamilyFunding(req: AuthedRequest, res: Response, next: NextFunction) {
   try {
@@ -209,4 +210,51 @@ export async function revokeFamilyRelationship(req: AuthedRequest, res: Response
   } finally {
     client.release();
   }
+}
+
+
+const parentProfileSchema = z.object({
+  fullName: z.string().trim().min(2).max(120),
+  phoneNumber: z.string().trim().min(9).max(20),
+  email: z.string().trim().email().max(254),
+  currentPassword: z.string().min(1).max(128),
+});
+export async function getParentProfile(req: AuthedRequest, res: Response, next: NextFunction) {
+  try {
+    const result = await pool.query(
+      "SELECT u.email, u.phone_number, fp.full_name FROM users u JOIN family_parents fp ON fp.user_id = u.id WHERE u.id = $1 AND u.role = 'parent'",
+      [req.user!.id]
+    );
+    if (!result.rows[0]) throw new ApiError(404, "PROFILE_NOT_FOUND", "Parent profile not found.");
+    res.json({ profile: result.rows[0] });
+  } catch (err) { next(err); }
+}
+export async function updateParentProfile(req: AuthedRequest, res: Response, next: NextFunction) {
+  const parsed = parentProfileSchema.safeParse(req.body);
+  if (!parsed.success) return next(new ApiError(400, "VALIDATION_ERROR", parsed.error.errors[0]?.message || "Invalid profile details."));
+  const phone = normalizeKenyanPhone(parsed.data.phoneNumber);
+  if (!phone) return next(new ApiError(400, "INVALID_PHONE_NUMBER", "Enter a valid Kenyan phone number."));
+  const email = parsed.data.email.trim().toLowerCase();
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const current = await client.query<{ password_hash: string | null }>("SELECT password_hash FROM users WHERE id = $1 AND role = 'parent' FOR UPDATE", [req.user!.id]);
+    if (!current.rows[0]) throw new ApiError(404, "PROFILE_NOT_FOUND", "Parent profile not found.");
+    if (!current.rows[0].password_hash || !(await verifyPassword(parsed.data.currentPassword, current.rows[0].password_hash))) {
+      throw new ApiError(401, "INVALID_CREDENTIALS", "Your current password is incorrect.");
+    }
+    const collision = await client.query("SELECT id FROM users WHERE (LOWER(email) = $1 OR phone_number = $2) AND id <> $3 LIMIT 1", [email, phone, req.user!.id]);
+    if (collision.rows.length) throw new ApiError(409, "ACCOUNT_EXISTS", "That email or phone number is already in use.");
+    await client.query(
+      "UPDATE users SET email = $1, phone_number = $2, email_verified = CASE WHEN LOWER(email) <> $1 THEN false ELSE email_verified END, email_verified_at = CASE WHEN LOWER(email) <> $1 THEN NULL ELSE email_verified_at END, phone_verified = CASE WHEN phone_number <> $2 THEN false ELSE phone_verified END, phone_verified_at = CASE WHEN phone_number <> $2 THEN NULL ELSE phone_verified_at END, updated_at = now() WHERE id = $3",
+      [email, phone, req.user!.id]
+    );
+    await client.query("UPDATE family_parents SET full_name = $1 WHERE user_id = $2", [parsed.data.fullName.trim(), req.user!.id]);
+    await client.query("COMMIT");
+    res.json({ updated: true, profile: { fullName: parsed.data.fullName.trim(), email, phoneNumber: phone } });
+  } catch (err) {
+    await client.query("ROLLBACK").catch(() => {});
+    if ((err as { code?: string }).code === "23505") return next(new ApiError(409, "ACCOUNT_EXISTS", "That email or phone number is already in use."));
+    next(err);
+  } finally { client.release(); }
 }

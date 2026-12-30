@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { NavLink, useLocation } from "react-router-dom";
-import { House, UtensilsCrossed, Receipt, Wallet, User, LogOut, ChevronDown, Users } from "lucide-react";
+import { House, UtensilsCrossed, Receipt, Wallet, User, LogOut, ChevronDown, Users, GraduationCap } from "lucide-react";
 import { COLORS, FONTS } from "../../styles/theme";
 import { useAuth } from "../../context/AuthContext";
 import { NotificationBell } from "../notifications/NotificationBell";
@@ -34,10 +34,18 @@ export function useActiveNavIndex(): number {
 export function StudentTopBar() {
   const { user, logout } = useAuth();
   const [open, setOpen] = useState(false);
+  const [hasAmbassadorAccess, setHasAmbassadorAccess] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const { pathname } = useLocation();
 
   useEffect(() => setOpen(false), [pathname]);
+  useEffect(() => {
+    let cancelled = false;
+    void authFetch("/api/ambassador/me").then(response => {
+      if (!cancelled) setHasAmbassadorAccess(response.ok);
+    }).catch(() => { if (!cancelled) setHasAmbassadorAccess(false); });
+    return () => { cancelled = true; };
+  }, [authFetch]);
   useEffect(() => {
     if (!open) return;
     const onDown = (e: MouseEvent) => {
@@ -99,6 +107,7 @@ export function StudentTopBar() {
               <NavLink to="/student/profile" role="menuitem">
                 <User size={16} aria-hidden /> Profile &amp; settings
               </NavLink>
+              {hasAmbassadorAccess && <NavLink to="/ambassador/overview" role="menuitem"><GraduationCap size={16} aria-hidden /> Ambassador workspace</NavLink>}
               <NavLink to="/student/family" role="menuitem">
                 <Users size={16} aria-hidden /> Family requests
               </NavLink>

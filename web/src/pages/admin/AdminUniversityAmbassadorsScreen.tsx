@@ -15,6 +15,8 @@ export default function AdminUniversityAmbassadorsScreen() {
   const [contactName, setContactName] = useState("");
   const [contactPhone, setContactPhone] = useState("");
   const [contactEmail, setContactEmail] = useState("");
+  const [assignmentMode, setAssignmentMode] = useState<"new" | "existing">("new");
+  const [assigningExisting, setAssigningExisting] = useState(false);
   const [creatingInvite, setCreatingInvite] = useState(false);
   const [inviteResult, setInviteResult] = useState<AdminAmbassadorInviteResult | null>(null);
   const [inviteError, setInviteError] = useState("");
@@ -68,26 +70,60 @@ export default function AdminUniversityAmbassadorsScreen() {
     }
   };
 
+  const assignExistingStudent = async () => {
+    if (!selected || assigningExisting) return;
+    setAssigningExisting(true); setInviteError(""); setInviteResult(null);
+    try {
+      const response = await authFetch("/api/ambassador/admin/assign-existing-student", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ universityId: selected.id, email: contactEmail, phoneNumber: contactPhone }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data?.error?.message || data?.message || "Could not assign this student.");
+      window.alert(data.fullName + " is now an ambassador for " + data.universityName + ". Their existing student account and login remain unchanged.");
+      await refresh(); setSelected(null);
+    } catch (err) { setInviteError(err instanceof Error ? err.message : "Could not assign the existing student."); }
+    finally { setAssigningExisting(false); }
+  };
+
   const normalisePhone = (value: string) => {
     let digits = value.replace(/\D/g, "");
     if (digits.startsWith("0")) digits = "254" + digits.slice(1);
     if (digits.startsWith("7") || digits.startsWith("1")) digits = "254" + digits;
     return digits;
   };
-  const openWhatsApp = () => {
+  const shareInvite = async (channel: "whatsapp" | "email" | "sms") => {
+    if (!selected || !contactName.trim() || !contactPhone.trim() || !contactEmail.trim()) {
+      window.alert("Complete the ambassador name, mobile number and email first."); return;
+    }
+    let invite = inviteResult;
+    if (!invite?.inviteUrl) {
+      if (creatingInvite) return;
+      setCreatingInvite(true); setInviteError("");
+      try {
+        invite = await createAdminAmbassadorInvite(authFetch, {
+          universityId: selected.id, fullName: contactName, email: contactEmail, phoneNumber: contactPhone,
+        });
+        setInviteResult(invite);
+        if (!invite.emailSent) setInviteError(invite.emailError || "Email delivery failed. You can still share the activation link.");
+        await refresh();
+      } catch (err) {
+        setInviteError(err instanceof Error ? err.message : "Could not create the invitation."); return;
+      } finally { setCreatingInvite(false); }
+    }
     const phone = normalisePhone(contactPhone);
-    if (!phone.startsWith("254") || phone.length !== 12) { window.alert("Enter a valid Kenyan mobile number, e.g. 07XX XXX XXX."); return; }
-    window.open("https://wa.me/" + phone + "?text=" + encodeURIComponent(inviteMessage), "_blank", "noopener,noreferrer");
+    const message = "Hello " + contactName.trim() + "! You are invited to become the MealVest University Ambassador for " + selected.name + ". Activate your dashboard: " + invite.inviteUrl + ". This single-use link expires in 72 hours. You will set your own password and PIN. MealVest Team";
+    if (channel === "whatsapp") {
+      if (!phone.startsWith("254") || phone.length !== 12) { window.alert("Enter a valid Kenyan mobile number."); return; }
+      window.location.href = "https://wa.me/" + phone + "?text=" + encodeURIComponent(message);
+    } else if (channel === "email") {
+      window.location.href = "https://mail.google.com/mail/?view=cm&fs=1&to=" + encodeURIComponent(contactEmail.trim()) + "&su=" + encodeURIComponent("MealVest University Ambassador Invitation") + "&body=" + encodeURIComponent(message);
+    } else {
+      if (!phone.startsWith("254") || phone.length !== 12) { window.alert("Enter a valid Kenyan mobile number."); return; }
+      window.location.href = "sms:+" + phone + "?body=" + encodeURIComponent(message);
+    }
   };
-  const openEmail = () => {
-    if (!contactEmail.trim()) { window.alert("Add the ambassador's email address first."); return; }
-    window.open("https://mail.google.com/mail/?view=cm&fs=1&to=" + encodeURIComponent(contactEmail.trim()) + "&su=" + encodeURIComponent("MealVest University Ambassador Invitation") + "&body=" + encodeURIComponent(inviteMessage), "_blank", "noopener,noreferrer");
-  };
-  const openSms = () => {
-    const phone = normalisePhone(contactPhone);
-    if (!phone.startsWith("254") || phone.length !== 12) { window.alert("Enter a valid Kenyan mobile number first."); return; }
-    window.location.href = "sms:+" + phone + "?body=" + encodeURIComponent(inviteMessage);
-  };
+
 
   return (
     <div className="uac-page">
@@ -164,17 +200,21 @@ export default function AdminUniversityAmbassadorsScreen() {
 
       {selected && <div className="uac-backdrop" role="presentation" onClick={()=>setSelected(null)}><section className="uac-modal" role="dialog" aria-modal="true" aria-label="Invite university ambassador" onClick={e=>e.stopPropagation()}>
         <div className="uac-modal-head"><div><h3>Invite an ambassador</h3><p>{selected.name}</p></div><button className="uac-close" type="button" onClick={()=>setSelected(null)} aria-label="Close"><X size={17}/></button></div>
-        <p className="uac-note">Create the ambassador account first. A personal, single-use activation link will then be available to share by WhatsApp, Gmail or SMS.</p>
+        <p className="uac-note">Invite a new person or assign an existing MealVest student. Existing student accounts keep their login, wallet, meal plans and history.</p>
+        <div className="uac-actions">
+          <button type="button" className={"uac-action "+(assignmentMode==="new"?"primary":"")} onClick={()=>{setAssignmentMode("new");setInviteError("");}}>New account</button>
+          <button type="button" className={"uac-action "+(assignmentMode==="existing"?"primary":"")} onClick={()=>{setAssignmentMode("existing");setInviteError("");}}>Existing student</button>
+        </div>
         <div className="uac-form">
-          <label className="uac-field">Full name<input value={contactName} onChange={e=>setContactName(e.target.value)} placeholder="Ambassador's name"/></label>
+          {assignmentMode === "new" && <label className="uac-field">Full name<input value={contactName} onChange={e=>setContactName(e.target.value)} placeholder="Ambassador's name"/></label>}
           <label className="uac-field">WhatsApp / mobile number<input type="tel" value={contactPhone} onChange={e=>setContactPhone(e.target.value)} placeholder="07XX XXX XXX"/></label>
           <label className="uac-field">Email address<input type="email" value={contactEmail} onChange={e=>setContactEmail(e.target.value)} placeholder="name@example.com"/></label>
-          <button className="uac-send email" style={{width:"100%",marginTop:4}} type="button" onClick={() => void createInvite()} disabled={creatingInvite || !contactName.trim() || !contactPhone.trim() || !contactEmail.trim()}>{creatingInvite ? "Creating secure account…" : "Create account & issue activation link"}</button>
+          {assignmentMode === "new" ? <button className="uac-send email" style={{width:"100%",marginTop:4}} type="button" onClick={() => void createInvite()} disabled={creatingInvite || !contactName.trim() || !contactPhone.trim() || !contactEmail.trim()}>{creatingInvite ? "Creating secure account…" : "Create account & issue activation link"}</button> : <><button className="uac-send email" style={{width:"100%",marginTop:4}} type="button" onClick={() => void assignExistingStudent()} disabled={assigningExisting || !contactPhone.trim() || !contactEmail.trim()}>{assigningExisting ? "Checking student account…" : "Assign existing student as ambassador"}</button><p className="uac-note">Enter the exact registered email and phone number belonging to the same student account. No new account or password reset is created.</p></>}
           {inviteError && <div className="uac-error" role="alert">{inviteError}</div>}
           {inviteResult && <div className="uac-message"><b>{inviteResult.fullName}</b> · {inviteResult.universityName}<br/>{inviteResult.emailSent ? "Activation email sent." : "Email not sent."}<br/>{inviteResult.inviteUrl ? inviteResult.inviteUrl : "No active link is available. Use resend after resolving email configuration."}</div>}
-          <div className="uac-send-grid"><button className="uac-send whatsapp" type="button" onClick={openWhatsApp} disabled={!contactPhone.trim() || !inviteResult?.inviteUrl}><MessageCircle size={15}/> WhatsApp</button><button className="uac-send email" type="button" onClick={openEmail} disabled={!contactEmail.trim() || !inviteResult?.inviteUrl}><Mail size={15}/> Gmail</button><button className="uac-send sms" type="button" onClick={openSms} disabled={!contactPhone.trim() || !inviteResult?.inviteUrl}><Smartphone size={15}/> Messages</button></div>
+          {assignmentMode === "new" && <><div className="uac-send-grid"><button className="uac-send whatsapp" type="button" onClick={() => void shareInvite("whatsapp")} disabled={creatingInvite || !contactPhone.trim() || !contactName.trim() || !contactEmail.trim()}><MessageCircle size={15}/> WhatsApp</button><button className="uac-send email" type="button" onClick={() => void shareInvite("email")} disabled={creatingInvite || !contactEmail.trim() || !contactName.trim() || !contactPhone.trim()}><Mail size={15}/> Gmail</button><button className="uac-send sms" type="button" onClick={() => void shareInvite("sms")} disabled={creatingInvite || !contactPhone.trim() || !contactName.trim() || !contactEmail.trim()}><Smartphone size={15}/> Messages</button></div>
           <div className="uac-message">{inviteMessage}</div>
-          <p className="uac-note">Activation links are single-use and expire after 72 hours. The ambassador sets their own password and PIN; no credentials are sent in messages.</p>
+          <p className="uac-note">Activation links are single-use and expire after 72 hours. The ambassador sets their own password and PIN; no credentials are sent in messages.</p></>}
         </div>
       </section></div>}
     </div>

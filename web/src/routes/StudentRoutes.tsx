@@ -23,6 +23,8 @@ import { COLORS } from "../styles/theme";
 import { Spinner } from "../components/Spinner";
 import { VerifyEmailScreen } from "../pages/VerifyEmailScreen";
 import { VerificationBanner } from "../components/account/VerificationBanner";
+import { StudentAccountInfoPrompt } from "../components/account/StudentAccountInfoPrompt";
+import { AmbassadorRoutes } from "./AmbassadorRoutes";
 
 /**
  * Persistent student shell: sticky top bar (desktop nav + bell + account),
@@ -43,6 +45,7 @@ function StudentDashboardShell({ children }: { children: React.ReactNode }) {
         <StudentTopBar />
         <ComingSoonBadge />
         <VerificationBanner skin="student" to="/student/profile" />
+        <StudentAccountInfoPrompt />
         <main key={pathname} className="mv-page mv-has-bottomnav mv-shell-main">
           {children}
         </main>
@@ -95,6 +98,7 @@ export function StudentRoutes() {
   return (
     <Routes>
       <Route path="/student" element={<StudentIndexGate />} />
+      <Route path="/ambassador/*" element={<AmbassadorRoutes />} />
       <Route path="/student/hotels/:hotelId/menu" element={<HotelMenuScreen />} />
       <Route path="/student/budget-onboarding" element={<BudgetOnboardingScreen />} />
       <Route path="/student/home" element={<StudentDashboardShell><StudentHomeScreen /></StudentDashboardShell>} />

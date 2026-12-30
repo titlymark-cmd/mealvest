@@ -33,6 +33,7 @@ export function StudentSignupWizard({ onSwitchToLogin }: { onSwitchToLogin: () =
   const [fullName, setFullName] = useState(draft?.data.fullName ?? "");
   const [email, setEmail] = useState(draft?.data.email ?? "");
   const [phoneNumber, setPhoneNumber] = useState(invitedPhone || draft?.data.phoneNumber || "");
+  const [institution, setInstitution] = useState("");
   const [password, setPassword] = useState("");
   const [pin, setPin] = useState("");
   const [showErrors, setShowErrors] = useState(false);
@@ -63,7 +64,7 @@ export function StudentSignupWizard({ onSwitchToLogin }: { onSwitchToLogin: () =
 
   const errors: Errors =
     step === 2
-      ? { fullName: validators.required(fullName, "Enter your full name."), email: validators.email(email), phone: validators.phone(phoneNumber) }
+      ? { fullName: validators.required(fullName, "Enter your full name."), email: validators.email(email), phone: validators.phone(phoneNumber), institution: validators.required(institution, "Enter your university name.") }
       : step === 3
         ? { password: validators.password(password), pin: validators.pin(pin) }
         : {};
@@ -83,7 +84,7 @@ export function StudentSignupWizard({ onSwitchToLogin }: { onSwitchToLogin: () =
     setError(null);
     setLoading(true);
     try {
-      await registerStudent({ fullName, email: email.trim(), phoneNumber, password, pin });
+      await registerStudent({ fullName, email: email.trim(), phoneNumber, password, pin, institution: institution.trim() });
       clearDraft(DRAFT_KEY);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Something went wrong. Please try again.");
@@ -149,6 +150,7 @@ export function StudentSignupWizard({ onSwitchToLogin }: { onSwitchToLogin: () =
           <Field label="Full name" value={fullName} onChange={setFullName} error={e("fullName")} autoComplete="name" autoCapitalize="words" enterKeyHint="next" />
           <Field label="Email address" value={email} onChange={setEmail} error={e("email")} type="email" inputMode="email" autoComplete="email" autoCapitalize="none" enterKeyHint="next" />
           <Field label="Phone number" value={phoneNumber} onChange={setPhoneNumber} error={e("phone")} type="tel" inputMode="tel" autoComplete="tel" placeholder="07xx xxx xxx" hint="The number you'll use for M-Pesa." enterKeyHint="done" />
+          <Field label="University name" value={institution} onChange={setInstitution} error={e("institution")} placeholder="Enter your university name" hint="Use the official university name so MealVest can identify your campus." enterKeyHint="done" />
         </>
       )}
 
@@ -177,6 +179,7 @@ export function StudentSignupWizard({ onSwitchToLogin }: { onSwitchToLogin: () =
               ["Name", fullName, 2],
               ["Email", email, 2],
               ["Phone", phoneNumber, 2],
+              ["University", institution, 2],
               ["Password", "•".repeat(Math.min(password.length, 12)), 3],
               ["PIN", "••••", 3],
             ].map(([k, v, s]) => (
