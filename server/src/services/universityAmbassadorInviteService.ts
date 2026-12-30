@@ -77,13 +77,13 @@ export async function createUniversityAmbassadorInvite(input: CreateAmbassadorIn
     const existingUser = await client.query("SELECT 1 FROM users WHERE lower(email) = $1 OR phone_number = $2 LIMIT 1", [email, phoneNumber]);
     if (existingUser.rows.length) throw new ApiError(409, "ACCOUNT_EXISTS", "An account with this email or phone number already exists.");
 
-    const existingAmbassador = await client.query(
-      `SELECT 1 FROM ambassador_assignments aa
+    const existingAmbassador = await client.query<{ count: string }>(
+      `SELECT COUNT(*)::text AS count FROM ambassador_assignments aa
          JOIN university_ambassadors ua ON ua.id = aa.ambassador_id
-        WHERE aa.university_id = $1 AND aa.status = 'active' LIMIT 1`,
+        WHERE aa.university_id = $1 AND aa.status = 'active'`,
       [input.universityId]
     );
-    if (existingAmbassador.rows.length) throw new ApiError(409, "AMBASSADOR_ALREADY_ASSIGNED", "This university already has an active ambassador. Transfer or deactivate the existing assignment first.");
+    if (Number(existingAmbassador.rows[0]?.count || 0) >= 2) throw new ApiError(409, "AMBASSADOR_CAPACITY_REACHED", "This university already has two active ambassador positions.");
 
     const randomPasswordHash = await hashPassword(randomBytes(48).toString("hex"));
     const user = await client.query<{ id: string }>(
