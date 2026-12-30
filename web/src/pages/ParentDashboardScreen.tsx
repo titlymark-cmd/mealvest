@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useAuth } from "../context/AuthContext";
 import { ApiError } from "../services/authApi";
 import { Wallet, ArrowRight, CheckCircle2, Clock3, AlertCircle, Users, ShieldCheck, Plus, Eye, EyeOff, Smartphone, Pause, Play, ChevronRight } from "lucide-react";
@@ -25,6 +25,8 @@ export default function ParentDashboardScreen() {
   const [loading, setLoading] = useState(true);
   const [showLink, setShowLink] = useState(false);
   const [studentPhone, setStudentPhone] = useState("");
+  const studentPhoneRef = useRef(studentPhone);
+  studentPhoneRef.current = studentPhone;
   const [relationship, setRelationship] = useState("Parent");
   const [linkBusy, setLinkBusy] = useState(false);
   const [amount, setAmount] = useState("500");
@@ -47,7 +49,7 @@ export default function ParentDashboardScreen() {
       const data = await readBody(await authFetch("/api/family/relationships"));
       const rows: Relationship[] = data.relationships || [];
       setRelationships(rows);
-      const current = rows.find((item) => item.status === "active" && item.student_phone === studentPhone)
+      const current = rows.find((item) => item.status === "active" && item.student_phone === studentPhoneRef.current)
         || rows.find((item) => item.status === "active");
       if (current) {
         setStudentPhone(current.student_phone);
