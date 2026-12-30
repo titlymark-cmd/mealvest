@@ -103,6 +103,16 @@ export default function ParentDashboardScreen() {
     finally { setBusy(false); }
   };
 
+  const revokeLink = async (relationshipId: string) => {
+    if (!window.confirm("Disconnect this student from your family wallet? Their parent controls will be cleared.")) return;
+    setError(""); setStatus("");
+    try {
+      await readBody(await authFetch("/api/family/relationships/" + relationshipId + "/revoke", { method: "PATCH" }));
+      setStatus("Family link disconnected. Wallet controls were cleared.");
+      await loadRelationships();
+    } catch (err) { setError(err instanceof Error ? err.message : "Could not disconnect this family link."); }
+  };
+
   const saveControls = async () => {
     if (!selected) return;
     setControlsBusy(true); setControlsNotice(""); setError("");
@@ -135,7 +145,10 @@ export default function ParentDashboardScreen() {
         {loading ? <p style={s.muted}>Loading…</p> : relationships.length === 0 ? <p style={s.muted}>No family links yet.</p> :
           relationships.map(item => <div key={item.id} style={s.linkRow}>
             <div><strong>{item.student_name}</strong><small style={s.muted}>{item.institution || "MealVest student"} · {item.relationship_label}</small><small style={s.muted}>Wallet: {item.remaining_amount == null ? "No active plan" : "KSh " + Number(item.remaining_amount).toLocaleString("en-KE")}</small></div>
-            <span style={{...s.pill, color:item.status==="active"?"#c6f135":"#f4bd70"}}>{item.status}</span>
+            <div style={{display:"flex",alignItems:"center",gap:10}}>
+              <span style={{...s.pill, color:item.status==="active"?"#c6f135":"#f4bd70"}}>{item.status}</span>
+              {item.status === "active" && <button type="button" onClick={() => void revokeLink(item.id)} style={s.unlink}>Disconnect</button>}
+            </div>
           </div>)}
       </div>
     </section>
@@ -188,5 +201,5 @@ const s: Record<string, React.CSSProperties> = {
   status:{display:"flex",gap:8,alignItems:"flex-start",color:"#c6f135",fontSize:13,lineHeight:1.5},
   error:{display:"flex",gap:8,color:"#ff9d8b",fontSize:13}, disclaimer:{fontSize:12,lineHeight:1.5,color:"#8da394",marginTop:18},
   links:{marginTop:20,display:"grid",gap:10}, linkRow:{display:"flex",justifyContent:"space-between",alignItems:"center",gap:12,padding:"12px 0",borderTop:"1px solid rgba(255,255,255,.08)"},
-  pill:{fontSize:11,textTransform:"capitalize",fontWeight:800}, controlRow:{display:"flex",justifyContent:"space-between",alignItems:"center",padding:"12px 0",borderBottom:"1px solid rgba(255,255,255,.08)"},
+  pill:{fontSize:11,textTransform:"capitalize",fontWeight:800}, unlink:{border:"1px solid #694c43",borderRadius:8,padding:"6px 9px",background:"transparent",color:"#ffc2b3",fontSize:11}, controlRow:{display:"flex",justifyContent:"space-between",alignItems:"center",padding:"12px 0",borderBottom:"1px solid rgba(255,255,255,.08)"},
 };
