@@ -120,6 +120,19 @@ export function lowBudgetWarning(userId: string, budgetId: string, spendableToda
   });
 }
 
+export function familyLowBalanceWarning(parentUserId: string, studentName: string, remaining: number, budgetId: string): void {
+  const today = new Date().toISOString().slice(0, 10);
+  send({
+    userId: parentUserId,
+    type: "family_low_balance",
+    title: "Student wallet running low",
+    body: `${studentName}'s MealVest wallet has ${formatKsh(remaining)} remaining.`,
+    deepLink: "/parent",
+    category: "wallet_alerts",
+    dedupeKey: `family_low_balance:${budgetId}:${today}`,
+  });
+}
+
 // ---------------------------------------------------------------------------
 // MEALS
 // ---------------------------------------------------------------------------
