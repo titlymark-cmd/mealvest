@@ -106,20 +106,6 @@ export default function AdminUniversityAmbassadorsScreen() {
     }
   };
 
-  const openWhatsApp = () => {
-    const phone = normalisePhone(contactPhone);
-    if (!phone.startsWith("254") || phone.length !== 12) { window.alert("Enter a valid Kenyan mobile number, e.g. 07XX XXX XXX."); return; }
-    window.open("https://wa.me/" + phone + "?text=" + encodeURIComponent(inviteMessage), "_blank", "noopener,noreferrer");
-  };
-  const openEmail = () => {
-    if (!contactEmail.trim()) { window.alert("Add the ambassador's email address first."); return; }
-    window.open("https://mail.google.com/mail/?view=cm&fs=1&to=" + encodeURIComponent(contactEmail.trim()) + "&su=" + encodeURIComponent("MealVest University Ambassador Invitation") + "&body=" + encodeURIComponent(inviteMessage), "_blank", "noopener,noreferrer");
-  };
-  const openSms = () => {
-    const phone = normalisePhone(contactPhone);
-    if (!phone.startsWith("254") || phone.length !== 12) { window.alert("Enter a valid Kenyan mobile number first."); return; }
-    window.location.href = "sms:+" + phone + "?body=" + encodeURIComponent(inviteMessage);
-  };
 
   return (
     <div className="uac-page">
