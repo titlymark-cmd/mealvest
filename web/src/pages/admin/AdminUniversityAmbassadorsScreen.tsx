@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { Award, GraduationCap, RefreshCw, Users, Building2 } from "lucide-react";
+import { Award, GraduationCap, RefreshCw, Users, Building2, TrendingUp } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { fetchAdminUniversityComparison, AdminComparisonData } from "../../services/ambassadorApi";
 import { Spinner } from "../../components/Spinner";
@@ -31,7 +31,18 @@ export default function AdminUniversityAmbassadorsScreen() {
       <div style={styles.stat}><Award/><span>Top branch score</span><strong>{data?.rankings[0]?.metrics.performanceScore ?? 0}/100</strong></div>
     </div>
     <div style={styles.panel}>
-      <h3 style={styles.panelTitle}><Building2 size={18}/> University performance</h3>
+      <h3 style={styles.panelTitle}><TrendingUp size={18}/> University performance graph</h3>
+      {data?.rankings.length ? <div style={styles.chart} role="img" aria-label="Bar graph comparing university performance scores">
+        {data.rankings.map(row => <div key={row.universityId} style={styles.barRow}>
+          <span style={styles.barName} title={row.name}>{row.name}</span>
+          <div style={styles.barTrack}><div style={{...styles.barFill,width:`${Math.max(0,Math.min(100,row.metrics.performanceScore))}%`}} /></div>
+          <b style={styles.barScore}>{row.metrics.performanceScore}</b>
+        </div>)}
+        <small style={styles.chartNote}>Performance score · out of 100</small>
+      </div> : <p style={styles.empty}>A performance graph will appear when university performance records are available.</p>}
+    </div>
+    <div style={styles.panel}>
+      <h3 style={styles.panelTitle}><Building2 size={18}/> University performance details</h3>
       {data?.rankings.length ? <div style={styles.tableWrap}><table style={styles.table}>
         <thead><tr><th>Rank / University</th><th>Ambassador</th><th>Students</th><th>Hotels</th><th>GMV (KES)</th><th>Score</th></tr></thead>
         <tbody>{data.rankings.map(row=><tr key={row.universityId}>
@@ -54,6 +65,13 @@ const styles: Record<string, React.CSSProperties> = {
   stat:{display:"flex",flexDirection:"column",gap:8,padding:18,border:"1px solid #E5E7EB",borderRadius:14,background:"#fff",color:"#4B5563"},
   panel:{background:"#fff",border:"1px solid #E5E7EB",borderRadius:16,padding:20,overflow:"hidden"},
   panelTitle:{display:"flex",alignItems:"center",gap:8,fontSize:17,color:"#111827",margin:"0 0 16px"},
+  chart:{display:"flex",flexDirection:"column",gap:13},
+  barRow:{display:"grid",gridTemplateColumns:"minmax(90px,180px) minmax(60px,1fr) 32px",alignItems:"center",gap:10},
+  barName:{fontSize:12,fontWeight:650,color:"#374151",overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"},
+  barTrack:{height:13,background:"#F3F4F6",borderRadius:999,overflow:"hidden"},
+  barFill:{height:"100%",background:"linear-gradient(90deg,#059669,#34D399)",borderRadius:999,minWidth:0},
+  barScore:{fontSize:12,color:"#111827",textAlign:"right"},
+  chartNote:{fontSize:11,color:"#6B7280",marginTop:4},
   tableWrap:{overflowX:"auto"},
   table:{width:"100%",borderCollapse:"collapse",fontSize:13,textAlign:"left"},
   empty:{color:"#6B7280",padding:"18px 0"},
