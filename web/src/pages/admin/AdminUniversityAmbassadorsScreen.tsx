@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { Activity, Bell, GraduationCap, RefreshCw, ShoppingBag, Users, X, Eye, Send, MessageCircle, Mail, Smartphone } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
-import { fetchAdminUniversityComparison, AdminComparisonData, UniversityItem } from "../../services/ambassadorApi";
+import { fetchAdminUniversityComparison, createAdminAmbassadorInvite, AdminComparisonData, UniversityItem, AdminAmbassadorInviteResult } from "../../services/ambassadorApi";
 import { Spinner } from "../../components/Spinner";
 
 const COLORS = ["#c94e00", "#57270d", "#e99a00", "#d9a16d", "#f5d7b9", "#a94c0b"];
@@ -15,6 +15,9 @@ export default function AdminUniversityAmbassadorsScreen() {
   const [contactName, setContactName] = useState("");
   const [contactPhone, setContactPhone] = useState("");
   const [contactEmail, setContactEmail] = useState("");
+  const [creatingInvite, setCreatingInvite] = useState(false);
+  const [inviteResult, setInviteResult] = useState<AdminAmbassadorInviteResult | null>(null);
+  const [inviteError, setInviteError] = useState("");
 
   const refresh = useCallback(async () => {
     setLoading(true);
@@ -134,19 +137,22 @@ export default function AdminUniversityAmbassadorsScreen() {
       </>}
 
       <section className="uac-card"><div className="uac-head"><h2>University Directory</h2><span className="uac-pill">{directory.length} listed</span></div><p className="uac-note">Invite a campus representative. Unpartnered universities are listed here but are not counted as partners.</p>
-        <div className="uac-list">{directory.map((item,index)=>{const isPartner=partnered.some(r=>r.universityId===item.id);return <div className="uac-row" key={item.id}><span className={"uac-rank "+(isPartner?"first":"")}>{index+1}</span><div><div className="uac-name">{item.name}</div><div className="uac-meta">{[item.town,item.county].filter(Boolean).join(", ") || "Not yet partnered"}</div></div><div className="uac-actions"><button className="uac-action" type="button" onClick={()=>setSelected(item)}><Eye size={12}/> View</button><button className="uac-action primary" type="button" onClick={()=>setSelected(item)}><Send size={12}/> Invite</button></div></div>;})}</div>
+        <div className="uac-list">{directory.map((item,index)=>{const isPartner=partnered.some(r=>r.universityId===item.id);return <div className="uac-row" key={item.id}><span className={"uac-rank "+(isPartner?"first":"")}>{index+1}</span><div><div className="uac-name">{item.name}</div><div className="uac-meta">{[item.town,item.county].filter(Boolean).join(", ") || "Not yet partnered"}</div></div><div className="uac-actions"><button className="uac-action" type="button" onClick={()=>{setSelected(item);setContactName("");setContactPhone("");setContactEmail("");setInviteResult(null);setInviteError("");}}><Eye size={12}/> View</button><button className="uac-action primary" type="button" onClick={()=>setSelected(item)}><Send size={12}/> Invite</button></div></div>;})}</div>
       </section>
 
       {selected && <div className="uac-backdrop" role="presentation" onClick={()=>setSelected(null)}><section className="uac-modal" role="dialog" aria-modal="true" aria-label="Invite university ambassador" onClick={e=>e.stopPropagation()}>
         <div className="uac-modal-head"><div><h3>Invite an ambassador</h3><p>{selected.name}</p></div><button className="uac-close" type="button" onClick={()=>setSelected(null)} aria-label="Close"><X size={17}/></button></div>
-        <p className="uac-note">WhatsApp opens a pre-filled message. Gmail and Messages are available as alternatives.</p>
+        <p className="uac-note">Create the ambassador account first. A personal, single-use activation link will then be available to share by WhatsApp, Gmail or SMS.</p>
         <div className="uac-form">
           <label className="uac-field">Full name<input value={contactName} onChange={e=>setContactName(e.target.value)} placeholder="Ambassador's name"/></label>
           <label className="uac-field">WhatsApp / mobile number<input type="tel" value={contactPhone} onChange={e=>setContactPhone(e.target.value)} placeholder="07XX XXX XXX"/></label>
           <label className="uac-field">Email address<input type="email" value={contactEmail} onChange={e=>setContactEmail(e.target.value)} placeholder="name@example.com"/></label>
-          <div className="uac-send-grid"><button className="uac-send whatsapp" type="button" onClick={openWhatsApp} disabled={!contactPhone.trim()}><MessageCircle size={15}/> WhatsApp</button><button className="uac-send email" type="button" onClick={openEmail} disabled={!contactEmail.trim()}><Mail size={15}/> Gmail</button><button className="uac-send sms" type="button" onClick={openSms} disabled={!contactPhone.trim()}><Smartphone size={15}/> Messages</button></div>
+          <button className="uac-send email" style={{width:"100%",marginTop:4}} type="button" onClick={() => void createInvite()} disabled={creatingInvite || !contactName.trim() || !contactPhone.trim() || !contactEmail.trim()}>{creatingInvite ? "Creating secure account…" : "Create account & issue activation link"}</button>
+          {inviteError && <div className="uac-error" role="alert">{inviteError}</div>}
+          {inviteResult && <div className="uac-message"><b>{inviteResult.fullName}</b> · {inviteResult.universityName}<br/>{inviteResult.emailSent ? "Activation email sent." : "Email not sent."}<br/>{inviteResult.inviteUrl ? inviteResult.inviteUrl : "No active link is available. Use resend after resolving email configuration."}</div>}
+          <div className="uac-send-grid"><button className="uac-send whatsapp" type="button" onClick={openWhatsApp} disabled={!contactPhone.trim() || !inviteResult?.inviteUrl}><MessageCircle size={15}/> WhatsApp</button><button className="uac-send email" type="button" onClick={openEmail} disabled={!contactEmail.trim() || !inviteResult?.inviteUrl}><Mail size={15}/> Gmail</button><button className="uac-send sms" type="button" onClick={openSms} disabled={!contactPhone.trim() || !inviteResult?.inviteUrl}><Smartphone size={15}/> Messages</button></div>
           <div className="uac-message">{inviteMessage}</div>
-          <p className="uac-note">These buttons open a pre-filled message for your review. The secure dashboard activation link must be issued separately after the ambassador is verified; these channels do not create accounts or grant access.</p>
+          <p className="uac-note">Activation links are single-use and expire after 72 hours. The ambassador sets their own password and PIN; no credentials are sent in messages.</p>
         </div>
       </section></div>}
     </div>
