@@ -38,6 +38,13 @@ export default function ParentDashboardScreen() {
   const active = relationships.filter((item) => item.status === "active");
   const selected = active.find((item) => item.student_phone === studentPhone) || active[0] || null;
 
+  useEffect(() => {
+    if (!selected) return;
+    setDailyLimit(Number(selected.daily_limit ?? 1000));
+    setPaused(Boolean(selected.paused));
+    setLowBalanceAlert(Boolean(selected.low_balance_alert));
+  }, [selected?.id]);
+
   const loadRelationships = useCallback(async () => {
     try {
       const data = await readBody(await authFetch("/api/family/relationships"));
@@ -134,7 +141,7 @@ export default function ParentDashboardScreen() {
         <b>Family links</b>
         {loading ? <p style={s.muted}>Loading…</p> : relationships.length === 0 ? <p style={s.muted}>No family links yet.</p> :
           relationships.map(item => <div key={item.id} style={s.linkRow}>
-            <div><strong>{item.student_name}</strong><small style={s.muted}>{item.institution || "MealVest student"} · {item.relationship_label}</small></div>
+            <div><strong>{item.student_name}</strong><small style={s.muted}>{item.institution || "MealVest student"} · {item.relationship_label}</small><small style={s.muted}>Wallet: {item.remaining_amount == null ? "No active plan" : "KSh " + Number(item.remaining_amount).toLocaleString("en-KE")}</small></div>
             <span style={{...s.pill, color:item.status==="active"?"#c6f135":"#f4bd70"}}>{item.status}</span>
           </div>)}
       </div>
