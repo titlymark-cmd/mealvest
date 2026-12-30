@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { Field } from "../components/ui/Field";
 import { PasswordField } from "../components/ui/PasswordField";
@@ -8,6 +9,7 @@ import { COLORS, FONTS, RADIUS } from "../styles/theme";
 
 export function ParentSignupWizard({ onSwitchToLogin }: { onSwitchToLogin: () => void }) {
   const { registerParent } = useAuth();
+  const navigate = useNavigate();
   const [fullName,setFullName]=useState("");
   const [email,setEmail]=useState("");
   const [phoneNumber,setPhoneNumber]=useState("");
@@ -15,7 +17,21 @@ export function ParentSignupWizard({ onSwitchToLogin }: { onSwitchToLogin: () =>
   const [pin,setPin]=useState("");
   const [loading,setLoading]=useState(false);
   const [error,setError]=useState<string|null>(null);
-  const submit=async(e:React.FormEvent)=>{e.preventDefault();setError(null);setLoading(true);try{await registerParent({fullName,email:email.trim(),phoneNumber,password,pin});}catch(err){setError(err instanceof ApiError?err.message:"Unable to create your parent account. Please try again.");}finally{setLoading(false);}};
+  const submit=async(e:React.FormEvent)=>{
+    e.preventDefault();
+    setError(null);
+    setLoading(true);
+    try {
+      await registerParent({fullName,email:email.trim(),phoneNumber,password,pin});
+      // The auth provider applies the new parent session. Navigate explicitly
+      // as well so registration never leaves the browser on the public route.
+      navigate("/parent", { replace: true });
+    } catch(err) {
+      setError(err instanceof ApiError?err.message:"Unable to create your parent account. Please try again.");
+    } finally {
+      setLoading(false);
+    }
+  };
   return <form onSubmit={submit} style={styles.wrap}>
     <p style={styles.eyebrow}>FAMILY FOOD WALLET</p>
     <h1 style={styles.title}>Create a parent account</h1>
