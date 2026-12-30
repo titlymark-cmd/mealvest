@@ -28,3 +28,10 @@ CREATE TABLE IF NOT EXISTS family_wallet_controls (
 );
 DROP TRIGGER IF EXISTS trg_family_wallet_controls_updated_at ON family_wallet_controls;
 CREATE TRIGGER trg_family_wallet_controls_updated_at BEFORE UPDATE ON family_wallet_controls FOR EACH ROW EXECUTE FUNCTION set_updated_at();
+
+-- All family data is accessed through the authenticated API, not directly
+-- through the Supabase client. Enable RLS and intentionally add no anon/auth
+-- policies; the server's privileged database connection performs the checks.
+ALTER TABLE family_parents ENABLE ROW LEVEL SECURITY;
+ALTER TABLE family_relationships ENABLE ROW LEVEL SECURITY;
+ALTER TABLE family_wallet_controls ENABLE ROW LEVEL SECURITY;
