@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { Wallet, CalendarCheck, PiggyBank } from "lucide-react";
 import { COLORS, FONTS, NEU, RADIUS } from "../styles/theme";
 import { useAuth } from "../context/AuthContext";
@@ -23,13 +24,15 @@ const STEPS = ["Welcome", "About you", "Secure your account", "Review"];
  */
 export function StudentSignupWizard({ onSwitchToLogin }: { onSwitchToLogin: () => void }) {
   const { registerStudent, loginWithGoogle } = useAuth();
+  const [searchParams] = useSearchParams();
+  const invitedPhone = searchParams.get("phone") || "";
   const draft = React.useMemo(() => loadDraft<{ fullName: string; email: string; phoneNumber: string }>(DRAFT_KEY), []);
 
   const [step, setStep] = useState(1);
   const [dir, setDir] = useState<"fwd" | "back">("fwd");
   const [fullName, setFullName] = useState(draft?.data.fullName ?? "");
   const [email, setEmail] = useState(draft?.data.email ?? "");
-  const [phoneNumber, setPhoneNumber] = useState(draft?.data.phoneNumber ?? "");
+  const [phoneNumber, setPhoneNumber] = useState(invitedPhone || draft?.data.phoneNumber || "");
   const [password, setPassword] = useState("");
   const [pin, setPin] = useState("");
   const [showErrors, setShowErrors] = useState(false);
