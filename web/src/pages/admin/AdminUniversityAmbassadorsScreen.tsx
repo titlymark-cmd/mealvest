@@ -70,7 +70,7 @@ export default function AdminUniversityAmbassadorsScreen() {
   useEffect(() => { void load(); }, [load]);
 
   const rankings = comparison?.rankings || [];
-  const assigned = rankings.filter((r) => r.ambassadorName && r.ambassadorName !== "Unassigned").length;
+  const assigned = rankings.filter((r) => r.metrics.activeHotels > 0 && r.ambassadorName && r.ambassadorName !== "Unassigned").length;
   const totalGmv = rankings.reduce((sum, r) => sum + (r.metrics.totalGmvKes || 0), 0);
   const avgScore = rankings.length ? Math.round(rankings.reduce((sum, r) => sum + r.metrics.performanceScore, 0) / rankings.length) : 0;
   const topScore = rankings[0]?.metrics.performanceScore || 0;
@@ -193,16 +193,16 @@ export default function AdminUniversityAmbassadorsScreen() {
     {error && <div className="uac-error" role="alert">{error}</div>}
     {loading && !comparison ? <div className="uac-card" style={{padding:32,display:"flex",justifyContent:"center"}}><Spinner size="large" color="#c94e00"/></div> : <>
       <div className="uac-kpis">
-        <div className="uac-kpi"><span className="uac-kpi-icon"><GraduationCap size={22}/></span><div><span className="uac-kpi-label">Universities</span><div className="uac-kpi-value">{comparison?.totalUniversities ?? 0}</div></div></div>
-        <div className="uac-kpi"><span className="uac-kpi-icon"><Users size={22}/></span><div><span className="uac-kpi-label">Ambassadors assigned</span><div className="uac-kpi-value">{assigned}</div><span className="uac-kpi-sub">{Math.max(0,(comparison?.totalUniversities ?? 0)-assigned)} unassigned</span></div></div>
-        <div className="uac-kpi"><span className="uac-kpi-icon"><Activity size={22}/></span><div><span className="uac-kpi-label">Top Score</span><div className="uac-kpi-value">{topScore}<small style={{fontSize:11,fontWeight:650}}> /100</small></div><span className="uac-kpi-sub">{rankings[0]?.name || "No ranking yet"}</span></div></div>
-        <div className="uac-kpi"><span className="uac-kpi-icon"><ShoppingBag size={22}/></span><div><span className="uac-kpi-label">Total GMV</span><div className="uac-kpi-value" style={{fontSize:20}}>KES {Math.round(totalGmv).toLocaleString("en-KE")}</div><span className="uac-kpi-sub">Across universities</span></div></div>
+        <div className="uac-kpi"><span className="uac-kpi-icon"><GraduationCap size={22}/></span><div><span className="uac-kpi-label">Partnered universities</span><div className="uac-kpi-value">{comparison?.totalUniversities ?? 0}</div></div></div>
+        <div className="uac-kpi"><span className="uac-kpi-icon"><Users size={22}/></span><div><span className="uac-kpi-label">Ambassadors assigned</span><div className="uac-kpi-value">{assigned}</div><span className="uac-kpi-sub">{Math.max(0,(comparison?.totalUniversities ?? 0)-assigned)} partner unassigned</span></div></div>
+        <div className="uac-kpi"><span className="uac-kpi-icon"><Activity size={22}/></span><div><span className="uac-kpi-label">Verified students</span><div className="uac-kpi-value">{verifiedStudents}</div><span className="uac-kpi-sub">{unassignedStudentAccounts} accounts have no campus recorded</span></div></div>
+        <div className="uac-kpi"><span className="uac-kpi-icon"><ShoppingBag size={22}/></span><div><span className="uac-kpi-label">Orders</span><div className="uac-kpi-value">{totalOrders.toLocaleString("en-KE")}</div><span className="uac-kpi-sub">{rankings.reduce((sum,r)=>sum+r.metrics.completedOrders,0)} redeemed</span></div></div>
       </div>
       <section className="uac-card">
-        <div className="uac-section-head"><h2>University Performance</h2><span className="uac-pill">Live comparison</span></div>
-        <div className="uac-legend"><span><i className="uac-dot"/> Performance score</span><span><i className="uac-dot" style={{background:"#e9b77d"}}/> Average: {avgScore}/100</span></div>
-        <svg className="uac-graph" viewBox="0 0 640 190" role="img" aria-label="University performance score comparison">
-          {[25,65,105,145].map((y,i)=><g key={y}><line x1="35" y1={y} x2="625" y2={y} stroke="#eee7df" strokeDasharray="3 4"/><text x="26" y={y+3} textAnchor="end" fontSize="9" fill="#9a8b7d">{100-i*25}</text></g>)}
+        <div className="uac-section-head"><h2>Orders by University</h2><span className="uac-pill">Verified database totals</span></div>
+        <div className="uac-legend"><span><i className="uac-dot"/> Orders</span><span><i className="uac-dot" style={{background:"#e9b77d"}}/> Only Maseno currently has recorded activity</span></div>
+        <svg className="uac-graph" viewBox="0 0 640 190" role="img" aria-label="Orders recorded per university">
+          {[25,65,105,145].map((y,i)=><g key={y}><line x1="35" y1={y} x2="625" y2={y} stroke="#eee7df" strokeDasharray="3 4"/><text x="26" y={y+3} textAnchor="end" fontSize="9" fill="#9a8b7d">{Math.round(maxOrders*(1-i/3))}</text></g>)}
           <polyline points={pathPoints} fill="none" stroke="#c94e00" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"/>
           {chartPoints.map(p=><g key={p.label}><circle cx={p.x} cy={145-(p.score/100)*112} r="5" fill="#fff" stroke="#c94e00" strokeWidth="3"/><text x={p.x} y="169" textAnchor="middle" fontSize="10" fill="#8e7a69">{p.label}</text></g>)}
         </svg>
@@ -232,8 +232,8 @@ export default function AdminUniversityAmbassadorsScreen() {
         </section>
       </div>
       <section className="uac-card">
-        <div className="uac-section-head"><h2>Branch Leaderboard</h2><span className="uac-pill">{rankings.length} universities</span></div>
-        <div className="uac-board">{rankings.slice(0,8).map((r,i)=><div className="uac-board-row" key={r.universityId}><span className={"uac-rank "+(i===0?"first":"")}>{i+1}</span><div><div className="uac-board-name">{r.name}</div><div className="uac-board-meta">{[r.town,r.county].filter(Boolean).join(", ") || "Kenya"}</div></div><div className="uac-score-wrap"><div className="uac-score-bar"><div className="uac-score-fill" style={{width:r.metrics.performanceScore+"%",background:["#ce5200","#57270d","#e99a00","#b98b62"][i%4]}}/></div><span className="uac-score">{r.metrics.performanceScore}/100</span></div></div>)}</div>
+        <div className="uac-section-head"><h2>Partner Activity</h2><span className="uac-pill">{comparison?.totalUniversities ?? 0} partnered</span></div>
+        <div className="uac-board">{rankings.slice(0,8).map((r,i)=><div className="uac-board-row" key={r.universityId}><span className={"uac-rank "+(i===0?"first":"")}>{i+1}</span><div><div className="uac-board-name">{r.name}</div><div className="uac-board-meta">{r.metrics.activeHotels > 0 ? "Partnered pilot · " + r.metrics.activeHotels + " active hotel" : "Not partnered"} · {r.metrics.totalOrders} orders</div></div><div className="uac-score-wrap"><div className="uac-score-bar"><div className="uac-score-fill" style={{width:(maxOrders ? r.metrics.totalOrders/maxOrders*100 : 0)+"%",background:r.metrics.totalOrders>0?"#ce5200":"#d9d0c5"}}/></div><span className="uac-score">{r.metrics.totalOrders} orders</span></div></div>)}</div>
       </section>
     </>}
     <section className="uac-card uac-directory">
