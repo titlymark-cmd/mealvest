@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useAuth } from "../context/AuthContext";
 import { ApiError } from "../services/authApi";
-import { Wallet, ArrowRight, CheckCircle2, Clock3, AlertCircle, Users, ShieldCheck, Plus, Eye, EyeOff, Smartphone, Pause, Play, ChevronRight } from "lucide-react";
+import { Wallet, ArrowRight, CheckCircle2, Clock3, AlertCircle, Users, ShieldCheck, Plus, Eye, EyeOff, Smartphone, Pause, Play, ChevronRight, LogOut } from "lucide-react";
 import logo from "../assets/mealvest-logo.png";
 
 type Relationship = {
@@ -146,7 +146,9 @@ export default function ParentDashboardScreen() {
 
   return <div className="mv-parent-dashboard" style={s.page}>
     <style>{`
-      .mv-parent-dashboard { width:100%; max-width:820px; min-width:0; overflow-x:clip; padding-left:clamp(12px,3.5vw,24px)!important; padding-right:clamp(12px,3.5vw,24px)!important; }
+      .mv-parent-dashboard { position:relative; isolation:isolate; width:100%; max-width:820px; min-width:0; overflow-x:clip; padding-left:clamp(12px,3.5vw,24px)!important; padding-right:clamp(12px,3.5vw,24px)!important; }
+      .mv-parent-dashboard .mv-parent-watermark { position:absolute; z-index:-1; top:12px; right:12px; width:96px; height:96px; object-fit:contain; opacity:.055; pointer-events:none; filter:grayscale(1); }
+      .mv-parent-dashboard .mv-parent-logout { display:grid; place-items:center; width:38px; height:38px; padding:0; border:1px solid rgba(255,174,116,.28); border-radius:50%; background:rgba(255,138,61,.08); color:#ffb16e; cursor:pointer; }
       .mv-parent-dashboard main,.mv-parent-dashboard section,.mv-parent-dashboard form { min-width:0; max-width:100%; }
       .mv-parent-dashboard h1 { font-size:clamp(27px,6vw,42px)!important; overflow-wrap:anywhere; }
       .mv-parent-dashboard h2 { font-size:clamp(19px,4.8vw,25px)!important; line-height:1.2; }
@@ -174,7 +176,8 @@ export default function ParentDashboardScreen() {
       
       .mv-parent-dashboard .mv-parent-section-card { padding:clamp(14px,4vw,18px)!important; }
       @media(max-width:520px) {
-        .mv-parent-dashboard { padding-top:12px!important; padding-bottom:32px!important; }
+        .mv-parent-dashboard { padding-top:0!important; padding-bottom:32px!important; }
+        .mv-parent-dashboard header { margin-bottom:4px!important; min-height:38px; }
         .mv-parent-dashboard header { margin-bottom:20px!important; }
         .mv-parent-dashboard .mv-parent-student-head { padding:15px!important; gap:10px!important; flex-wrap:wrap; }
         .mv-parent-dashboard .mv-parent-avatar { width:44px!important; height:44px!important; }
@@ -195,9 +198,9 @@ export default function ParentDashboardScreen() {
         .mv-parent-dashboard .mv-parent-student-select { max-width:100%!important; flex:1 1 100%; }
       }
     `}</style>
+    <img className="mv-parent-watermark" src={logo} alt="" aria-hidden="true" />
     <header style={s.header}>
-      <div style={s.brand}><img src={logo} alt="MealVest" /><span>MEALVEST</span></div>
-      <button type="button" style={s.logout} onClick={() => void logout()}>Sign out</button>
+      <button className="mv-parent-logout" type="button" aria-label="Log out" title="Log out" onClick={() => void logout()}><LogOut size={18}/></button>
     </header>
 
     <main>
@@ -281,15 +284,13 @@ export default function ParentDashboardScreen() {
 }
 
 const s: Record<string, React.CSSProperties> = {
-  page:{minHeight:"100%",padding:"16px 16px 52px",maxWidth:820,margin:"0 auto",color:"#fcf4ea",background:"radial-gradient(ellipse at 88% 15%,rgba(229,72,46,.16),transparent 42%),linear-gradient(145deg,#1d1511,#2c1610 70%,#1d1511)",fontFamily:"Poppins,system-ui,sans-serif"},
-  header:{display:"flex",justifyContent:"space-between",alignItems:"center",gap:12,marginBottom:28},
-  brand:{display:"flex",alignItems:"center",gap:10,fontSize:18,fontWeight:850,letterSpacing:1.6},
+  page:{minHeight:"100%",padding:"0 16px 52px",maxWidth:820,margin:"0 auto",color:"#fcf4ea",background:"radial-gradient(ellipse at 88% 15%,rgba(229,72,46,.16),transparent 42%),linear-gradient(145deg,#1d1511,#2c1610 70%,#1d1511)",fontFamily:"Poppins,system-ui,sans-serif"},
+  header:{display:"flex",justifyContent:"flex-end",alignItems:"center",gap:12,marginBottom:4,minHeight:38},
   intro:{display:"flex",alignItems:"center",justifyContent:"space-between",gap:16,marginBottom:22},
   eyebrow:{fontSize:11,letterSpacing:2.6,color:"#ff8a3d",fontWeight:800},
   h1:{margin:"5px 0 3px",fontSize:"clamp(32px,7vw,48px)",lineHeight:1.05,fontWeight:850,letterSpacing:-1.2},
   muted:{margin:"5px 0 0",color:"#c4a995",fontSize:13,lineHeight:1.5},
   introMark:{width:48,height:48,borderRadius:16,display:"grid",placeItems:"center",color:"#ff9a48",background:"rgba(255,138,61,.12)",border:"1px solid rgba(255,138,61,.28)"},
-  logout:{border:"1px solid rgba(255,138,61,.32)",background:"rgba(255,255,255,.03)",color:"#ffe1c7",padding:"9px 13px",borderRadius:999,fontWeight:650},
   walletCard:{overflow:"hidden",border:"1px solid rgba(255,174,116,.42)",borderRadius:24,background:"linear-gradient(145deg,rgba(75,35,20,.92),rgba(37,23,17,.94))",boxShadow:"0 18px 50px rgba(0,0,0,.28),inset 0 1px rgba(255,225,199,.12)",marginBottom:18},
   studentHead:{display:"flex",alignItems:"center",gap:14,padding:"20px 20px 17px",borderBottom:"1px solid rgba(255,138,61,.2)"},
   avatar:{width:58,height:58,flexShrink:0,borderRadius:"50%",display:"grid",placeItems:"center",color:"#ffe1c7",background:"linear-gradient(145deg,#9c431e,#3b2117)",border:"2px solid #ff8a3d",boxShadow:"0 0 0 4px rgba(255,138,61,.12)"},
