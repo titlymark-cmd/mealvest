@@ -5,6 +5,7 @@ import { COLORS } from "../styles/theme";
 import { Spinner } from "../components/Spinner";
 import { UnauthenticatedRoutes } from "./UnauthenticatedRoutes";
 import { StudentRoutes } from "./StudentRoutes";
+import { ParentRoutes } from "./ParentRoutes";
 import { HotelStaffRoutes } from "./HotelStaffRoutes";
 import { HotelOwnerRoutes } from "./HotelOwnerRoutes";
 import { AdminRoutes } from "./AdminRoutes";
@@ -122,6 +123,8 @@ function AuthGatedApp() {
   }
 
   switch (user.role) {
+    case "parent":
+      return <ParentRoutes />;
     case "student":
       return (
         <>

@@ -402,6 +402,25 @@ export async function reserveFromBudgetInTx(client: DbClient, userId: string, am
   }
   budget = await applyDailyRollover(client, budget);
 
+  // Parent-funded wallet controls are enforced server-side while the
+  // budget row is locked. Existing reservations count toward the daily cap.
+  const familyControls = await client.query(
+    "SELECT daily_limit, paused FROM family_wallet_controls WHERE student_user_id = $1",
+    [userId]
+  );
+  if (familyControls.rows[0]) {
+    const controls = familyControls.rows[0];
+    if (controls.paused) {
+      throw new ApiError(403, "FAMILY_WALLET_PAUSED", "Your parent has temporarily paused wallet spending.");
+    }
+    const dailyLimitCents = toCents(controls.daily_limit);
+    const alreadyCommittedCents = toCents(budget.spent_today) + toCents(budget.reserved_amount);
+    const requestedCents = toCents(amount);
+    if (alreadyCommittedCents + requestedCents > dailyLimitCents) {
+      throw new ApiError(402, "FAMILY_DAILY_LIMIT_EXCEEDED", "This meal would exceed the daily spending limit set by your parent.");
+    }
+  }
+
   const amountCents = toCents(amount);
   // Measured against what is still FREE after existing holds (today's available
   // and the free plan balance), so held money can never be reserved/spent twice.

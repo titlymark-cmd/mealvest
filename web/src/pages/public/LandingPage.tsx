@@ -445,6 +445,7 @@ function WhyMealvest() {
             </ul>
             <div className="mvp-panel-actions">
               <Link to="/register/student" className="mvp-cta mvp-cta--primary">Create student account</Link>
+              <Link to="/register/parent" className="mvp-cta mvp-cta--secondary">Create parent account</Link>
               <Link to="/login" className="mvp-cta mvp-cta--ghost">Login</Link>
             </div>
           </div>

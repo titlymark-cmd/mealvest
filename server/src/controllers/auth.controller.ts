@@ -5,6 +5,7 @@ import * as verification from "../services/verificationService";
 import {
   registerStudentSchema,
   registerHotelSchema,
+  registerParentSchema,
   loginSchema,
   refreshSchema,
   setPinSchema,
@@ -34,6 +35,14 @@ export async function registerStudent(req: Request, res: Response, next: NextFun
   } catch (err) {
     next(err);
   }
+}
+
+export async function registerParent(req: Request, res: Response, next: NextFunction) {
+  try {
+    const parsed = registerParentSchema.safeParse(req.body);
+    if (!parsed.success) throw badRequestFromZod(parsed.error);
+    res.status(201).json(await authService.registerParent(parsed.data));
+  } catch (err) { next(err); }
 }
 
 export async function registerHotel(req: Request, res: Response, next: NextFunction) {

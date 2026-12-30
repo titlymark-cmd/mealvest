@@ -203,7 +203,7 @@ export async function verifyPayment(req: AuthedRequest, res: Response, next: Nex
     // only verify/poll their OWN payment reference.
     const row = await findTransactionByReference(reference);
     if (!row) throw new ApiError(404, "PAYMENT_NOT_FOUND", "No matching payment found.");
-    if (row.user_id !== req.user!.id) throw new ApiError(403, "FORBIDDEN", "This is not your payment.");
+    if (row.user_id !== req.user!.id && row.payer_user_id !== req.user!.id) throw new ApiError(403, "FORBIDDEN", "This is not your payment.");
 
     const verified = await verifyTransactionRow(row);
     const result = await activatePaymentIfNeeded(reference, verified);
@@ -227,7 +227,7 @@ export async function getPaymentStatus(req: AuthedRequest, res: Response, next: 
   try {
     const { reference } = req.params;
     const result = await pool.query(
-      "SELECT status, amount, provider FROM transactions WHERE provider_reference = $1 AND user_id = $2",
+      "SELECT status, amount, provider FROM transactions WHERE provider_reference = $1 AND (user_id = $2 OR payer_user_id = $2)",
       [reference, req.user!.id]
     );
     if (result.rows.length === 0) throw new ApiError(404, "PAYMENT_NOT_FOUND", "No matching payment found.");

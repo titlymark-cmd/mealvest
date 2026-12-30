@@ -110,11 +110,16 @@ export default function StudentHomeScreen() {
           <span style={styles.greeting}>{greetingForNow()}</span>
           <h1 style={styles.title}>{firstName}</h1>
         </div>
-        {carePhone && (
-          <a href={`tel:${carePhone.replace(/\s+/g, "")}`} className="mv-iconbtn" aria-label="Call customer care" title="Call customer care">
-            <Phone size={18} aria-hidden />
-          </a>
-        )}
+        <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+          <button type="button" onClick={() => navigate("/student/family")} style={{ minHeight: 38, padding: "0 12px", borderRadius: 10, border: "1px solid rgba(198,241,53,.28)", background: "rgba(198,241,53,.08)", color: COLORS.primaryLight, fontWeight: 700, fontSize: 12 }}>
+            Family requests
+          </button>
+          {carePhone && (
+            <a href={`tel:${carePhone.replace(/\s+/g, "")}`} className="mv-iconbtn" aria-label="Call customer care" title="Call customer care">
+              <Phone size={18} aria-hidden />
+            </a>
+          )}
+        </div>
       </div>
 
       {loading && (

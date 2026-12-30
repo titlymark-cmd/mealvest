@@ -36,6 +36,7 @@ export function UnauthenticatedRoutes() {
       <Route path="/reset-password" element={<ResetPasswordScreen />} />
       <Route path="/register/student" element={<AuthScreen mode="register-student" />} />
       <Route path="/register/hotel" element={<AuthScreen mode="register-hotel" />} />
+      <Route path="/register/parent" element={<AuthScreen mode="register-parent" />} />
       <Route path="*" element={<Navigate to="/login" replace />} />
     </Routes>
   );

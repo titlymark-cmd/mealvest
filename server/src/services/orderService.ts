@@ -199,6 +199,20 @@ export async function payOrderFromBudget(orderId: string, userId: string) {
     if (reservation.lowBalance) {
       notificationEvents.lowBudgetWarning(userId, reservation.budget.id, reservation.spendableTodayAfter);
     }
+    // Parent low-balance alerts are evaluated only after the order/hold
+    // transaction commits, so a rolled-back reservation cannot send an alert.
+    const familyAlert = await pool.query(
+      "SELECT fr.parent_user_id, s.full_name, c.low_balance_threshold FROM family_relationships fr JOIN family_wallet_controls c ON c.student_user_id = fr.student_user_id AND c.parent_user_id = fr.parent_user_id JOIN students s ON s.user_id = fr.student_user_id WHERE fr.student_user_id = $1 AND fr.status = 'active' AND c.low_balance_alert = true AND ($2::numeric - $3::numeric) <= c.low_balance_threshold LIMIT 1",
+      [userId, reservation.budget.remaining_amount, reservation.budget.reserved_amount]
+    );
+    if (familyAlert.rows[0]) {
+      notificationEvents.familyLowBalanceWarning(
+        familyAlert.rows[0].parent_user_id,
+        familyAlert.rows[0].full_name,
+        Math.max(0, Number(reservation.budget.remaining_amount) - Number(reservation.budget.reserved_amount)),
+        reservation.budget.id
+      );
+    }
 
     const paidOrder = updated.rows[0];
     const hotelResult = await pool.query("SELECT name FROM hotels WHERE id = $1", [paidOrder.hotel_id]);

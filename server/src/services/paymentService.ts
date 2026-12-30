@@ -17,6 +17,7 @@ export type PaymentChannel = "stk_push" | "hosted_checkout";
 
 interface CreatePendingParams {
   userId: string;
+  payerUserId?: string | null;
   hotelId: string | null;
   amount: number;
   phoneNumber: string;
@@ -29,11 +30,12 @@ interface CreatePendingParams {
 export async function createPendingTransaction(params: CreatePendingParams) {
   const result = await pool.query(
     `INSERT INTO transactions
-       (user_id, hotel_id, amount, phone_number, type, status, provider, provider_reference, idempotency_key, number_of_days, provider_channel)
-     VALUES ($1, $2, $3, $4, 'budget_topup', 'pending', $5, $6, $6, $7, $8)
+       (user_id, payer_user_id, hotel_id, amount, phone_number, type, status, provider, provider_reference, idempotency_key, number_of_days, provider_channel)
+     VALUES ($1, $2, $3, $4, $5, 'budget_topup', 'pending', $6, $7, $7, $8, $9)
      RETURNING *`,
     [
       params.userId,
+      params.payerUserId ?? null,
       params.hotelId,
       params.amount,
       params.phoneNumber,
@@ -64,6 +66,7 @@ export async function recordProviderTransactionId(reference: string, providerTra
 export interface PendingTransactionLookup {
   id: string;
   user_id: string;
+  payer_user_id: string | null;
   provider: PaymentProviderName;
   provider_reference: string; // ours (MV-…)
   provider_transaction_id: string | null;
@@ -75,7 +78,7 @@ export interface PendingTransactionLookup {
 /** The handful of columns verify/webhook handlers need to pick the right provider + endpoint for an existing payment. */
 export async function findTransactionByReference(reference: string): Promise<PendingTransactionLookup | null> {
   const result = await pool.query<PendingTransactionLookup>(
-    `SELECT id, user_id, provider, provider_reference, provider_transaction_id, provider_channel, status, amount
+    `SELECT id, user_id, payer_user_id, provider, provider_reference, provider_transaction_id, provider_channel, status, amount
      FROM transactions WHERE provider_reference = $1`,
     [reference]
   );
@@ -88,7 +91,7 @@ export async function findTransactionByProviderTransactionId(
   providerTransactionId: string
 ): Promise<PendingTransactionLookup | null> {
   const result = await pool.query<PendingTransactionLookup>(
-    `SELECT id, user_id, provider, provider_reference, provider_transaction_id, provider_channel, status, amount
+    `SELECT id, user_id, payer_user_id, provider, provider_reference, provider_transaction_id, provider_channel, status, amount
      FROM transactions WHERE provider = $1 AND provider_transaction_id = $2`,
     [provider, providerTransactionId]
   );

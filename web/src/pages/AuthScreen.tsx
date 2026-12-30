@@ -6,8 +6,9 @@ import { COLORS, FONTS, NEU, RADIUS } from "../styles/theme";
 import { LoginFormContent } from "./LoginFormContent";
 import { StudentSignupWizard } from "./StudentSignupWizard";
 import { HotelSignupWizard } from "./HotelSignupWizard";
+import { ParentSignupWizard } from "./ParentSignupWizard";
 
-type Mode = "login" | "register-student" | "register-hotel";
+type Mode = "login" | "register-student" | "register-hotel" | "register-parent";
 
 /**
  * Login / student sign-up / hotel sign-up share ONE persistently-mounted
@@ -18,7 +19,7 @@ type Mode = "login" | "register-student" | "register-hotel";
 export default function AuthScreen({ mode: initialMode }: { mode: Mode }) {
   const [mode, setMode] = useState<Mode>(initialMode);
   const toLogin = () => setMode("login");
-  const toRegister = (role: "student" | "hotel") => setMode(role === "hotel" ? "register-hotel" : "register-student");
+  const toRegister = (role: "student" | "hotel" | "parent") => setMode(role === "hotel" ? "register-hotel" : role === "parent" ? "register-parent" : "register-student");
 
   return (
     <div className="mv-auth-root">
@@ -56,6 +57,7 @@ export default function AuthScreen({ mode: initialMode }: { mode: Mode }) {
           {mode === "login" && <LoginFormContent onSwitchToRegister={toRegister} />}
           {mode === "register-student" && <StudentSignupWizard onSwitchToLogin={toLogin} />}
           {mode === "register-hotel" && <HotelSignupWizard onSwitchToLogin={toLogin} />}
+          {mode === "register-parent" && <ParentSignupWizard onSwitchToLogin={toLogin} />}
         </div>
       </main>
     </div>

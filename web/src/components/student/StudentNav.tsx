@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { NavLink, useLocation } from "react-router-dom";
-import { House, UtensilsCrossed, Receipt, Wallet, User, LogOut, ChevronDown } from "lucide-react";
+import { House, UtensilsCrossed, Receipt, Wallet, User, LogOut, ChevronDown, Users } from "lucide-react";
 import { COLORS, FONTS } from "../../styles/theme";
 import { useAuth } from "../../context/AuthContext";
 import { NotificationBell } from "../notifications/NotificationBell";
@@ -98,6 +98,9 @@ export function StudentTopBar() {
               </div>
               <NavLink to="/student/profile" role="menuitem">
                 <User size={16} aria-hidden /> Profile &amp; settings
+              </NavLink>
+              <NavLink to="/student/family" role="menuitem">
+                <Users size={16} aria-hidden /> Family requests
               </NavLink>
               <button type="button" role="menuitem" onClick={() => logout()} style={{ color: "#FF8A6C" }}>
                 <LogOut size={16} aria-hidden /> Log out

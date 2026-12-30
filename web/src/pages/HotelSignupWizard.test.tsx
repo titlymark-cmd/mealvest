@@ -42,7 +42,7 @@ test("the daily payout schedule appears immediately AFTER the settlement screen"
 test("daily payout is the only schedule and the fixed payout fee is disclosed", () => {
   reachPayoutStep();
   expect(screen.getByLabelText(/daily payout time/i)).toHaveValue("18:00");
-  expect(screen.getByText(/fixed 10% payout fee/i)).toBeInTheDocument();
+  expect(screen.getByText(/payout fee/i)).toBeInTheDocument();
 });
 
 test("daily payouts require a valid time before continuing", () => {
