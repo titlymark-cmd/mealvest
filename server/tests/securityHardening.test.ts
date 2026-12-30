@@ -19,6 +19,11 @@ describe("L2 access-token hardening", () => {
     assert.deepEqual(verifyAccessToken(t), { userId: USER, role: "student" });
   });
 
+  test("parent access tokens verify and retain the parent role", () => {
+    const t = signAccessToken({ userId: USER, role: "parent" });
+    assert.deepEqual(verifyAccessToken(t), { userId: USER, role: "parent" });
+  });
+
   test("alg none, other algorithms, wrong issuer/audience, missing exp, legacy tokens and bad claims are rejected", () => {
     const none = jwt.sign({ userId: USER, role: "student" }, "", { algorithm: "none" as any, issuer: JWT_ISSUER, audience: JWT_AUDIENCE, expiresIn: "5m" });
     const hs512 = jwt.sign({ userId: USER, role: "student" }, SECRET, { algorithm: "HS512", issuer: JWT_ISSUER, audience: JWT_AUDIENCE, expiresIn: "5m" });
