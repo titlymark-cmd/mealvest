@@ -174,7 +174,14 @@ describe("hotels pages", () => {
 });
 
 describe("authenticated gating", () => {
-  it("a newly registered parent goes to the parent app, not the public landing page", () => {\n    auth({ user: { id: "p1", role: "parent", fullName: "Parent P", email: "p@example.com" } });\n    at("/parent");\n    expect(screen.getByText("parent-app")).toBeInTheDocument();\n    expect(screen.queryByRole("heading", { level: 1 })).toBeNull();\n  });\n\n  it("a signed-in student goes to the student app, not the public site", () => {
+  it("a newly registered parent goes to the parent app, not the public landing page", () => {
+    auth({ user: { id: "p1", role: "parent", fullName: "Parent P", email: "p@example.com" } });
+    at("/parent");
+    expect(screen.getByText("parent-app")).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { level: 1 })).toBeNull();
+  });
+
+  it("a signed-in student goes to the student app, not the public site", () => {
     auth({ user: { id: "1", role: "student", fullName: "S", email: "s@x" } });
     at("/");
     expect(screen.getByText("student-app")).toBeInTheDocument();
