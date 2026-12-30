@@ -44,6 +44,12 @@ export default function ParentDashboardScreen() {
   const [controlsBusy, setControlsBusy] = useState(false);
   const [controlsNotice, setControlsNotice] = useState("");
   const [balanceVisible, setBalanceVisible] = useState(true);\n  const [profileOpen, setProfileOpen] = useState(false);
+  const [profileName, setProfileName] = useState(user?.fullName || "");
+  const [profileEmail, setProfileEmail] = useState(user?.email || "");
+  const [profilePhone, setProfilePhone] = useState("");
+  const [profilePassword, setProfilePassword] = useState("");
+  const [profileBusy, setProfileBusy] = useState(false);
+  const [profileNotice, setProfileNotice] = useState("");
 
   const active = relationships.filter((item) => item.status === "active");
   const selected = active.find((item) => item.student_phone === studentPhone) || active[0] || null;
