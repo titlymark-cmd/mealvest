@@ -95,6 +95,7 @@ interface AuthContextValue {
   loginWithGoogle: (idToken: string) => Promise<void>;
   registerStudent: (input: Parameters<typeof authApi.registerStudent>[0]) => Promise<void>;
   registerHotel: (input: Parameters<typeof authApi.registerHotel>[0]) => Promise<void>;
+  registerParent: (input: Parameters<typeof authApi.registerParent>[0]) => Promise<void>;
   logout: () => Promise<void>;
   /**
    * Fetch wrapper for any authenticated backend call. Attaches the
@@ -251,6 +252,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     async (input: Parameters<typeof authApi.registerStudent>[0]) => {
       const result = await authApi.registerStudent(input);
       setPinLockMarker(true); // registration requires a PIN
+      await applySession(result);
+      setNewRegistrationPending(true);
+    },
+    [applySession]
+  );
+
+  const registerParent = useCallback(
+    async (input: Parameters<typeof authApi.registerParent>[0]) => {
+      const result = await authApi.registerParent(input);
+      setPinLockMarker(true);
       await applySession(result);
       setNewRegistrationPending(true);
     },
@@ -434,6 +445,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       loginWithGoogle,
       registerStudent,
       registerHotel,
+      registerParent,
       logout,
       authFetch,
     }),
@@ -454,6 +466,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       loginWithGoogle,
       registerStudent,
       registerHotel,
+      registerParent,
       logout,
       authFetch,
     ]
