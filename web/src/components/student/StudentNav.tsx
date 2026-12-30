@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { NavLink, useLocation } from "react-router-dom";
-import { House, UtensilsCrossed, Receipt, Wallet, User, LogOut, ChevronDown, UsersRound } from "lucide-react";
+import { House, UtensilsCrossed, Receipt, Wallet, User, LogOut, ChevronDown } from "lucide-react";
 import { COLORS, FONTS } from "../../styles/theme";
 import { useAuth } from "../../context/AuthContext";
 import { NotificationBell } from "../notifications/NotificationBell";
