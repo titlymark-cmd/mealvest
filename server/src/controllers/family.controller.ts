@@ -39,7 +39,8 @@ export async function initializeFamilyFunding(req: AuthedRequest, res: Response,
 
 const relationshipSchema = z.object({
   studentPhone: z.string().trim().min(9).max(20),
-  relationship: z.enum(["Mother", "Father", "Guardian", "Other"]).default("Guardian"),
+  // Older clients sent Parent; normalize it to the supported Guardian label.
+  relationship: z.preprocess(value => value === "Parent" || value == null ? "Guardian" : value, z.enum(["Mother", "Father", "Guardian", "Other"])).default("Guardian"),
 });
 
 export async function createFamilyRelationship(req: AuthedRequest, res: Response, next: NextFunction) {
