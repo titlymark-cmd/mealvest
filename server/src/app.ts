@@ -21,6 +21,7 @@ import { announcementsRouter } from "./routes/announcements.routes";
 import { notificationsRouter } from "./routes/notifications.routes";
 import { cronRouter } from "./routes/cron.routes";
 import { ambassadorRouter } from "./routes/ambassador.routes";
+import { familyRouter } from "./routes/family.routes";
 
 export function createApp() {
   logIntegrationStatusOnce();
@@ -89,6 +90,7 @@ export function createApp() {
   app.use("/api/notifications", notificationsRouter);
   app.use("/api/cron", cronRouter);
   app.use("/api/ambassador", ambassadorRouter);
+  app.use("/api/family", familyRouter);
 
   app.use(notFoundHandler);
   app.use(errorHandler);
