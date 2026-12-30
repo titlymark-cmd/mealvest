@@ -94,7 +94,12 @@ export async function respondToFamilyRequest(req: AuthedRequest, res: Response, 
     );
     if (!result.rows[0]) throw new ApiError(404, "FAMILY_REQUEST_NOT_FOUND", "This family request is no longer pending.");
     res.json({ relationship: result.rows[0] });
-  } catch (err) { next(err); }
+  } catch (err) {
+    if ((err as { code?: string })?.code === "23505") {
+      return next(new ApiError(409, "FAMILY_CONTROLLER_EXISTS", "Another parent is already linked to your wallet. Ask them to unlink first."));
+    }
+    next(err);
+  }
 }
 
 export async function updateFamilyWalletControls(req: AuthedRequest, res: Response, next: NextFunction) {
@@ -118,4 +123,25 @@ export async function updateFamilyWalletControls(req: AuthedRequest, res: Respon
     );
     res.json({ controls: saved.rows[0] });
   } catch (err) { next(err); }
+}
+
+
+export async function revokeFamilyRelationship(req: AuthedRequest, res: Response, next: NextFunction) {
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const result = await client.query(
+      "UPDATE family_relationships SET status = 'revoked' WHERE id = $1 AND parent_user_id = $2 AND status = 'active' RETURNING student_user_id",
+      [req.params.relationshipId, req.user!.id]
+    );
+    if (!result.rows[0]) throw new ApiError(404, "FAMILY_LINK_NOT_FOUND", "No active family link was found.");
+    await client.query("DELETE FROM family_wallet_controls WHERE student_user_id = $1 AND parent_user_id = $2", [result.rows[0].student_user_id, req.user!.id]);
+    await client.query("COMMIT");
+    res.json({ revoked: true });
+  } catch (err) {
+    await client.query("ROLLBACK").catch(() => {});
+    next(err);
+  } finally {
+    client.release();
+  }
 }
