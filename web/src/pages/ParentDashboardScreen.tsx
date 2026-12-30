@@ -75,6 +75,26 @@ export default function ParentDashboardScreen() {
   }, [authFetch]); // The selected relationship is refreshed after each server action.
 
   useEffect(() => { void loadRelationships(); }, [loadRelationships]);
+  useEffect(() => {
+    if (!profileOpen) return;
+    void authFetch("/api/family/profile").then(readBody).then(data => {
+      setProfileName(data.profile.full_name || user?.fullName || "");
+      setProfileEmail(data.profile.email || user?.email || "");
+      setProfilePhone(data.profile.phone_number || "");
+    }).catch(err => setProfileNotice(err instanceof Error ? err.message : "Could not load profile."));
+  }, [profileOpen, authFetch, user?.email, user?.fullName]);
+  const saveParentProfile = async (event: React.FormEvent) => {
+    event.preventDefault(); setProfileBusy(true); setProfileNotice("");
+    try {
+      const data = await readBody(await authFetch("/api/family/profile", {
+        method: "PATCH", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ fullName: profileName, email: profileEmail, phoneNumber: profilePhone, currentPassword: profilePassword }),
+      }));
+      setProfileName(data.profile.fullName); setProfileEmail(data.profile.email); setProfilePhone(data.profile.phoneNumber);
+      setProfilePassword(""); setProfileNotice("Profile updated. Re-verify your email or phone if either changed.");
+    } catch (err) { setProfileNotice(err instanceof Error ? err.message : "Could not update profile."); }
+    finally { setProfileBusy(false); }
+  };
 
   const requestLink = async (event: React.FormEvent) => {
     event.preventDefault();
