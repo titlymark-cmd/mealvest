@@ -6,7 +6,8 @@ export type Role =
   | "hotel_owner"
   | "mealvest_admin"
   | "university_ambassador"
-  | "team_member";
+  | "team_member"
+  | "parent";
 
 export interface AuthUser {
   id: string;
@@ -54,6 +55,14 @@ export async function registerStudent(input: {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(input),
+  });
+  if (!res.ok) return parseErrorOrThrow(res);
+  return res.json();
+}
+
+export async function registerParent(input: { fullName: string; email: string; phoneNumber: string; password: string; pin: string }): Promise<AuthResult> {
+  const res = await fetch(`${API_BASE_URL}/api/auth/register/parent`, {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(input),
   });
   if (!res.ok) return parseErrorOrThrow(res);
   return res.json();
