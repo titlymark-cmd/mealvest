@@ -118,9 +118,9 @@ export async function createUniversityAmbassadorInvite(input: CreateAmbassadorIn
 
 export async function resendUniversityAmbassadorInvite(userId: string): Promise<AmbassadorInviteResult> {
   const r = await pool.query<{
-    user_id: string; full_name: string; email: string; phone_number: string; university_id: string; university_name: string; activated_at: Date | null;
+    user_id: string; full_name: string; email: string; phone_number: string; university_id: string; university_name: string; activated_at: Date | null; email_verified: boolean;
   }>(
-    `SELECT u.id AS user_id, ua.full_name, u.email, u.phone_number, aa.university_id, un.name AS university_name, ua.activated_at
+    `SELECT u.id AS user_id, ua.full_name, u.email, u.phone_number, aa.university_id, un.name AS university_name, ua.activated_at, u.email_verified
        FROM users u
        JOIN university_ambassadors ua ON ua.user_id = u.id
        JOIN ambassador_assignments aa ON aa.ambassador_id = ua.id AND aa.status = 'active'
