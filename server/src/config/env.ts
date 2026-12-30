@@ -210,6 +210,9 @@ export const env = {
   // Firebase above.
   // -----------------------------------------------------------------
   smsProvider: process.env.SMS_PROVIDER || "",
+  mobileSasaApiToken: process.env.MOBILESASA_API_TOKEN || "",
+  mobileSasaSenderId: process.env.MOBILESASA_SENDER_ID || "MOBILESASA",
+  mobileSasaBaseUrl: process.env.MOBILESASA_BASE_URL || "https://api.mobilesasa.com",
   africasTalkingApiKey: process.env.AFRICASTALKING_API_KEY || "",
   africasTalkingUsername: process.env.AFRICASTALKING_USERNAME || "",
   africasTalkingSenderId: process.env.AFRICASTALKING_SENDER_ID || "",
