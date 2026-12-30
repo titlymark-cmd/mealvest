@@ -43,7 +43,8 @@ export default function ParentDashboardScreen() {
   const [lowBalanceAlert, setLowBalanceAlert] = useState(true);
   const [controlsBusy, setControlsBusy] = useState(false);
   const [controlsNotice, setControlsNotice] = useState("");
-  const [balanceVisible, setBalanceVisible] = useState(true);\n  const [profileOpen, setProfileOpen] = useState(false);
+  const [balanceVisible, setBalanceVisible] = useState(true);
+  const [profileOpen, setProfileOpen] = useState(false);
   const [profileName, setProfileName] = useState(user?.fullName || "");
   const [profileEmail, setProfileEmail] = useState(user?.email || "");
   const [profilePhone, setProfilePhone] = useState("");
