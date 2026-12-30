@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useAuth } from "../context/AuthContext";
 import { ApiError } from "../services/authApi";
-import { Wallet, ArrowRight, CheckCircle2, Clock3, AlertCircle, Users, ShieldCheck, Plus, Eye, EyeOff, Smartphone, Pause, Play, ChevronRight, LogOut, Copy, Check } from "lucide-react";
+import { Wallet, ArrowRight, CheckCircle2, Clock3, AlertCircle, Users, ShieldCheck, Plus, Eye, EyeOff, Smartphone, Pause, Play, ChevronRight, LogOut, Copy } from "lucide-react";
 import logo from "../assets/mealvest-logo.png";
 
 type Relationship = {
