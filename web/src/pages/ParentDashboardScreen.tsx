@@ -1,7 +1,8 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { useAuth } from "../context/AuthContext";
 import { ApiError } from "../services/authApi";
-import { Wallet, ArrowUpRight, CheckCircle2, Clock3, AlertCircle, Users, ShieldCheck } from "lucide-react";
+import { Wallet, ArrowRight, CheckCircle2, Clock3, AlertCircle, Users, ShieldCheck, Plus, Eye, EyeOff, Smartphone, Pause, Play, ChevronRight } from "lucide-react";
+import logo from "../assets/mealvest-logo.png";
 
 type Relationship = {
   id: string; relationship_label: string; status: "pending" | "active" | "declined" | "revoked";
@@ -16,13 +17,15 @@ async function readBody(response: Response) {
   if (!response.ok) throw new ApiError(response.status, data.error?.code || "REQUEST_FAILED", data.error?.message || "Request failed.");
   return data;
 }
+const kes = (value: unknown) => Number(value || 0).toLocaleString("en-KE");
 
 export default function ParentDashboardScreen() {
   const { authFetch, user, logout } = useAuth();
   const [relationships, setRelationships] = useState<Relationship[]>([]);
   const [loading, setLoading] = useState(true);
+  const [showLink, setShowLink] = useState(false);
   const [studentPhone, setStudentPhone] = useState("");
-  const [relationship, setRelationship] = useState("Mother");
+  const [relationship, setRelationship] = useState("Parent");
   const [linkBusy, setLinkBusy] = useState(false);
   const [amount, setAmount] = useState("500");
   const [busy, setBusy] = useState(false);
@@ -34,6 +37,7 @@ export default function ParentDashboardScreen() {
   const [lowBalanceAlert, setLowBalanceAlert] = useState(true);
   const [controlsBusy, setControlsBusy] = useState(false);
   const [controlsNotice, setControlsNotice] = useState("");
+  const [balanceVisible, setBalanceVisible] = useState(true);
 
   const active = relationships.filter((item) => item.status === "active");
   const selected = active.find((item) => item.student_phone === studentPhone) || active[0] || null;
@@ -43,19 +47,20 @@ export default function ParentDashboardScreen() {
       const data = await readBody(await authFetch("/api/family/relationships"));
       const rows: Relationship[] = data.relationships || [];
       setRelationships(rows);
-      const firstActive = rows.find((item) => item.status === "active");
-      if (firstActive) {
-        setStudentPhone((current) => current || firstActive.student_phone);
-        setDailyLimit(Number(firstActive.daily_limit ?? 1000));
-        setPaused(Boolean(firstActive.paused));
-        setLowBalanceAlert(Boolean(firstActive.low_balance_alert));
+      const current = rows.find((item) => item.status === "active" && item.student_phone === studentPhone)
+        || rows.find((item) => item.status === "active");
+      if (current) {
+        setStudentPhone(current.student_phone);
+        setDailyLimit(Number(current.daily_limit ?? 1000));
+        setPaused(Boolean(current.paused));
+        setLowBalanceAlert(Boolean(current.low_balance_alert));
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not load family links.");
     } finally {
       setLoading(false);
     }
-  }, [authFetch]);
+  }, [authFetch]); // The selected relationship is refreshed after each server action.
 
   useEffect(() => { void loadRelationships(); }, [loadRelationships]);
 
@@ -67,11 +72,21 @@ export default function ParentDashboardScreen() {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ studentPhone, relationship }),
       }));
-      setStatus(data.relationship.status === "active" ? "This student is already linked." : "Request sent. The student must accept it before you can fund or manage the wallet.");
+      setStatus(data.relationship.status === "active" ? "This student is already linked." : "Request sent. The student must accept before you can fund or manage the wallet.");
       setStudentPhone("");
+      setShowLink(false);
       await loadRelationships();
     } catch (err) { setError(err instanceof Error ? err.message : "Could not send the family request."); }
     finally { setLinkBusy(false); }
+  };
+
+  const selectStudent = (item: Relationship) => {
+    setStudentPhone(item.student_phone);
+    setDailyLimit(Number(item.daily_limit ?? 1000));
+    setPaused(Boolean(item.paused));
+    setLowBalanceAlert(Boolean(item.low_balance_alert));
+    setControlsNotice("");
+    setPayment(null);
   };
 
   const start = async (event: React.FormEvent) => {
@@ -128,78 +143,143 @@ export default function ParentDashboardScreen() {
   };
 
   return <div style={s.page}>
-    <header style={s.header}><div><small style={s.eyebrow}>MEALVEST FAMILY</small><h1 style={s.h1}>Parent dashboard</h1><p style={s.muted}>Welcome, {user?.fullName || "Parent"}</p></div><button style={s.logout} onClick={() => void logout()}>Sign out</button></header>
-    <section style={s.card}>
-      <div style={s.cardHead}><Users size={20}/><div><b>Link a student</b><p style={s.muted}>A student must approve your request before you can view or fund their wallet.</p></div></div>
-      <form onSubmit={requestLink}>
-        <label style={s.label}>Student's registered MealVest phone number</label>
-        <input required value={studentPhone} onChange={e => setStudentPhone(e.target.value)} placeholder="07xx xxx xxx" type="tel" style={s.input}/>
-        <label style={s.label}>Relationship</label>
-        <select value={relationship} onChange={e => setRelationship(e.target.value)} style={s.input}>
-          <option>Mother</option><option>Father</option><option>Guardian</option><option>Other</option>
-        </select>
-        <button disabled={linkBusy || !studentPhone.trim()} style={s.secondary}>{linkBusy ? "Sending…" : "Send link request"}</button>
-      </form>
-      <div style={s.links}>
-        <b>Family links</b>
-        {loading ? <p style={s.muted}>Loading…</p> : relationships.length === 0 ? <p style={s.muted}>No family links yet.</p> :
-          relationships.map(item => <div key={item.id} style={s.linkRow}>
-            <div><strong>{item.student_name}</strong><small style={s.muted}>{item.institution || "MealVest student"} · {item.relationship_label}</small><small style={s.muted}>Wallet: {item.remaining_amount == null ? "No active plan" : "KSh " + Number(item.remaining_amount).toLocaleString("en-KE")}</small></div>
-            <div style={{display:"flex",alignItems:"center",gap:10}}>
-              <span style={{...s.pill, color:item.status==="active"?"#c6f135":"#f4bd70"}}>{item.status}</span>
-              {item.status === "active" && <button type="button" onClick={() => void revokeLink(item.id)} style={s.unlink}>Disconnect</button>}
-            </div>
-          </div>)}
+    <header style={s.header}>
+      <div style={s.brand}><img src={logo} alt="MealVest" /><span>MEALVEST</span></div>
+      <button type="button" style={s.logout} onClick={() => void logout()}>Sign out</button>
+    </header>
+
+    <main>
+      <section style={s.intro}>
+        <div><small style={s.eyebrow}>PARENT WALLET</small><h1 style={s.h1}>Hi, {user?.fullName?.split(" ")[0] || "Parent"}</h1><p style={s.muted}>Manage student funding and family wallet controls.</p></div>
+        <div style={s.introMark}><Users size={25}/></div>
+      </section>
+
+      <section style={s.walletCard}>
+        <div style={s.studentHead}>
+          <div style={s.avatar}><Users size={25}/></div>
+          <div style={{minWidth:0,flex:1}}>
+            <div style={s.studentName}>{selected?.student_name || "Your student"}</div>
+            <div style={s.studentMeta}>{selected ? (selected.institution || "MealVest student") : "Link a student to get started"}</div>
+            {selected && <span style={s.linked}><CheckCircle2 size={13}/> Linked</span>}
+          </div>
+          {active.length > 1 && <select aria-label="Choose student" value={selected?.student_phone || ""} onChange={e => { const item = active.find(row => row.student_phone === e.target.value); if (item) selectStudent(item); }} style={s.studentSelect}>{active.map(item => <option key={item.id} value={item.student_phone}>{item.student_name}</option>)}</select>}
+        </div>
+        <div style={s.walletBody}>
+          <div style={s.walletLabel}><Wallet size={18}/> {selected ? selected.student_name + "'s Wallet" : "Student Wallet"}<button type="button" style={s.eye} aria-label={balanceVisible ? "Hide balance" : "Show balance"} onClick={() => setBalanceVisible(v => !v)}>{balanceVisible ? <Eye size={18}/> : <EyeOff size={18}/>}</button></div>
+          <div style={s.balanceLabel}>Available balance</div>
+          <div style={s.balance}>{selected ? (balanceVisible ? "KSh " + kes(selected.remaining_amount) : "KSh ••••••") : "—"}</div>
+          <div style={s.walletStats}>
+            <div><ShieldCheck size={19}/><span><b>KSh {kes(selected?.daily_limit ?? dailyLimit)}</b><small>Daily limit</small></span></div>
+            <div><Wallet size={19}/><span><b>{selected?.paused ? "Paused" : "Active"}</b><small>Wallet status</small></span></div>
+          </div>
+          <form onSubmit={start}>
+            <label style={s.srOnly} htmlFor="parent-fund-amount">Amount in Kenyan shillings</label>
+            <input id="parent-fund-amount" type="number" required min="100" max="50000" step="1" value={amount} onChange={e => setAmount(e.target.value)} style={s.amountInput} />
+            <button disabled={busy || !selected} style={s.primary}><Smartphone size={20}/>{busy ? "Please wait…" : "Send via M-PESA"}<ArrowRight size={21}/></button>
+          </form>
+          <p style={s.hint}>M-PESA prompt is sent to your registered parent phone. Minimum KSh 100 · Maximum KSh 50,000.</p>
+          {payment && <div style={s.result}><b>Payment request created</b><p>{payment.studentName} · KSh {kes(payment.amount)}</p><small>Reference: {payment.reference}</small><button disabled={busy} onClick={verify} style={s.verify}><CheckCircle2 size={16}/> Verify payment</button></div>}
+        </div>
+      </section>
+
+      <div style={s.actionGrid}>
+        <section style={s.miniCard}>
+          <div style={s.miniIcon}><ShieldCheck size={21}/></div><div style={s.miniLabel}>Daily limit</div>
+          <strong style={s.miniValue}>KSh {kes(dailyLimit)}</strong>
+          <button type="button" style={s.textAction} onClick={() => document.getElementById("parent-wallet-controls")?.scrollIntoView({behavior:"smooth",block:"center"})}>Edit limit <ArrowRight size={15}/></button>
+        </section>
+        <section style={s.miniCard}>
+          <div style={s.miniIcon}>{paused ? <Pause size={21}/> : <Play size={21}/>}</div><div style={s.miniLabel}>Wallet funding & spending</div>
+          <strong style={s.miniValue}>{paused ? "Paused" : "Active"}</strong>
+          <button type="button" style={s.textAction} onClick={() => { setPaused(value => !value); setControlsNotice("Save wallet controls to apply this change."); }}> {paused ? "Resume" : "Pause"} <ArrowRight size={15}/></button>
+        </section>
       </div>
-    </section>
 
-    <section style={s.card}>
-      <div style={s.cardHead}><Wallet size={20}/><div><b>Send money to a linked student</b><p style={s.muted}>Funds go directly into the student's MealVest food wallet after provider verification.</p></div></div>
-      {active.length > 0 ? <form onSubmit={start}>
-        <label style={s.label}>Student</label>
-        <select value={selected?.student_phone || ""} onChange={e => { const phone = e.target.value; setStudentPhone(phone); const choice = active.find(item => item.student_phone === phone); if (choice) { setDailyLimit(Number(choice.daily_limit ?? 1000)); setPaused(Boolean(choice.paused)); setLowBalanceAlert(Boolean(choice.low_balance_alert)); } }} style={s.input}>
-          {active.map(item => <option key={item.id} value={item.student_phone}>{item.student_name}</option>)}
-        </select>
-        <label style={s.label}>Amount (KES)</label>
-        <input required min="100" max="50000" step="1" type="number" value={amount} onChange={e => setAmount(e.target.value)} style={s.input}/>
-        <p style={s.hint}>Minimum KSh 100 · Maximum KSh 50,000. The M-PESA prompt goes to your registered parent phone.</p>
-        <button disabled={busy} style={s.primary}><ArrowUpRight size={17}/>{busy ? "Please wait…" : "Send via M-PESA"}</button>
-      </form> : <p style={s.hint}>No accepted student links yet. Send a link request above and ask the student to approve it in their MealVest account.</p>}
-      {payment && <div style={s.result}><b>Payment request created</b><p>{payment.studentName} · KSh {payment.amount.toLocaleString("en-KE")}</p><small>Reference: {payment.reference}</small><button disabled={busy} onClick={verify} style={s.verify}><CheckCircle2 size={16}/> Verify payment</button></div>}
-      {status && <p role="status" style={s.status}><Clock3 size={16}/>{status}</p>}
-      {error && <p role="alert" style={s.error}><AlertCircle size={16}/>{error}</p>}
-    </section>
+      <section id="parent-wallet-controls" style={s.sectionCard}>
+        <div style={s.sectionHead}><div><h2>Wallet controls</h2><p>Changes are enforced by MealVest before meal reservations.</p></div><ShieldCheck size={22}/></div>
+        {selected ? <>
+          <label style={s.label}>Daily spending limit <strong>KSh {kes(dailyLimit)}</strong></label>
+          <input aria-label="Daily spending limit" type="range" min="0" max="5000" step="100" value={dailyLimit} onChange={e => setDailyLimit(Number(e.target.value))} style={s.range}/>
+          <div style={s.controlRow}><span>Low balance alerts</span><input aria-label="Low balance alerts" type="checkbox" checked={lowBalanceAlert} onChange={e => setLowBalanceAlert(e.target.checked)}/></div>
+          <div style={s.controlRow}><span>Pause wallet spending</span><input aria-label="Pause wallet spending" type="checkbox" checked={paused} onChange={e => setPaused(e.target.checked)}/></div>
+          <button disabled={controlsBusy} style={s.secondary} onClick={saveControls}>{controlsBusy ? "Saving…" : "Save wallet controls"}</button>
+        </> : <p style={s.hint}>Accept a student link before setting wallet controls.</p>}
+      </section>
 
-    {selected && <section style={s.card}>
-      <div style={s.cardHead}><ShieldCheck size={20}/><div><b>Wallet controls · {selected.student_name}</b><p style={s.muted}>These controls are checked by the server before every meal reservation.</p></div></div>
-      <label style={s.label}>Daily spending limit · KSh {dailyLimit.toLocaleString("en-KE")}</label>
-      <input aria-label="Daily spending limit" type="range" min="0" max="5000" step="100" value={dailyLimit} onChange={e => setDailyLimit(Number(e.target.value))} style={{width:"100%"}}/>
-      <div style={s.controlRow}><span>Low balance alerts</span><input aria-label="Low balance alerts" type="checkbox" checked={lowBalanceAlert} onChange={e => setLowBalanceAlert(e.target.checked)}/></div>
-      <div style={s.controlRow}><span>Pause wallet spending</span><input aria-label="Pause wallet spending" type="checkbox" checked={paused} onChange={e => setPaused(e.target.checked)}/></div>
-      <button disabled={controlsBusy} style={s.secondary} onClick={saveControls}>{controlsBusy ? "Saving…" : "Save wallet controls"}</button>
-      {controlsNotice && <p role="status" style={s.status}>{controlsNotice}</p>}
-    </section>}
-    <p style={s.disclaimer}>Only approve an M-PESA prompt you initiated. MealVest credits a student only after Cyzora confirms the payment with the provider.</p>
+      <section style={s.sectionCard}>
+        <div style={s.sectionHead}><div><h2>Students</h2><p>Linked accounts and approval requests.</p></div><button type="button" style={s.addButton} onClick={() => setShowLink(v => !v)}><Plus size={16}/> Link student</button></div>
+        {showLink && <form onSubmit={requestLink} style={s.linkForm}>
+          <label style={s.label}>Student's registered MealVest phone number</label>
+          <input required value={studentPhone} onChange={e => setStudentPhone(e.target.value)} placeholder="07xx xxx xxx" type="tel" style={s.input}/>
+          <label style={s.label}>Your relationship</label>
+          <select value={relationship} onChange={e => setRelationship(e.target.value)} style={s.input}><option>Parent</option><option>Mother</option><option>Father</option><option>Guardian</option><option>Other</option></select>
+          <button disabled={linkBusy || !studentPhone.trim()} style={s.secondary}>{linkBusy ? "Sending…" : "Send link request"}</button>
+        </form>}
+        {loading ? <p style={s.hint}>Loading family links…</p> : relationships.length === 0 ? <p style={s.hint}>No students linked yet. Send a link request and ask the student to approve it.</p> :
+          relationships.map(item => <div key={item.id} style={s.linkRow}>
+            <div style={s.linkIdentity}><div style={s.smallAvatar}><Users size={17}/></div><div><b>{item.student_name}</b><small>{item.institution || "MealVest student"} · {item.relationship_label}</small></div></div>
+            <div style={s.linkActions}><span style={{...s.pill,color:item.status==="active"?"#ff9b3d":"#ffc17d"}}>{item.status}</span>{item.status==="active" && <button type="button" onClick={() => void revokeLink(item.id)} style={s.unlink}>Disconnect</button>}<ChevronRight size={16}/></div>
+          </div>)}
+      </section>
+
+      {(status || error || controlsNotice) && <div aria-live="polite" style={error ? s.error : s.status}>{error ? <AlertCircle size={17}/> : <Clock3 size={17}/>}<span>{error || status || controlsNotice}</span></div>}
+      <p style={s.disclaimer}>Only approve an M-PESA prompt you initiated. MealVest credits a student's wallet only after Cyzora confirms the payment with the provider.</p>
+    </main>
   </div>;
 }
 
 const s: Record<string, React.CSSProperties> = {
-  page:{minHeight:"100%",padding:"28px 18px 60px",maxWidth:760,margin:"0 auto",color:"#f6fff8"},
-  header:{display:"flex",justifyContent:"space-between",alignItems:"flex-start",gap:16,marginBottom:24},
-  eyebrow:{fontSize:11,letterSpacing:1.5,color:"#a6cf42",fontWeight:700},
-  h1:{margin:"8px 0 4px",fontSize:28}, muted:{margin:"4px 0 0",color:"#a6b8aa",fontSize:13},
-  logout:{border:"1px solid #36513e",background:"transparent",color:"#dce9df",padding:"9px 14px",borderRadius:10},
-  card:{background:"rgba(255,255,255,.045)",border:"1px solid rgba(166,207,66,.2)",borderRadius:20,padding:22,marginBottom:18,boxShadow:"0 16px 40px rgba(0,0,0,.2)"},
-  cardHead:{display:"flex",gap:12,alignItems:"center",marginBottom:16},
-  label:{display:"block",fontSize:13,fontWeight:650,margin:"16px 0 7px"},
-  input:{boxSizing:"border-box",width:"100%",height:48,padding:"0 14px",borderRadius:11,border:"1px solid #3a5741",background:"#0b1b10",color:"#fff",fontSize:16},
-  hint:{fontSize:12,color:"#9db4a1",lineHeight:1.5},
-  primary:{marginTop:14,width:"100%",height:48,border:0,borderRadius:12,background:"#c6f135",color:"#12200c",fontWeight:800,display:"flex",alignItems:"center",justifyContent:"center",gap:8},
-  secondary:{marginTop:14,width:"100%",height:46,border:"1px solid #536c44",borderRadius:12,background:"rgba(198,241,53,.12)",color:"#dfff9a",fontWeight:750},
-  result:{marginTop:20,padding:16,borderRadius:12,background:"rgba(198,241,53,.08)",border:"1px solid rgba(198,241,53,.2)"},
-  verify:{display:"flex",alignItems:"center",gap:8,marginTop:12,padding:"10px 14px",border:0,borderRadius:9,background:"#c6f135",color:"#12200c",fontWeight:700},
-  status:{display:"flex",gap:8,alignItems:"flex-start",color:"#c6f135",fontSize:13,lineHeight:1.5},
-  error:{display:"flex",gap:8,color:"#ff9d8b",fontSize:13}, disclaimer:{fontSize:12,lineHeight:1.5,color:"#8da394",marginTop:18},
-  links:{marginTop:20,display:"grid",gap:10}, linkRow:{display:"flex",justifyContent:"space-between",alignItems:"center",gap:12,padding:"12px 0",borderTop:"1px solid rgba(255,255,255,.08)"},
-  pill:{fontSize:11,textTransform:"capitalize",fontWeight:800}, unlink:{border:"1px solid #694c43",borderRadius:8,padding:"6px 9px",background:"transparent",color:"#ffc2b3",fontSize:11}, controlRow:{display:"flex",justifyContent:"space-between",alignItems:"center",padding:"12px 0",borderBottom:"1px solid rgba(255,255,255,.08)"},
+  page:{minHeight:"100%",padding:"16px 16px 52px",maxWidth:820,margin:"0 auto",color:"#fcf4ea",background:"radial-gradient(ellipse at 88% 15%,rgba(229,72,46,.16),transparent 42%),linear-gradient(145deg,#1d1511,#2c1610 70%,#1d1511)",fontFamily:"Poppins,system-ui,sans-serif"},
+  header:{display:"flex",justifyContent:"space-between",alignItems:"center",gap:12,marginBottom:28},
+  brand:{display:"flex",alignItems:"center",gap:10,fontSize:18,fontWeight:850,letterSpacing:1.6},
+  intro:{display:"flex",alignItems:"center",justifyContent:"space-between",gap:16,marginBottom:22},
+  eyebrow:{fontSize:11,letterSpacing:2.6,color:"#ff8a3d",fontWeight:800},
+  h1:{margin:"5px 0 3px",fontSize:"clamp(32px,7vw,48px)",lineHeight:1.05,fontWeight:850,letterSpacing:-1.2},
+  muted:{margin:"5px 0 0",color:"#c4a995",fontSize:13,lineHeight:1.5},
+  introMark:{width:48,height:48,borderRadius:16,display:"grid",placeItems:"center",color:"#ff9a48",background:"rgba(255,138,61,.12)",border:"1px solid rgba(255,138,61,.28)"},
+  logout:{border:"1px solid rgba(255,138,61,.32)",background:"rgba(255,255,255,.03)",color:"#ffe1c7",padding:"9px 13px",borderRadius:999,fontWeight:650},
+  walletCard:{overflow:"hidden",border:"1px solid rgba(255,174,116,.42)",borderRadius:24,background:"linear-gradient(145deg,rgba(75,35,20,.92),rgba(37,23,17,.94))",boxShadow:"0 18px 50px rgba(0,0,0,.28),inset 0 1px rgba(255,225,199,.12)",marginBottom:18},
+  studentHead:{display:"flex",alignItems:"center",gap:14,padding:"20px 20px 17px",borderBottom:"1px solid rgba(255,138,61,.2)"},
+  avatar:{width:58,height:58,flexShrink:0,borderRadius:"50%",display:"grid",placeItems:"center",color:"#ffe1c7",background:"linear-gradient(145deg,#9c431e,#3b2117)",border:"2px solid #ff8a3d",boxShadow:"0 0 0 4px rgba(255,138,61,.12)"},
+  studentName:{fontSize:23,fontWeight:800,whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"},
+  studentMeta:{fontSize:13,color:"#c4a995",marginTop:2},
+  linked:{display:"inline-flex",alignItems:"center",gap:4,fontSize:11,fontWeight:750,color:"#ffb16e",marginTop:5},
+  studentSelect:{maxWidth:130,minWidth:90,padding:"8px 6px",borderRadius:10,border:"1px solid rgba(255,138,61,.28)",background:"#2c1b14",color:"#fcf4ea"},
+  walletBody:{padding:"18px 20px 20px"},
+  walletLabel:{display:"flex",alignItems:"center",gap:9,color:"#ffe1c7",fontWeight:700,fontSize:15},
+  eye:{marginLeft:"auto",display:"grid",placeItems:"center",border:0,background:"transparent",color:"#d9b79e",padding:5},
+  balanceLabel:{marginTop:20,color:"#d2b8a5",fontSize:14},
+  balance:{fontSize:"clamp(38px,10vw,58px)",fontWeight:900,lineHeight:1.12,letterSpacing:-1.5,margin:"2px 0 16px",overflowWrap:"anywhere"},
+  walletStats:{display:"flex",flexWrap:"wrap",gap:22,marginBottom:18},
+  walletStatsItem:{display:"flex",alignItems:"center",gap:9},
+  amountInput:{width:"100%",height:44,boxSizing:"border-box",padding:"0 13px",borderRadius:11,border:"1px solid rgba(255,138,61,.24)",background:"rgba(20,13,10,.55)",color:"#fcf4ea",fontSize:16},
+  primary:{marginTop:10,width:"100%",height:56,border:0,borderRadius:999,background:"linear-gradient(100deg,#ff9b22,#f04420)",color:"#fff8ed",fontSize:17,fontWeight:850,display:"flex",alignItems:"center",justifyContent:"space-between",padding:"0 18px",boxShadow:"0 8px 24px rgba(238,76,28,.3)"},
+  hint:{fontSize:12,color:"#c4a995",lineHeight:1.55},
+  result:{marginTop:16,padding:14,borderRadius:14,background:"rgba(255,138,61,.1)",border:"1px solid rgba(255,138,61,.25)"},
+  verify:{display:"flex",alignItems:"center",gap:8,marginTop:10,padding:"10px 13px",border:0,borderRadius:10,background:"#ff8a3d",color:"#27150f",fontWeight:800},
+  actionGrid:{display:"grid",gridTemplateColumns:"repeat(2,minmax(0,1fr))",gap:12,marginBottom:18},
+  miniCard:{minWidth:0,padding:16,borderRadius:19,border:"1px solid rgba(255,174,116,.25)",background:"rgba(55,31,22,.75)",boxShadow:"0 10px 24px rgba(0,0,0,.2)"},
+  miniIcon:{width:38,height:38,borderRadius:13,display:"grid",placeItems:"center",color:"#ff9b3d",background:"rgba(255,138,61,.13)",marginBottom:10},
+  miniLabel:{fontSize:12,color:"#d2b8a5"},
+  miniValue:{display:"block",fontSize:23,margin:"3px 0 10px",overflowWrap:"anywhere"},
+  textAction:{display:"inline-flex",alignItems:"center",gap:7,padding:"7px 12px",borderRadius:999,border:"1px solid rgba(255,138,61,.38)",background:"transparent",color:"#ff9b3d",fontWeight:750},
+  sectionCard:{padding:18,borderRadius:20,border:"1px solid rgba(255,174,116,.23)",background:"rgba(49,29,21,.78)",marginBottom:14},
+  sectionHead:{display:"flex",alignItems:"center",justifyContent:"space-between",gap:12,marginBottom:12},
+  sectionTitle:{fontSize:18,margin:0}, label:{display:"flex",justifyContent:"space-between",gap:12,fontSize:13,fontWeight:700,margin:"14px 0 8px"},
+  range:{width:"100%",accentColor:"#ff8a3d"},
+  controlRow:{display:"flex",justifyContent:"space-between",alignItems:"center",padding:"13px 0",borderBottom:"1px solid rgba(255,225,199,.1)",fontSize:14},
+  secondary:{marginTop:14,width:"100%",height:46,border:0,borderRadius:12,background:"linear-gradient(100deg,#ff9b22,#f04420)",color:"#fff8ed",fontWeight:800},
+  addButton:{display:"inline-flex",alignItems:"center",gap:5,padding:"8px 11px",borderRadius:999,border:"1px solid rgba(255,138,61,.38)",background:"rgba(255,138,61,.08)",color:"#ff9b3d",fontWeight:750,whiteSpace:"nowrap"},
+  linkForm:{padding:"4px 0 14px"},
+  input:{boxSizing:"border-box",width:"100%",height:46,padding:"0 13px",borderRadius:11,border:"1px solid rgba(255,138,61,.25)",background:"#21150f",color:"#fcf4ea",fontSize:16},
+  linkRow:{display:"flex",justifyContent:"space-between",alignItems:"center",gap:10,padding:"13px 0",borderTop:"1px solid rgba(255,225,199,.09)"},
+  linkIdentity:{display:"flex",alignItems:"center",gap:10,minWidth:0},
+  smallAvatar:{width:36,height:36,flexShrink:0,borderRadius:"50%",display:"grid",placeItems:"center",color:"#ff9b3d",background:"rgba(255,138,61,.13)"},
+  linkActions:{display:"flex",alignItems:"center",gap:8,flexShrink:0},
+  pill:{fontSize:11,textTransform:"capitalize",fontWeight:800},
+  unlink:{border:"1px solid rgba(255,138,61,.3)",borderRadius:8,padding:"6px 8px",background:"transparent",color:"#ffb58a",fontSize:11},
+  status:{display:"flex",gap:9,alignItems:"flex-start",padding:12,borderRadius:12,color:"#ffb16e",background:"rgba(255,138,61,.1)",fontSize:13,lineHeight:1.5},
+  error:{display:"flex",gap:9,alignItems:"flex-start",padding:12,borderRadius:12,color:"#ff9b8b",background:"rgba(229,72,46,.12)",fontSize:13,lineHeight:1.5},
+  disclaimer:{fontSize:11,lineHeight:1.6,color:"#a98e7b",marginTop:18},
+  srOnly:{position:"absolute",width:1,height:1,padding:0,margin:-1,overflow:"hidden",clip:"rect(0,0,0,0)",whiteSpace:"nowrap",border:0},
 };
