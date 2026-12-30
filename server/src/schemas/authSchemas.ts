@@ -46,6 +46,11 @@ export const registerStudentSchema = z.object({
  * MVP2 "complete your hotel profile" flow, same pattern as the
  * student profile-completeness screen.
  */
+export const registerParentSchema = z.object({
+  fullName: z.string().trim().min(1, "Full name is required.").max(120),
+  email: emailSchema, phoneNumber: phoneSchema, password: passwordSchema, pin: pinSchema,
+});
+export type RegisterParentInput = z.infer<typeof registerParentSchema>;
 export const registerHotelSchema = z.object({
   // Login credentials — required
   email: emailSchema,
