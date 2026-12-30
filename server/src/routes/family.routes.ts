@@ -7,6 +7,7 @@ import {
   listStudentFamilyRequests,
   respondToFamilyRequest,
   updateFamilyWalletControls,
+  revokeFamilyRelationship,
 } from "../controllers/family.controller";
 
 export const familyRouter = Router();
@@ -14,5 +15,6 @@ familyRouter.use(requireAuth);
 familyRouter.get("/relationships", requireRole("parent"), listParentRelationships);
 familyRouter.post("/relationships", requireRole("parent"), financialActionRateLimiter, createFamilyRelationship);
 familyRouter.put("/relationships/:relationshipId/controls", requireRole("parent"), financialActionRateLimiter, updateFamilyWalletControls);
+familyRouter.patch("/relationships/:relationshipId/revoke", requireRole("parent"), financialActionRateLimiter, revokeFamilyRelationship);
 familyRouter.get("/requests", requireRole("student"), listStudentFamilyRequests);
 familyRouter.patch("/requests/:relationshipId", requireRole("student"), financialActionRateLimiter, respondToFamilyRequest);
