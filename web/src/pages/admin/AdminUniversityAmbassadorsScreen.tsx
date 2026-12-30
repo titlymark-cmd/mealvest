@@ -43,7 +43,7 @@ export default function AdminUniversityAmbassadorsScreen() {
   })), [rankings]);
 
   const inviteMessage = selected
-    ? "Hello " + (contactName.trim() || "there") + "! 👋\\n\\nYou have been invited to become the MealVest University Ambassador for " + selected.name + ".\\n\\nActivate your personal dashboard securely using this link: " + (inviteResult?.inviteUrl || "[create the invitation first]") + "\\n\\nThis personal link expires in 72 hours and can only be used once. You will set your password and PIN during first sign-in.\\n\\nMealVest Team"
+    ? "Hello " + (contactName.trim() || "there") + "! 👋\n\nYou have been invited to become the MealVest University Ambassador for " + selected.name + ".\n\nActivate your personal dashboard securely using this link: " + (inviteResult?.inviteUrl || "[create the invitation first]") + "\n\nThis personal link expires in 72 hours and can only be used once. You will set your password and PIN during first sign-in.\n\nMealVest Team"
     : "";
 
   const createInvite = async () => {
