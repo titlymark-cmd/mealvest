@@ -94,17 +94,26 @@ export default function ParentDashboardScreen() {
 
   const start = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (!selected) { setError("Link a student before sending money."); return; }
+    if (busy) return;
+    if (!selected) { setError("Link a student first, then you can fund their wallet."); return; }
+    const amountKes = Number(amount);
+    if (!Number.isInteger(amountKes) || amountKes < 100 || amountKes > 50000) {
+      setError("Enter an amount between KSh 100 and KSh 50,000.");
+      return;
+    }
     setBusy(true); setError(""); setStatus(""); setPayment(null);
     try {
-      const data = await readBody(await authFetch("/api/payments/family/initialize", {
+      const response = await authFetch("/api/payments/family/initialize", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ studentPhone: selected.student_phone, amount: Number(amount) }),
-      }));
+        body: JSON.stringify({ studentPhone: selected.student_phone, amount: amountKes }),
+      });
+      const data = await readBody(response);
+      if (!data.reference) throw new Error("Cyzora did not return a payment reference. No payment prompt was confirmed.");
       setPayment(data);
-      setStatus("M-PESA prompt sent. Enter your M-PESA PIN on your phone to approve the payment.");
-    } catch (err) { setError(err instanceof Error ? err.message : "Unable to start payment."); }
-    finally { setBusy(false); }
+      setStatus(data.displayText || "M-PESA request submitted. Check the parent's phone and enter the M-PESA PIN to approve.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to start payment. Please try again.");
+    } finally { setBusy(false); }
   };
 
   const verify = async () => {
@@ -231,10 +240,10 @@ export default function ParentDashboardScreen() {
           <form onSubmit={start}>
             <label style={s.srOnly} htmlFor="parent-fund-amount">Amount in Kenyan shillings</label>
             <input id="parent-fund-amount" type="number" required min="100" max="50000" step="1" value={amount} onChange={e => setAmount(e.target.value)} style={s.amountInput} />
-            <button className="mv-parent-primary" disabled={busy || !selected} style={s.primary}><Smartphone size={20}/>{busy ? "Please wait…" : "Send via M-PESA"}<ArrowRight size={21}/></button>
+            <button className="mv-parent-primary" type="submit" disabled={busy || !selected || !amount.trim()} style={{...s.primary,opacity:busy || !selected ? .62 : 1,cursor:busy || !selected ? "not-allowed" : "pointer"}}><Smartphone size={20}/>{busy ? "Sending M-PESA prompt…" : "Send via M-PESA"}<ArrowRight size={21}/></button>
           </form>
           <p style={s.hint}>M-PESA prompt is sent to your registered parent phone. Minimum KSh 100 · Maximum KSh 50,000.</p>
-          {payment && <div style={s.result}><b>Payment request created</b><p>{payment.studentName} · KSh {kes(payment.amount)}</p><small>Reference: {payment.reference}</small><button disabled={busy} onClick={verify} style={s.verify}><CheckCircle2 size={16}/> Verify payment</button></div>}
+          {payment && <div style={s.result}><b>Payment request created</b><p>{payment.studentName} · KSh {kes(payment.amount)}</p><small>Reference: {payment.reference}</small><button type="button" disabled={busy} onClick={verify} style={s.verify}><CheckCircle2 size={16}/> Verify payment</button></div>}
         </div>
       </section>
 
@@ -255,10 +264,11 @@ export default function ParentDashboardScreen() {
         <div className="mv-parent-section-head" style={s.sectionHead}><div><h2>Wallet controls</h2><p>Changes are enforced by MealVest before meal reservations.</p></div><ShieldCheck size={22}/></div>
         {selected ? <>
           {editingLimit && <p style={s.hint}>Adjust the daily limit below, then save to apply it to this student wallet.</p>}<label style={s.label}>Daily spending limit <strong>KSh {kes(dailyLimit)}</strong></label>
-          <input aria-label="Daily spending limit" type="range" min="0" max="5000" step="100" value={dailyLimit} onChange={e => setDailyLimit(Number(e.target.value))} style={s.range}/>
+          <input aria-label="Daily spending limit in Kenyan shillings" type="number" inputMode="numeric" min="0" max="50000" step="50" value={dailyLimit} onChange={e => setDailyLimit(Math.min(50000, Math.max(0, Number(e.target.value) || 0)))} style={s.input}/>
+          <input aria-label="Adjust daily spending limit" type="range" min="0" max="50000" step="50" value={dailyLimit} onChange={e => setDailyLimit(Number(e.target.value))} style={s.range}/>
           <div style={s.controlRow}><span>Low balance alerts</span><input aria-label="Low balance alerts" type="checkbox" checked={lowBalanceAlert} onChange={e => setLowBalanceAlert(e.target.checked)}/></div>
           <div style={s.controlRow}><span>Pause wallet spending</span><input aria-label="Pause wallet spending" type="checkbox" checked={paused} onChange={e => setPaused(e.target.checked)}/></div>
-          <button disabled={controlsBusy} style={s.secondary} onClick={saveControls}>{controlsBusy ? "Saving…" : "Save wallet controls"}</button>
+          <button type="button" disabled={controlsBusy} style={s.secondary} onClick={saveControls}>{controlsBusy ? "Saving…" : "Save wallet controls"}</button>
         </> : <p style={s.hint}>Accept a student link before setting wallet controls.</p>}
       </section>
 
