@@ -2,6 +2,7 @@ import { env } from "../config/env";
 import { ApiError } from "../middleware/errorHandler";
 import { SmsProvider, SendSmsParams, SendSmsResult } from "./smsProvider";
 import { AfricasTalkingSmsProvider, isAfricasTalkingSandbox } from "./africasTalkingSms";
+import { MobileSasaSmsProvider, isMobileSasaConfigured } from "./mobileSasaSms";
 
 /**
  * Selects the configured SMS provider by SMS_PROVIDER. Throws a clear
@@ -13,7 +14,7 @@ import { AfricasTalkingSmsProvider, isAfricasTalkingSandbox } from "./africasTal
 function provider(): SmsProvider {
   const problem = smsConfigProblem();
   if (problem) throw new ApiError(503, "SMS_NOT_CONFIGURED", "SMS is not available right now.");
-  return new AfricasTalkingSmsProvider();
+  return env.smsProvider === "mobilesasa" ? new MobileSasaSmsProvider() : new AfricasTalkingSmsProvider();
 }
 
 /**
@@ -23,7 +24,8 @@ function provider(): SmsProvider {
  * otherwise users would be told a code was sent when nothing arrived.
  */
 export function smsConfigProblem(): string | null {
-  if (env.smsProvider !== "africastalking") return "SMS_PROVIDER is not set to 'africastalking'.";
+  if (env.smsProvider === "mobilesasa") return isMobileSasaConfigured() ? null : "MOBILESASA_API_TOKEN and MOBILESASA_SENDER_ID must be set.";
+  if (env.smsProvider !== "africastalking") return "SMS_PROVIDER must be 'mobilesasa' or 'africastalking'.";
   if (!env.africasTalkingApiKey || !env.africasTalkingUsername) {
     return "AFRICASTALKING_API_KEY and AFRICASTALKING_USERNAME must both be set.";
   }
@@ -42,7 +44,7 @@ export function logSmsConfigOnce(): void {
 }
 
 export function smsEnvironment(): "sandbox" | "live" {
-  return isAfricasTalkingSandbox() ? "sandbox" : "live";
+  return env.smsProvider === "mobilesasa" ? "live" : isAfricasTalkingSandbox() ? "sandbox" : "live";
 }
 
 export async function sendSMS(params: SendSmsParams): Promise<SendSmsResult> {
