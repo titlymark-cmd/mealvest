@@ -45,7 +45,7 @@ export function AdminSidebar() {
 
   if (isMobile) {
     const primary = NAV_ITEMS.filter((item) => ["/admin/home", "/admin/hotels", "/admin/students", "/admin/orders"].includes(item.to));
-    const more = NAV_ITEMS.filter((item) => !primary.includes(item));
+    const more = NAV_ITEMS.filter((item) => !primary.includes(item) && item.to !== "/admin/universities");
     const moreActive = more.some((item) => pathname.startsWith(item.to));
     return (
       <>
@@ -74,6 +74,7 @@ export function AdminSidebar() {
               </Link>
             </li>
           ))}
+          <li><Link to="/admin/universities" onClick={() => setMoreOpen(false)}><GraduationCap size={20} aria-hidden="true" /> University Ambassadors</Link></li>
           <li><button type="button" className="hd-more-out" onClick={() => logout()}><LogOut size={20} aria-hidden="true" /> Log out</button></li>
         </ul>
       </Modal>
