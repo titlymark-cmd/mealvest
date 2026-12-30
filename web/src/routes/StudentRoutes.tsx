@@ -22,7 +22,8 @@ import { getActiveBudget } from "../services/budgetApi";
 import { COLORS } from "../styles/theme";
 import { Spinner } from "../components/Spinner";
 import { VerifyEmailScreen } from "../pages/VerifyEmailScreen";
-import { VerificationBanner } from "../components/account/VerificationBanner";\nimport { AmbassadorRoutes } from "./AmbassadorRoutes";
+import { VerificationBanner } from "../components/account/VerificationBanner";
+import { StudentAccountInfoPrompt } from "../components/account/StudentAccountInfoPrompt";\nimport { AmbassadorRoutes } from "./AmbassadorRoutes";
 
 /**
  * Persistent student shell: sticky top bar (desktop nav + bell + account),
@@ -43,6 +44,7 @@ function StudentDashboardShell({ children }: { children: React.ReactNode }) {
         <StudentTopBar />
         <ComingSoonBadge />
         <VerificationBanner skin="student" to="/student/profile" />
+        <StudentAccountInfoPrompt />
         <main key={pathname} className="mv-page mv-has-bottomnav mv-shell-main">
           {children}
         </main>
