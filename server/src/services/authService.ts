@@ -147,6 +147,21 @@ export async function registerStudent(input: RegisterStudentInput): Promise<Auth
       [userId, input.fullName, input.institution ?? null, input.admissionNumber ?? null]
     );
 
+    // Match parent invitations only after the student account exists.
+    // The resulting family relationship remains pending until the student accepts it.
+    await client.query(
+      `INSERT INTO family_relationships (parent_user_id, student_user_id, relationship_label, status)
+       SELECT parent_user_id, $1, relationship_label, 'pending'
+         FROM family_invites
+        WHERE student_phone = $2 AND status = 'pending'
+       ON CONFLICT (parent_user_id, student_user_id) DO NOTHING`,
+      [userId, normalizedPhone]
+    );
+    await client.query(
+      "UPDATE family_invites SET status = 'linked', updated_at = now() WHERE student_phone = $1 AND status = 'pending'",
+      [normalizedPhone]
+    );
+
     await client.query("COMMIT");
     notificationEvents.welcomeStudent(userId, input.fullName);
     return issueTokens(userId, "student", input.fullName, input.email);
