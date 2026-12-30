@@ -6,7 +6,7 @@ export const ambassadorRouter = Router();
 
 // All ambassador command centre endpoints require authentication and authorized roles
 ambassadorRouter.use(requireAuth);
-ambassadorRouter.use(requireRole("mealvest_admin", "university_ambassador", "team_member"));
+ambassadorRouter.use(requireRole("mealvest_admin", "university_ambassador", "team_member", "student"));
 
 // University Scope & Selector
 ambassadorRouter.get("/me", ambassadorCtrl.getMe);
@@ -59,6 +59,6 @@ ambassadorRouter.post("/announcements", ambassadorCtrl.createAnnouncement);
 ambassadorRouter.get("/admin/comparison", ambassadorCtrl.getAdminComparison);
 
  
-// Central administrator account provisioning (never available to campus ambassadors).
+ambassadorRouter.post("/admin/assign-existing-student", requireRole("mealvest_admin"), ambassadorCtrl.assignExistingStudentAmbassador);\n\n// Central administrator account provisioning (never available to campus ambassadors).
 ambassadorRouter.post("/admin/invitations", requireRole("mealvest_admin"), ambassadorCtrl.createAdminAmbassadorInvite);
 ambassadorRouter.post("/admin/invitations/:userId/resend", requireRole("mealvest_admin"), ambassadorCtrl.resendAdminAmbassadorInvite);
