@@ -1932,7 +1932,7 @@ export async function getCentralAdminComparison() {
               LIMIT 1) AS ambassador_name
        FROM universities u
       WHERE u.is_active = true
-      ORDER BY u.name`
+      ORDER BY total_orders DESC, u.name`
   );
 
   const rankings = unisRes.rows.map((row, index) => {
@@ -1972,7 +1972,12 @@ export async function getCentralAdminComparison() {
     };
   });
 
+  const unassignedStudentsRes = await pool.query<{ count: string }>(
+    "SELECT COUNT(*) AS count FROM students WHERE university_id IS NULL"
+  );
+
   return {
+    unassignedStudentAccounts: Number(unassignedStudentsRes.rows[0]?.count || 0),
     totalUniversities: rankings.filter((r) => r.metrics.activeHotels > 0 || r.metrics.totalOrders > 0).length,
     directoryUniversities: rankings.length,
     rankings,
