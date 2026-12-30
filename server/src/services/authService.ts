@@ -26,7 +26,7 @@ import {
 } from "../models/userModel";
 import { GoogleProfile } from "../lib/googleAuth";
 import { Role } from "../types/roles";
-import { RegisterStudentInput, RegisterHotelInput, LoginInput } from "../schemas/authSchemas";
+import { RegisterStudentInput, RegisterHotelInput, RegisterParentInput, LoginInput } from "../schemas/authSchemas";
 import { revokeAllRefreshTokensForUser } from "../models/refreshTokenModel";
 import { sendPasswordResetEmail } from "./emailService";
 import * as notificationEvents from "./notificationEvents";
@@ -101,6 +101,24 @@ async function consumeForRotation(refreshToken: string, reason: "rotated" | "pin
  * failed) is exactly the kind of half-created account transactions
  * exist to prevent.
  */
+export async function registerParent(input: RegisterParentInput): Promise<AuthResult> {
+  const phone = normalizeKenyanPhone(input.phoneNumber);
+  if (!phone) throw new ApiError(400, "INVALID_PHONE_NUMBER", "Enter a valid Kenyan phone number.");
+  await assertNoDuplicateAccount(input.email, phone);
+  const passwordHash = await hashPassword(input.password);
+  const pinHash = await hashPassword(input.pin);
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const created = await client.query(`INSERT INTO users (email, phone_number, password_hash, pin_hash, role, auth_provider, email_verified, account_status) VALUES ($1, $2, $3, $4, 'parent', 'password', false, 'active') RETURNING id`, [input.email.toLowerCase(), phone, passwordHash, pinHash]);
+    const userId = created.rows[0].id as string;
+    await client.query("INSERT INTO family_parents (user_id, full_name) VALUES ($1, $2)", [userId, input.fullName]);
+    await client.query("COMMIT");
+    return issueTokens(userId, "parent", input.fullName, input.email);
+  } catch (err) { await client.query("ROLLBACK"); throw mapDbError(err); }
+  finally { client.release(); }
+}
+
 export async function registerStudent(input: RegisterStudentInput): Promise<AuthResult> {
   const normalizedPhone = normalizeKenyanPhone(input.phoneNumber);
   if (!normalizedPhone) {
