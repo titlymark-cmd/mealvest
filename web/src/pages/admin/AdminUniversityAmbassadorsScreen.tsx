@@ -43,8 +43,30 @@ export default function AdminUniversityAmbassadorsScreen() {
   })), [rankings]);
 
   const inviteMessage = selected
-    ? "Hello " + (contactName.trim() || "there") + "! 👋\n\nYou are invited to become the MealVest University Ambassador for " + selected.name + ". Help students on your campus discover easier meal planning, hotel subscriptions and smarter student spending.\n\nIf you are interested, reply to this message. Our team will verify your details and send you a secure, personal dashboard activation link.\n\nMealVest Team"
+    ? "Hello " + (contactName.trim() || "there") + "! 👋\\n\\nYou have been invited to become the MealVest University Ambassador for " + selected.name + ".\\n\\nActivate your personal dashboard securely using this link: " + (inviteResult?.inviteUrl || "[create the invitation first]") + "\\n\\nThis personal link expires in 72 hours and can only be used once. You will set your password and PIN during first sign-in.\\n\\nMealVest Team"
     : "";
+
+  const createInvite = async () => {
+    if (!selected || creatingInvite) return;
+    setCreatingInvite(true);
+    setInviteError("");
+    setInviteResult(null);
+    try {
+      const result = await createAdminAmbassadorInvite(authFetch, {
+        universityId: selected.id,
+        fullName: contactName,
+        email: contactEmail,
+        phoneNumber: contactPhone,
+      });
+      setInviteResult(result);
+      if (!result.emailSent) setInviteError(result.emailError || "The account was created, but email delivery failed. Share the activation link manually.");
+      await refresh();
+    } catch (err) {
+      setInviteError(err instanceof Error ? err.message : "Could not create the ambassador invitation.");
+    } finally {
+      setCreatingInvite(false);
+    }
+  };
 
   const normalisePhone = (value: string) => {
     let digits = value.replace(/\D/g, "");
@@ -137,7 +159,7 @@ export default function AdminUniversityAmbassadorsScreen() {
       </>}
 
       <section className="uac-card"><div className="uac-head"><h2>University Directory</h2><span className="uac-pill">{directory.length} listed</span></div><p className="uac-note">Invite a campus representative. Unpartnered universities are listed here but are not counted as partners.</p>
-        <div className="uac-list">{directory.map((item,index)=>{const isPartner=partnered.some(r=>r.universityId===item.id);return <div className="uac-row" key={item.id}><span className={"uac-rank "+(isPartner?"first":"")}>{index+1}</span><div><div className="uac-name">{item.name}</div><div className="uac-meta">{[item.town,item.county].filter(Boolean).join(", ") || "Not yet partnered"}</div></div><div className="uac-actions"><button className="uac-action" type="button" onClick={()=>{setSelected(item);setContactName("");setContactPhone("");setContactEmail("");setInviteResult(null);setInviteError("");}}><Eye size={12}/> View</button><button className="uac-action primary" type="button" onClick={()=>setSelected(item)}><Send size={12}/> Invite</button></div></div>;})}</div>
+        <div className="uac-list">{directory.map((item,index)=>{const isPartner=partnered.some(r=>r.universityId===item.id);return <div className="uac-row" key={item.id}><span className={"uac-rank "+(isPartner?"first":"")}>{index+1}</span><div><div className="uac-name">{item.name}</div><div className="uac-meta">{[item.town,item.county].filter(Boolean).join(", ") || "Not yet partnered"}</div></div><div className="uac-actions"><button className="uac-action" type="button" onClick={()=>{setSelected(item);setContactName("");setContactPhone("");setContactEmail("");setInviteResult(null);setInviteError("");}}><Eye size={12}/> View</button><button className="uac-action primary" type="button" onClick={()=>{setSelected(item);setContactName("");setContactPhone("");setContactEmail("");setInviteResult(null);setInviteError("");}}><Send size={12}/> Invite</button></div></div>;})}</div>
       </section>
 
       {selected && <div className="uac-backdrop" role="presentation" onClick={()=>setSelected(null)}><section className="uac-modal" role="dialog" aria-modal="true" aria-label="Invite university ambassador" onClick={e=>e.stopPropagation()}>
