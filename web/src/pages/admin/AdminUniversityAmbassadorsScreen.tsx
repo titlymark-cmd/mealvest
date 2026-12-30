@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { Activity, Bell, Building2, GraduationCap, RefreshCw, ShoppingBag, Users, X, Eye, Send, ChevronRight } from "lucide-react";
+import { Activity, Bell, GraduationCap, RefreshCw, ShoppingBag, Users, X, Eye, Send } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { fetchUniversities, UniversityItem } from "../../services/ambassadorApi";
 import { Spinner } from "../../components/Spinner";
@@ -36,8 +36,6 @@ const DIRECTORY = [
   "Kaimosi Friends University",
   "Co-operative University of Kenya",
 ];
-
-const money = (value: number) => `KSh ${value.toLocaleString()}`;
 
 export default function AdminUniversityAmbassadorsScreen() {
   const { authFetch } = useAuth();
