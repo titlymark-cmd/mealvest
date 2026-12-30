@@ -38,13 +38,6 @@ export default function ParentDashboardScreen() {
   const active = relationships.filter((item) => item.status === "active");
   const selected = active.find((item) => item.student_phone === studentPhone) || active[0] || null;
 
-  useEffect(() => {
-    if (!selected) return;
-    setDailyLimit(Number(selected.daily_limit ?? 1000));
-    setPaused(Boolean(selected.paused));
-    setLowBalanceAlert(Boolean(selected.low_balance_alert));
-  }, [selected?.id]);
-
   const loadRelationships = useCallback(async () => {
     try {
       const data = await readBody(await authFetch("/api/family/relationships"));
@@ -151,7 +144,7 @@ export default function ParentDashboardScreen() {
       <div style={s.cardHead}><Wallet size={20}/><div><b>Send money to a linked student</b><p style={s.muted}>Funds go directly into the student's MealVest food wallet after provider verification.</p></div></div>
       {active.length > 0 ? <form onSubmit={start}>
         <label style={s.label}>Student</label>
-        <select value={selected?.student_phone || ""} onChange={e => setStudentPhone(e.target.value)} style={s.input}>
+        <select value={selected?.student_phone || ""} onChange={e => { const phone = e.target.value; setStudentPhone(phone); const choice = active.find(item => item.student_phone === phone); if (choice) { setDailyLimit(Number(choice.daily_limit ?? 1000)); setPaused(Boolean(choice.paused)); setLowBalanceAlert(Boolean(choice.low_balance_alert)); } }} style={s.input}>
           {active.map(item => <option key={item.id} value={item.student_phone}>{item.student_name}</option>)}
         </select>
         <label style={s.label}>Amount (KES)</label>
