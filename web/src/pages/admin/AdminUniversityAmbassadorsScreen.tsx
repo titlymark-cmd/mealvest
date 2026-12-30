@@ -1,5 +1,5 @@
-import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { Award, Building2, GraduationCap, RefreshCw, TrendingUp, Users, UserCheck, MapPin } from "lucide-react";
+import React, { useCallback, useEffect, useState } from "react";
+import { Award, GraduationCap, RefreshCw, Users, MapPin } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { fetchAdminUniversityComparison, AdminComparisonData, AdminUniversityRanking } from "../../services/ambassadorApi";
 import { Spinner } from "../../components/Spinner";
@@ -66,7 +66,7 @@ export default function AdminUniversityAmbassadorsScreen() {
   const unassigned = Math.max(0, rankings.length - assigned);
   const totalStudents = rankings.reduce((sum, row) => sum + row.metrics.registeredStudents, 0);
   const top = rankings[0];
-  const studentShares = useMemo(() => rankings.map(row => row.metrics.registeredStudents), [rankings]);
+  const studentShares = rankings.map(row => row.metrics.registeredStudents);
 
   if (loading && !data) return <div className="ua-loading"><Spinner size="large" color="#D85B0B"/><span>Loading university performance…</span></div>;
 
