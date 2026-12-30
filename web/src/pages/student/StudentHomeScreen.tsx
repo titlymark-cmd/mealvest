@@ -119,7 +119,7 @@ export default function StudentHomeScreen() {
               <Phone size={18} aria-hidden />
             </a>
           )}
-        </div>}
+        </div>
       </div>
 
       {loading && (
