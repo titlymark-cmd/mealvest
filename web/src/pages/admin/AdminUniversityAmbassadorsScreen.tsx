@@ -205,7 +205,7 @@ export default function AdminUniversityAmbassadorsScreen() {
         <svg className="uac-graph" viewBox="0 0 640 190" role="img" aria-label="Orders recorded per university">
           {[25,65,105,145].map((y,i)=><g key={y}><line x1="35" y1={y} x2="625" y2={y} stroke="#eee7df" strokeDasharray="3 4"/><text x="26" y={y+3} textAnchor="end" fontSize="9" fill="#9a8b7d">{Math.round(maxOrders*(1-i/3))}</text></g>)}
           <polyline points={pathPoints} fill="none" stroke="#c94e00" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"/>
-          {chartPoints.map(p=><g key={p.label}><circle cx={p.x} cy={145-(p.score/100)*112} r="5" fill="#fff" stroke="#c94e00" strokeWidth="3"/><text x={p.x} y="169" textAnchor="middle" fontSize="10" fill="#8e7a69">{p.label}</text></g>)}
+          {chartPoints.map(p=><g key={p.label}><circle cx={p.x} cy={145-(p.orders/maxOrders)*112} r="5" fill="#fff" stroke="#c94e00" strokeWidth="3"/><text x={p.x} y="169" textAnchor="middle" fontSize="10" fill="#8e7a69">{p.label}</text></g>)}
         </svg>
       </section>
       <div className="uac-two">
