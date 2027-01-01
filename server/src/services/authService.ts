@@ -144,9 +144,14 @@ export async function registerStudent(input: RegisterStudentInput): Promise<Auth
     const userId = userResult.rows[0].id as string;
 
     await client.query(
-      `INSERT INTO students (user_id, full_name, institution, admission_number)
-       VALUES ($1, $2, $3, $4)`,
-      [userId, input.fullName, input.institution ?? null, input.admissionNumber ?? null]
+      `INSERT INTO students (user_id, full_name, institution, admission_number, university_id)
+       VALUES (
+         $1, $2, $3, $4,
+         (SELECT id FROM universities
+           WHERE lower(name) = lower(trim($3)) OR lower(slug) = lower(trim($3))
+           LIMIT 1)
+       )`,
+      [userId, input.fullName, input.institution.trim(), input.admissionNumber ?? null]
     );
 
     // Match parent invitations only after the student account exists.
@@ -511,7 +516,19 @@ export async function loginWithGoogle(profile: GoogleProfile, institution: strin
     if (byGoogleId.role !== "student") {
       throw new ApiError(403, "GOOGLE_LOGIN_NOT_ALLOWED", "Please sign in to this account with your password and PIN.");
     }
-    await pool.query("UPDATE students SET institution = COALESCE(NULLIF(institution, ''), $1) WHERE user_id = $2", [institution.trim(), byGoogleId.id]);
+    await pool.query(
+      `UPDATE students
+          SET institution = COALESCE(NULLIF(trim(institution), ''), $1),
+              university_id = COALESCE(
+                university_id,
+                (SELECT id FROM universities
+                  WHERE lower(name) = lower(trim(COALESCE(NULLIF(students.institution, ''), $1)))
+                     OR lower(slug) = lower(trim(COALESCE(NULLIF(students.institution, ''), $1)))
+                  LIMIT 1)
+              )
+        WHERE user_id = $2`,
+      [institution.trim(), byGoogleId.id]
+    );
     const fullName = await lookupFullName(byGoogleId);
     return issueTokens(byGoogleId.id, byGoogleId.role, fullName, byGoogleId.email);
   }
@@ -542,7 +559,16 @@ export async function loginWithGoogle(profile: GoogleProfile, institution: strin
     );
     const userId = userResult.rows[0].id as string;
 
-    await client.query(`INSERT INTO students (user_id, full_name, institution) VALUES ($1, $2, $3)`, [userId, profile.name, institution.trim()]);
+    await client.query(
+      `INSERT INTO students (user_id, full_name, institution, university_id)
+       VALUES (
+         $1, $2, $3,
+         (SELECT id FROM universities
+           WHERE lower(name) = lower(trim($3)) OR lower(slug) = lower(trim($3))
+           LIMIT 1)
+       )`,
+      [userId, profile.name, institution.trim()]
+    );
 
     await client.query("COMMIT");
     return issueTokens(userId, "student", profile.name, profile.email);
