@@ -17,7 +17,9 @@ export default function AdminUniversityAmbassadorsScreen() {
   const [contactEmail, setContactEmail] = useState("");
   const [creatingInvite, setCreatingInvite] = useState(false);
   const [inviteResult, setInviteResult] = useState<AdminAmbassadorInviteResult | null>(null);
-  const [inviteError, setInviteError] = useState("");\n  const [inviteStatus, setInviteStatus] = useState<"not_sent" | "pending" | "active">("not_sent");\n  const [markingSent, setMarkingSent] = useState(false);
+  const [inviteError, setInviteError] = useState("");
+  const [inviteStatus, setInviteStatus] = useState<"not_sent" | "pending" | "active">("not_sent");
+  const [markingSent, setMarkingSent] = useState(false);
 
   const refresh = useCallback(async () => {
     setLoading(true);
@@ -43,7 +45,15 @@ export default function AdminUniversityAmbassadorsScreen() {
   })), [rankings]);
 
   const inviteMessage = selected
-    ? "Hello " + (contactName.trim() || "there") + "! 👋\n\nYou have been invited to become the MealVest University Ambassador for " + selected.name + ".\n\nActivate your personal dashboard securely using this link: " + (inviteResult?.inviteUrl || "[create the invitation first]") + "\n\nThis personal link expires in 72 hours and can only be used once. You will set your password and PIN during first sign-in.\n\nMealVest Team"
+    ? "Hello " + (contactName.trim() || "there") + "! 👋
+
+You have been invited to become the MealVest University Ambassador for " + selected.name + ".
+
+Activate your personal dashboard securely using this link: " + (inviteResult?.inviteUrl || "[create the invitation first]") + "
+
+This personal link expires in 72 hours and can only be used once. You will set your password and PIN during first sign-in.
+
+MealVest Team"
     : "";
 
   const createInvite = async () => {
@@ -58,7 +68,8 @@ export default function AdminUniversityAmbassadorsScreen() {
         email: contactEmail,
         phoneNumber: contactPhone,
       });
-      setInviteResult(result);\n      setInviteStatus("not_sent");
+      setInviteResult(result);
+      setInviteStatus("not_sent");
       if (!result.emailSent) setInviteError(result.emailError || "The account was created, but email delivery failed. Share the activation link manually.");
       await refresh();
     } catch (err) {
