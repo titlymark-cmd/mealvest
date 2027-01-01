@@ -492,7 +492,7 @@ const DUMMY_HASH = "$2b$12$C6UzMDM.H6dfI/f/IKcEeO7CFwNKSMxxMZslJvzYqfvhLcU8odxYm
  *      immediately — unlike password sign-up, there's no separate
  *      "click the link we emailed you" step needed here.
  */
-export async function loginWithGoogle(profile: GoogleProfile): Promise<AuthResult> {
+export async function loginWithGoogle(profile: GoogleProfile, institution: string): Promise<AuthResult> {
   // Security finding H7: only a mailbox Google itself has verified may
   // ever be associated with a MEALVEST account.
   if (!profile.emailVerified) {
@@ -509,6 +509,7 @@ export async function loginWithGoogle(profile: GoogleProfile): Promise<AuthResul
     if (byGoogleId.role !== "student") {
       throw new ApiError(403, "GOOGLE_LOGIN_NOT_ALLOWED", "Please sign in to this account with your password and PIN.");
     }
+    await pool.query("UPDATE students SET institution = COALESCE(NULLIF(institution, ''), $1) WHERE user_id = $2", [institution.trim(), byGoogleId.id]);
     const fullName = await lookupFullName(byGoogleId);
     return issueTokens(byGoogleId.id, byGoogleId.role, fullName, byGoogleId.email);
   }
@@ -539,7 +540,7 @@ export async function loginWithGoogle(profile: GoogleProfile): Promise<AuthResul
     );
     const userId = userResult.rows[0].id as string;
 
-    await client.query(`INSERT INTO students (user_id, full_name) VALUES ($1, $2)`, [userId, profile.name]);
+    await client.query(`INSERT INTO students (user_id, full_name, institution) VALUES ($1, $2, $3)`, [userId, profile.name, institution.trim()]);
 
     await client.query("COMMIT");
     return issueTokens(userId, "student", profile.name, profile.email);
