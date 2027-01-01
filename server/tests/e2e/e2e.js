@@ -105,11 +105,11 @@ async function webhook(event, { secret, signature, contentType = "application/js
 
   const regA = await api("/api/auth/register/student", {
     method: "POST",
-    body: { fullName: "Student A", email: "e2e-a@example.com", phoneNumber: "0700000001", password: "password123", pin: "1234" },
+    body: { fullName: "Student A", email: "e2e-a@example.com", phoneNumber: "0700000001", institution: "Maseno University", password: "password123", pin: "1234" },
   });
   const regB = await api("/api/auth/register/student", {
     method: "POST",
-    body: { fullName: "Student B", email: "e2e-b@example.com", phoneNumber: "0700000009", password: "password123", pin: "1234" },
+    body: { fullName: "Student B", email: "e2e-b@example.com", phoneNumber: "0700000009", institution: "Maseno University", password: "password123", pin: "1234" },
   });
   check("seed: student registration works (regression)", regA.status === 201 && regA.data.accessToken && regB.status === 201, `A=${regA.status} B=${regB.status}`);
   const tokenA = regA.data.accessToken;
