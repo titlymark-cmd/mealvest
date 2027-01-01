@@ -65,7 +65,7 @@ You have been invited to become the MealVest University Ambassador for ${selecte
 
 Activate your personal dashboard securely using this link: ${inviteResult?.inviteUrl || "[create the invitation first]"}
 
-This personal link expires in 72 hours and can only be used once. You will set your password and PIN during first sign-in.
+This personal link expires in 24 hours and can only be used once. You will set your password and PIN during first sign-in.
 
 MealVest Team`
     : "";
@@ -214,7 +214,7 @@ MealVest Team`
           {inviteResult && <><div className="uac-message"><b>{inviteResult.fullName}</b> · {inviteResult.universityName}<br/>{inviteResult.emailSent ? "Activation email sent." : "Email not sent."}<br/>{inviteResult.inviteUrl ? inviteResult.inviteUrl : "No active link is available. Use resend after resolving email configuration."}<br/><b>Invitation status: {inviteStatus === "active" ? "ACTIVE — activation verified" : inviteStatus === "pending" ? "PENDING — awaiting ambassador activation" : "LINK ISSUED — awaiting your confirmation"}</b></div><button className="uac-send email" style={{width:"100%",marginTop:8}} type="button" onClick={() => void markInviteSent()} disabled={markingSent || !inviteResult.inviteUrl}>{markingSent ? "Saving…" : inviteStatus === "not_sent" ? "Done — I have sent the link" : "Check activation status"}</button></>}
           <div className="uac-send-grid"><button className="uac-send whatsapp" type="button" onClick={openWhatsApp} disabled={!contactPhone.trim() || !inviteResult?.inviteUrl}><MessageCircle size={15}/> WhatsApp</button><button className="uac-send email" type="button" onClick={openEmail} disabled={!contactEmail.trim() || !inviteResult?.inviteUrl}><Mail size={15}/> Gmail</button><button className="uac-send sms" type="button" onClick={openSms} disabled={!contactPhone.trim() || !inviteResult?.inviteUrl}><Smartphone size={15}/> Messages</button></div>
           <div className="uac-message">{inviteMessage}</div>
-          <p className="uac-note">Activation links are single-use and expire after 72 hours. The ambassador sets their own password and PIN; no credentials are sent in messages.</p>
+          <p className="uac-note">Activation links are single-use and expire after 24 hours. The ambassador sets their own password and PIN; no credentials are sent in messages.</p>
         </div>
       </section></div>}
     </div>
