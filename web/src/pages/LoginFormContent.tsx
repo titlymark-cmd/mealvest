@@ -38,7 +38,7 @@ export function LoginFormContent({ onSwitchToRegister }: { onSwitchToRegister: (
         setGoogleLoading(false);
       }
     },
-    [loginWithGoogle]
+    [loginWithGoogle, institution]
   );
   const googleConfigured = isGoogleAuthConfigured();
 
