@@ -36,7 +36,7 @@ import { cloneDefaultMenuForHotel } from "./defaultMenuService";
 interface AuthResult {
   accessToken: string;
   refreshToken: string;
-  user: { id: string; role: Role; fullName: string; email: string };
+  user: { id: string; role: Role; roles: Role[]; fullName: string; email: string };
 }
 
 async function issueTokens(
