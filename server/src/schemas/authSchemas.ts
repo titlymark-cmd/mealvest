@@ -29,7 +29,7 @@ export const registerStudentSchema = z.object({
   phoneNumber: phoneSchema,
   password: passwordSchema,
   pin: pinSchema,
-  institution: z.string().trim().max(160).optional(),
+  institution: z.string().trim().min(2, "University or college name is required.").max(160),
   admissionNumber: z.string().trim().max(60).optional(),
 });
 
