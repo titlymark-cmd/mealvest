@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { ArrowLeft, CalendarDays, Check, CircleAlert, ExternalLink, Info, ShieldCheck, Smartphone, Store, TriangleAlert } from "lucide-react";
+import { ArrowLeft, CalendarDays, Check, CircleAlert, ExternalLink, Info, ShieldCheck, Smartphone, Store, TriangleAlert, UserPlus, Share2 } from "lucide-react";
 import { PrimaryButton } from "../../components/PrimaryButton";
 import { Spinner } from "../../components/Spinner";
 import { TermsCheckbox } from "../../components/student/TermsCheckbox";
@@ -65,6 +65,9 @@ export default function BudgetOnboardingScreen() {
   const [displayText, setDisplayText] = useState<string | null>(null);
   const [config, setConfig] = useState<PaymentConfig | null>(null);
   const [openingCheckout, setOpeningCheckout] = useState(false);
+  const [studentPhone, setStudentPhone] = useState("");
+  const [invitingParent, setInvitingParent] = useState(false);
+  const [inviteNotice, setInviteNotice] = useState("");
   const [paying, setPaying] = useState<{ amount: number; phone: string } | null>(null);
   const submitLock = useRef(false); // synchronous guard: state updates are async, a fast double-tap is not
 
@@ -73,6 +76,33 @@ export default function BudgetOnboardingScreen() {
   // screen never shows a dead button on a Paystack deployment.
   const hostedCheckoutAvailable = Boolean(config?.hostedCheckoutAvailable);
   const providerLabel = config?.provider === "cyzora" ? "Cyzora" : "Paystack";
+
+  useEffect(() => {
+    let cancelled = false;
+    authFetch("/api/student/profile").then(async response => {
+      const data = await response.json();
+      if (response.ok && !cancelled) setStudentPhone(data.profile?.phone_number || "");
+    }).catch(() => {});
+    return () => { cancelled = true; };
+  }, [authFetch]);
+
+  const inviteParentToFund = async () => {
+    if (!studentPhone) { setInviteNotice("Add your mobile number in Profile before inviting a parent."); return; }
+    setInvitingParent(true); setInviteNotice("");
+    const url = new URL("/register/parent", window.location.origin);
+    url.searchParams.set("studentPhone", studentPhone);
+    url.searchParams.set("hotelName", hotelName || "");
+    url.searchParams.set("hotelId", hotelId || "");
+    url.searchParams.set("planAmount", amount);
+    url.searchParams.set("planDays", days);
+    try {
+      const message = "Please join MealVest as my parent and help fund my meal plan. " + url.toString();
+      if (navigator.share) await navigator.share({ title: "Help fund my MealVest plan", text: message, url: url.toString() });
+      else { await navigator.clipboard.writeText(message); setInviteNotice("Parent invitation copied. You can still pay yourself or invite them later."); }
+    } catch (err) {
+      if (err instanceof Error && err.name !== "AbortError") setInviteNotice("Could not share the invitation. Please try again.");
+    } finally { setInvitingParent(false); }
+  };
 
   useEffect(() => {
     let cancelled = false;
@@ -483,6 +513,14 @@ export default function BudgetOnboardingScreen() {
             )}
 
             <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+              <div className="sv-note" style={{display:"flex",alignItems:"center",gap:10}}>
+                <UserPlus size={18} aria-hidden="true" />
+                <span>You can pay yourself now, invite a parent to help fund your meal plan, or skip this and invite them later from Family requests.</span>
+              </div>
+              <PrimaryButton variant="secondary" type="button" disabled={busy || invitingParent} loading={invitingParent} onPress={inviteParentToFund} showArrow={false} icon={<Share2 size={17} aria-hidden="true" />}>
+                Invite parent to fund this plan
+              </PrimaryButton>
+              {inviteNotice && <p className="ob-hint" role="status">{inviteNotice}</p>}
               <PrimaryButton type="submit" disabled={busy} loading={openingCheckout}>
                 Pay with M-Pesa
               </PrimaryButton>
