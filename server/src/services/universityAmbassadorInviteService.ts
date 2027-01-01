@@ -117,12 +117,12 @@ export async function createUniversityAmbassadorInvite(input: CreateAmbassadorIn
         }
         if (!assignment.rows.length) {
           const activeAssignment = await client.query(
-            "SELECT 1 FROM ambassador_assignments WHERE university_id = $1 AND status = 'active' LIMIT 1",
+            "SELECT 1 FROM ambassador_assignments WHERE university_id = $1 AND status IN ('pending', 'active') LIMIT 1",
             [input.universityId]
           );
           if (activeAssignment.rows.length) throw new ApiError(409, "AMBASSADOR_ALREADY_ASSIGNED", "This university already has an active ambassador. Transfer or deactivate the existing assignment first.");
           await client.query(
-            "INSERT INTO ambassador_assignments (ambassador_id, university_id, status) VALUES ($1, $2, 'active')",
+            "INSERT INTO ambassador_assignments (ambassador_id, university_id, status) VALUES ($1, $2, 'pending')",
             [profile.rows[0].id, input.universityId]
           );
         }
