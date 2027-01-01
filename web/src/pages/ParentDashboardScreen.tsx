@@ -352,20 +352,8 @@ export default function ParentDashboardScreen() {
         </section>
       </div>
 
-      <section id="parent-wallet-controls" className="mv-parent-section-card" style={s.sectionCard}>
-        <div className="mv-parent-section-head" style={s.sectionHead}><div><h2>Wallet controls</h2><p>Changes are enforced by MealVest before meal reservations.</p></div><ShieldCheck size={22}/></div>
-        {selected ? <>
-          {!editingLimit ? <div style={s.controlSummary}><span>Current daily spending limit</span><strong>KSh {kes(dailyLimit)}</strong><button type="button" style={s.secondary} onClick={() => setEditingLimit(true)}>Edit daily limit</button></div> : <>
-            <p style={s.hint}>Adjust the daily limit below, then save to apply it to this student wallet.</p>
-            <label style={s.label}>Daily spending limit <strong>KSh {kes(dailyLimit)}</strong></label>
-            <input ref={dailyLimitInputRef} aria-label="Daily spending limit in Kenyan shillings" type="number" inputMode="numeric" min="0" max="50000" step="50" value={dailyLimit} onChange={e => setDailyLimit(Math.min(50000, Math.max(0, Number(e.target.value) || 0)))} style={s.input}/>
-            <input aria-label="Adjust daily spending limit" type="range" min="0" max="50000" step="50" value={dailyLimit} onChange={e => setDailyLimit(Number(e.target.value))} style={s.range}/>
-            <div style={s.controlRow}><span>Low balance alerts</span><input aria-label="Low balance alerts" type="checkbox" checked={lowBalanceAlert} onChange={e => setLowBalanceAlert(e.target.checked)}/></div>
-            <div style={s.controlRow}><span>Pause wallet spending</span><input aria-label="Pause wallet spending" type="checkbox" checked={paused} onChange={e => setPaused(e.target.checked)}/></div>
-            <button type="button" disabled={controlsBusy} style={s.secondary} onClick={saveControls}>{controlsBusy ? "Saving…" : "Save wallet controls"}</button>
-            <button type="button" style={s.cancelEdit} onClick={() => { setEditingLimit(false); setDailyLimit(Number(selected.daily_limit ?? 1000)); }}>Cancel</button>
-          </>}
-        </> : <p style={s.hint}>Accept a student link before setting wallet controls.</p>}
+      <section className="mv-parent-section-card" style={s.sectionCard}>
+        <div className="mv-parent-section-head" style={s.sectionHead}><div><h2>How the daily limit works</h2><p>The amount you set above is a parent-controlled maximum for meal spending each day. It does not change the student's funded plan amount, plan duration or calculated daily allowance. It can be adjusted while a plan is active.</p></div><ShieldCheck size={22}/></div>
       </section>
 
       <section className="mv-parent-section-card" style={s.sectionCard}>
