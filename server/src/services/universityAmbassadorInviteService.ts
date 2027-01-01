@@ -74,32 +74,81 @@ export async function createUniversityAmbassadorInvite(input: CreateAmbassadorIn
     if (!uni.rows[0] || !uni.rows[0].is_active) throw new ApiError(404, "UNIVERSITY_NOT_FOUND", "This university is unavailable.");
     universityName = uni.rows[0].name;
 
-    const existingUser = await client.query("SELECT 1 FROM users WHERE lower(email) = $1 OR phone_number = $2 LIMIT 1", [email, phoneNumber]);
-    if (existingUser.rows.length) throw new ApiError(409, "ACCOUNT_EXISTS", "An account with this email or phone number already exists.");
+    const existingUsers = await client.query<{ id: string; role: string; email: string; phone_number: string }>(
+      "SELECT id, role, email, phone_number FROM users WHERE lower(email) = $1 OR phone_number = $2 FOR UPDATE",
+      [email, phoneNumber]
+    );
+    if (existingUsers.rows.length) {
+      const match = existingUsers.rows[0];
+      const sameAccount = existingUsers.rows.length === 1 &&
+        match.email?.toLowerCase() === email && match.phone_number === phoneNumber;
+      if (!sameAccount || match.role !== "university_ambassador") {
+        throw new ApiError(409, "ACCOUNT_EXISTS", "This email or phone number belongs to an existing MealVest account. Use the original ambassador account details, or use a different email and phone number. Existing parent or student accounts cannot be converted automatically.");
+      }
+      userId = match.id;
+      const profile = await client.query<{ id: string; activated_at: Date | null }>(
+        "SELECT id, activated_at FROM university_ambassadors WHERE user_id = $1 FOR UPDATE",
+        [userId]
+      );
+      if (!profile.rows[0]) {
+        const created = await client.query<{ id: string }>(
+          "INSERT INTO university_ambassadors (user_id, full_name, phone_number, email, activated_at) VALUES ($1, $2, $3, $4, NULL) RETURNING id",
+          [userId, fullName, phoneNumber, email]
+        );
+        const activeAssignment = await client.query(
+          "SELECT 1 FROM ambassador_assignments WHERE university_id = $1 AND status = 'active' LIMIT 1",
+          [input.universityId]
+        );
+        if (activeAssignment.rows.length) throw new ApiError(409, "AMBASSADOR_ALREADY_ASSIGNED", "This university already has an active ambassador. Transfer or deactivate the existing assignment first.");
+        await client.query(
+          "INSERT INTO ambassador_assignments (ambassador_id, university_id, status) VALUES ($1, $2, 'active')",
+          [created.rows[0].id, input.universityId]
+        );
+      } else {
+        const assignment = await client.query<{ university_id: string }>(
+          "SELECT university_id FROM ambassador_assignments WHERE ambassador_id = $1 AND status = 'active' FOR UPDATE",
+          [profile.rows[0].id]
+        );
+        if (assignment.rows.some(row => row.university_id !== input.universityId)) {
+          throw new ApiError(409, "AMBASSADOR_ASSIGNED_ELSEWHERE", "This ambassador account is already assigned to another university.");
+        }
+        if (!assignment.rows.length) {
+          const activeAssignment = await client.query(
+            "SELECT 1 FROM ambassador_assignments WHERE university_id = $1 AND status = 'active' LIMIT 1",
+            [input.universityId]
+          );
+          if (activeAssignment.rows.length) throw new ApiError(409, "AMBASSADOR_ALREADY_ASSIGNED", "This university already has an active ambassador. Transfer or deactivate the existing assignment first.");
+          await client.query(
+            "INSERT INTO ambassador_assignments (ambassador_id, university_id, status) VALUES ($1, $2, 'active')",
+            [profile.rows[0].id, input.universityId]
+          );
+        }
+      }
+    } else {
+      const existingAmbassador = await client.query(
+        `SELECT 1 FROM ambassador_assignments aa
+           JOIN university_ambassadors ua ON ua.id = aa.ambassador_id
+          WHERE aa.university_id = $1 AND aa.status = 'active' LIMIT 1`,
+        [input.universityId]
+      );
+      if (existingAmbassador.rows.length) throw new ApiError(409, "AMBASSADOR_ALREADY_ASSIGNED", "This university already has an active ambassador. Transfer or deactivate the existing assignment first.");
 
-    const existingAmbassador = await client.query(
-      `SELECT 1 FROM ambassador_assignments aa
-         JOIN university_ambassadors ua ON ua.id = aa.ambassador_id
-        WHERE aa.university_id = $1 AND aa.status = 'active' LIMIT 1`,
-      [input.universityId]
-    );
-    if (existingAmbassador.rows.length) throw new ApiError(409, "AMBASSADOR_ALREADY_ASSIGNED", "This university already has an active ambassador. Transfer or deactivate the existing assignment first.");
-
-    const randomPasswordHash = await hashPassword(randomBytes(48).toString("hex"));
-    const user = await client.query<{ id: string }>(
-      `INSERT INTO users (email, phone_number, password_hash, pin_hash, role, auth_provider, email_verified, account_status)
-       VALUES ($1, $2, $3, NULL, 'university_ambassador', 'password', false, 'active') RETURNING id`,
-      [email, phoneNumber, randomPasswordHash]
-    );
-    userId = user.rows[0].id;
-    const profile = await client.query<{ id: string }>(
-      "INSERT INTO university_ambassadors (user_id, full_name, phone_number, email, activated_at) VALUES ($1, $2, $3, $4, NULL) RETURNING id",
-      [userId, fullName, phoneNumber, email]
-    );
-    await client.query(
-      "INSERT INTO ambassador_assignments (ambassador_id, university_id, status) VALUES ($1, $2, 'active')",
-      [profile.rows[0].id, input.universityId]
-    );
+      const randomPasswordHash = await hashPassword(randomBytes(48).toString("hex"));
+      const user = await client.query<{ id: string }>(
+        `INSERT INTO users (email, phone_number, password_hash, pin_hash, role, auth_provider, email_verified, account_status)
+         VALUES ($1, $2, $3, NULL, 'university_ambassador', 'password', false, 'active') RETURNING id`,
+        [email, phoneNumber, randomPasswordHash]
+      );
+      userId = user.rows[0].id;
+      const profile = await client.query<{ id: string }>(
+        "INSERT INTO university_ambassadors (user_id, full_name, phone_number, email, activated_at) VALUES ($1, $2, $3, $4, NULL) RETURNING id",
+        [userId, fullName, phoneNumber, email]
+      );
+      await client.query(
+        "INSERT INTO ambassador_assignments (ambassador_id, university_id, status) VALUES ($1, $2, 'active')",
+        [profile.rows[0].id, input.universityId]
+      );
+    }
     await client.query("COMMIT");
   } catch (err) {
     await client.query("ROLLBACK").catch(() => {});
