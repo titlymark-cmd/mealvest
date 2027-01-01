@@ -105,6 +105,9 @@ export async function createUniversityAmbassadorInvite(input: CreateAmbassadorIn
           [created.rows[0].id, input.universityId]
         );
       } else {
+        if (profile.rows[0].activated_at) {
+          throw new ApiError(409, "INVITE_ALREADY_ACTIVATED", "This ambassador account is already activated. Ask the ambassador to sign in instead of issuing another activation link.");
+        }
         const assignment = await client.query<{ university_id: string }>(
           "SELECT university_id FROM ambassador_assignments WHERE ambassador_id = $1 AND status = 'active' FOR UPDATE",
           [profile.rows[0].id]
