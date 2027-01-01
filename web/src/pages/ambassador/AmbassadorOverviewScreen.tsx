@@ -263,7 +263,6 @@ const styles: Record<string, React.CSSProperties> = {
   ordersIcon: { width: 42, height: 42, borderRadius: "50%", background: "#F08B19", color: "#FFF7E9", display: "grid", placeItems: "center" },
   ordersText: { flex: 1, display: "flex", flexDirection: "column", gap: 2 },
   ordersTextSmall: { fontSize: 10 },
-  ordersText: { flex: 1, display: "flex", flexDirection: "column", gap: 2 },
   hotelsSection: { display: "flex", flexDirection: "column", gap: 10 },
   sectionHeading: { display: "flex", alignItems: "center", justifyContent: "space-between", color: "#FFF2E1" },
   sectionHeadingH2: { fontSize: 18 },
