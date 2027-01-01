@@ -48,7 +48,7 @@ export async function registerStudent(input: {
   phoneNumber: string;
   password: string;
   pin: string;
-  institution?: string;
+  institution: string;
   admissionNumber?: string;
 }): Promise<AuthResult> {
   const res = await fetch(`${API_BASE_URL}/api/auth/register/student`, {
@@ -169,11 +169,11 @@ export async function unlockWithPin(refreshToken: string, pin: string): Promise<
   return res.json();
 }
 
-export async function loginWithGoogle(idToken: string): Promise<AuthResult> {
+export async function loginWithGoogle(idToken: string, institution: string): Promise<AuthResult> {
   const res = await fetch(`${API_BASE_URL}/api/auth/google`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ idToken }),
+    body: JSON.stringify({ idToken, institution }),
   });
   if (!res.ok) return parseErrorOrThrow(res);
   return res.json();
