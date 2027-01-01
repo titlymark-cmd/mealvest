@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { Activity, Bell, GraduationCap, RefreshCw, ShoppingBag, Users, X, Eye, Send, MessageCircle, Mail, Smartphone } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
-import { fetchAdminUniversityComparison, createAdminAmbassadorInvite, AdminComparisonData, UniversityItem, AdminAmbassadorInviteResult } from "../../services/ambassadorApi";
+import { fetchAdminUniversityComparison, createAdminAmbassadorInvite, markAdminAmbassadorInviteSent, AdminComparisonData, UniversityItem, AdminAmbassadorInviteResult } from "../../services/ambassadorApi";
 import { Spinner } from "../../components/Spinner";
 
 const COLORS = ["#c94e00", "#57270d", "#e99a00", "#d9a16d", "#f5d7b9", "#a94c0b"];
@@ -17,7 +17,7 @@ export default function AdminUniversityAmbassadorsScreen() {
   const [contactEmail, setContactEmail] = useState("");
   const [creatingInvite, setCreatingInvite] = useState(false);
   const [inviteResult, setInviteResult] = useState<AdminAmbassadorInviteResult | null>(null);
-  const [inviteError, setInviteError] = useState("");
+  const [inviteError, setInviteError] = useState("");\n  const [inviteStatus, setInviteStatus] = useState<"not_sent" | "pending" | "active">("not_sent");\n  const [markingSent, setMarkingSent] = useState(false);
 
   const refresh = useCallback(async () => {
     setLoading(true);
@@ -58,13 +58,28 @@ export default function AdminUniversityAmbassadorsScreen() {
         email: contactEmail,
         phoneNumber: contactPhone,
       });
-      setInviteResult(result);
+      setInviteResult(result);\n      setInviteStatus("not_sent");
       if (!result.emailSent) setInviteError(result.emailError || "The account was created, but email delivery failed. Share the activation link manually.");
       await refresh();
     } catch (err) {
       setInviteError(err instanceof Error ? err.message : "Could not create the ambassador invitation.");
     } finally {
       setCreatingInvite(false);
+    }
+  };
+
+  const markInviteSent = async () => {
+    if (!inviteResult || markingSent) return;
+    setMarkingSent(true);
+    setInviteError("");
+    try {
+      const result = await markAdminAmbassadorInviteSent(authFetch, inviteResult.userId);
+      setInviteStatus(result.status);
+      await refresh();
+    } catch (err) {
+      setInviteError(err instanceof Error ? err.message : "Could not confirm the invitation was sent.");
+    } finally {
+      setMarkingSent(false);
     }
   };
 
@@ -159,7 +174,7 @@ export default function AdminUniversityAmbassadorsScreen() {
       </>}
 
       <section className="uac-card"><div className="uac-head"><h2>University Directory</h2><span className="uac-pill">{directory.length} listed</span></div><p className="uac-note">Invite a campus representative. Unpartnered universities are listed here but are not counted as partners.</p>
-        <div className="uac-list">{directory.map((item,index)=>{const isPartner=partnered.some(r=>r.universityId===item.id);return <div className="uac-row" key={item.id}><span className={"uac-rank "+(isPartner?"first":"")}>{index+1}</span><div><div className="uac-name">{item.name}</div><div className="uac-meta">{[item.town,item.county].filter(Boolean).join(", ") || "Not yet partnered"}</div></div><div className="uac-actions"><button className="uac-action" type="button" onClick={()=>{setSelected(item);setContactName("");setContactPhone("");setContactEmail("");setInviteResult(null);setInviteError("");}}><Eye size={12}/> View</button><button className="uac-action primary" type="button" onClick={()=>{setSelected(item);setContactName("");setContactPhone("");setContactEmail("");setInviteResult(null);setInviteError("");}}><Send size={12}/> Invite</button></div></div>;})}</div>
+        <div className="uac-list">{directory.map((item,index)=>{const isPartner=partnered.some(r=>r.universityId===item.id);return <div className="uac-row" key={item.id}><span className={"uac-rank "+(isPartner?"first":"")}>{index+1}</span><div><div className="uac-name">{item.name}</div><div className="uac-meta">{[item.town,item.county].filter(Boolean).join(", ") || "Not yet partnered"}</div></div><div className="uac-actions"><button className="uac-action" type="button" onClick={()=>{setSelected(item);setContactName("");setContactPhone("");setContactEmail("");setInviteResult(null);setInviteError("");setInviteStatus("not_sent");}}><Eye size={12}/> View</button><button className="uac-action primary" type="button" onClick={()=>{setSelected(item);setContactName("");setContactPhone("");setContactEmail("");setInviteResult(null);setInviteError("");}}><Send size={12}/> Invite</button></div></div>;})}</div>
       </section>
 
       {selected && <div className="uac-backdrop" role="presentation" onClick={()=>setSelected(null)}><section className="uac-modal" role="dialog" aria-modal="true" aria-label="Invite university ambassador" onClick={e=>e.stopPropagation()}>
@@ -171,7 +186,7 @@ export default function AdminUniversityAmbassadorsScreen() {
           <label className="uac-field">Email address<input type="email" value={contactEmail} onChange={e=>setContactEmail(e.target.value)} placeholder="name@example.com"/></label>
           <button className="uac-send email" style={{width:"100%",marginTop:4}} type="button" onClick={() => void createInvite()} disabled={creatingInvite || !contactName.trim() || !contactPhone.trim() || !contactEmail.trim()}>{creatingInvite ? "Creating secure account…" : "Create account & issue activation link"}</button>
           {inviteError && <div className="uac-error" role="alert">{inviteError}</div>}
-          {inviteResult && <div className="uac-message"><b>{inviteResult.fullName}</b> · {inviteResult.universityName}<br/>{inviteResult.emailSent ? "Activation email sent." : "Email not sent."}<br/>{inviteResult.inviteUrl ? inviteResult.inviteUrl : "No active link is available. Use resend after resolving email configuration."}</div>}
+          {inviteResult && <><div className="uac-message"><b>{inviteResult.fullName}</b> · {inviteResult.universityName}<br/>{inviteResult.emailSent ? "Activation email sent." : "Email not sent."}<br/>{inviteResult.inviteUrl ? inviteResult.inviteUrl : "No active link is available. Use resend after resolving email configuration."}<br/><b>Invitation status: {inviteStatus === "active" ? "ACTIVE — activation verified" : inviteStatus === "pending" ? "PENDING — awaiting ambassador activation" : "LINK ISSUED — awaiting your confirmation"}</b></div><button className="uac-send email" style={{width:"100%",marginTop:8}} type="button" onClick={() => void markInviteSent()} disabled={markingSent || !inviteResult.inviteUrl}>{markingSent ? "Saving…" : inviteStatus === "not_sent" ? "Done — I have sent the link" : "Check activation status"}</button></>}
           <div className="uac-send-grid"><button className="uac-send whatsapp" type="button" onClick={openWhatsApp} disabled={!contactPhone.trim() || !inviteResult?.inviteUrl}><MessageCircle size={15}/> WhatsApp</button><button className="uac-send email" type="button" onClick={openEmail} disabled={!contactEmail.trim() || !inviteResult?.inviteUrl}><Mail size={15}/> Gmail</button><button className="uac-send sms" type="button" onClick={openSms} disabled={!contactPhone.trim() || !inviteResult?.inviteUrl}><Smartphone size={15}/> Messages</button></div>
           <div className="uac-message">{inviteMessage}</div>
           <p className="uac-note">Activation links are single-use and expire after 72 hours. The ambassador sets their own password and PIN; no credentials are sent in messages.</p>
