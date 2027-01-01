@@ -4,7 +4,6 @@ import {
   ArrowUpRight,
   Bell,
   Building2,
-  Copy,
   GraduationCap,
   Plus,
   Share2,
