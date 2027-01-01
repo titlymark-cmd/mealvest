@@ -710,6 +710,12 @@ export async function resetPassword(token: string, newPassword: string): Promise
       "UPDATE university_ambassadors SET activated_at = now() WHERE user_id = $1 AND activated_at IS NULL RETURNING user_id",
       [userId]
     );
+    if ((activatedAmbassador.rowCount ?? 0) > 0) {
+      await client.query(
+        "INSERT INTO user_roles (user_id, role) VALUES ($1, 'university_ambassador') ON CONFLICT (user_id, role) DO NOTHING",
+        [userId]
+      );
+    }
     if ((activatedStaff.rowCount ?? 0) > 0 || (activatedAmbassador.rowCount ?? 0) > 0) {
       firstActivation = true;
       await client.query(
