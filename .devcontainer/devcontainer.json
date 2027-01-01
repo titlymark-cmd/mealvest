@@ -1,0 +1,33 @@
+{
+  "name": "MealVest Development",
+  "image": "mcr.microsoft.com/devcontainers/javascript-node:1-24-bookworm",
+  "forwardPorts": [
+    3000,
+    4000
+  ],
+  "portsAttributes": {
+    "3000": {
+      "label": "MealVest web preview",
+      "onAutoForward": "openBrowser"
+    },
+    "4000": {
+      "label": "MealVest API",
+      "onAutoForward": "notify"
+    }
+  },
+  "postCreateCommand": "npm ci",
+  "postStartCommand": "nohup npm run start --workspace=web > /tmp/mealvest-web.log 2>&1 &",
+  "remoteEnv": {
+    "HOST": "0.0.0.0",
+    "BROWSER": "none",
+    "DANGEROUSLY_DISABLE_HOST_CHECK": "true"
+  },
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "dbaeumer.vscode-eslint",
+        "esbenp.prettier-vscode"
+      ]
+    }
+  }
+}
