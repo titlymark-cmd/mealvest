@@ -7,7 +7,7 @@ import { normalizeKenyanPhone } from "../lib/phone";
 import { issuePasswordSetupToken } from "./authService";
 import { emailConfigProblem, isEmailConfigured, sendUniversityAmbassadorInviteEmail } from "./emailService";
 
-export const AMBASSADOR_INVITE_TTL_HOURS = 72;
+export const AMBASSADOR_INVITE_TTL_HOURS = 24;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export interface CreateAmbassadorInviteInput {
@@ -95,11 +95,11 @@ export async function createUniversityAmbassadorInvite(input: CreateAmbassadorIn
           "INSERT INTO university_ambassadors (user_id, full_name, phone_number, email, activated_at) VALUES ($1, $2, $3, $4, NULL) RETURNING id",
           [userId, fullName, phoneNumber, email]
         );
-        const activeAssignment = await client.query(
-          "SELECT 1 FROM ambassador_assignments WHERE university_id = $1 AND status IN ('pending', 'active') LIMIT 1",
+        const assignmentCount = await client.query<{ count: string }>(
+          "SELECT COUNT(*)::text AS count FROM ambassador_assignments WHERE university_id = $1 AND status IN ('pending', 'active')",
           [input.universityId]
         );
-        if (activeAssignment.rows.length) throw new ApiError(409, "AMBASSADOR_ALREADY_ASSIGNED", "This university already has an active ambassador. Transfer or deactivate the existing assignment first.");
+        if (Number(assignmentCount.rows[0]?.count || 0) >= 2) throw new ApiError(409, "AMBASSADOR_LIMIT_REACHED", "This university already has two pending or active ambassadors.");
         await client.query(
           "INSERT INTO ambassador_assignments (ambassador_id, university_id, status) VALUES ($1, $2, 'pending')",
           [created.rows[0].id, input.universityId]
@@ -128,13 +128,11 @@ export async function createUniversityAmbassadorInvite(input: CreateAmbassadorIn
         }
       }
     } else {
-      const existingAmbassador = await client.query(
-        `SELECT 1 FROM ambassador_assignments aa
-           JOIN university_ambassadors ua ON ua.id = aa.ambassador_id
-          WHERE aa.university_id = $1 AND aa.status IN ('pending', 'active') LIMIT 1`,
+      const assignmentCount = await client.query<{ count: string }>(
+        "SELECT COUNT(*)::text AS count FROM ambassador_assignments WHERE university_id = $1 AND status IN ('pending', 'active')",
         [input.universityId]
       );
-      if (existingAmbassador.rows.length) throw new ApiError(409, "AMBASSADOR_ALREADY_ASSIGNED", "This university already has an active ambassador. Transfer or deactivate the existing assignment first.");
+      if (Number(assignmentCount.rows[0]?.count || 0) >= 2) throw new ApiError(409, "AMBASSADOR_LIMIT_REACHED", "This university already has two pending or active ambassadors.");
 
       const randomPasswordHash = await hashPassword(randomBytes(48).toString("hex"));
       const user = await client.query<{ id: string }>(
