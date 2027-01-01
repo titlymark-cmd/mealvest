@@ -31,6 +31,20 @@ export default function AdminUniversityAmbassadorsScreen() {
 
   useEffect(() => { void refresh(); }, [refresh]);
 
+  // Keep the pending badge current while the admin invitation dialog remains open.
+  useEffect(() => {
+    if (!inviteResult?.userId || inviteStatus !== "pending") return;
+    const timer = window.setInterval(async () => {
+      try {
+        const result = await markAdminAmbassadorInviteSent(authFetch, inviteResult.userId);
+        if (result.status === "active") setInviteStatus("active");
+      } catch {
+        // A temporary network failure must not change the saved pending state.
+      }
+    }, 15000);
+    return () => window.clearInterval(timer);
+  }, [authFetch, inviteResult?.userId, inviteStatus]);
+
   const rankings = useMemo(() => comparison?.rankings ?? [], [comparison]);
   const partnered = rankings.filter(r => r.metrics.activeHotels > 0 || r.metrics.totalOrders > 0);
   const assigned = partnered.filter(r => r.ambassadorName && r.ambassadorName !== "Unassigned").length;
