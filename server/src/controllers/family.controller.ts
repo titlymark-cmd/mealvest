@@ -31,7 +31,7 @@ export async function initializeFamilyFunding(req: AuthedRequest, res: Response,
     if (!payerPhone) throw new ApiError(400, "PARENT_PHONE_REQUIRED", "Add a valid phone number to your parent account before funding.");
     const reference = generatePaymentReference();
     if (parsed.data.hotelId) {
-      const hotel = await pool.query("SELECT id FROM hotels WHERE id = $1 AND status = 'approved' LIMIT 1", [parsed.data.hotelId]);
+      const hotel = await pool.query("SELECT id FROM hotels WHERE id = $1 AND status = 'active' AND application_status = 'approved' LIMIT 1", [parsed.data.hotelId]);
       if (!hotel.rows[0]) throw new ApiError(404, "HOTEL_NOT_AVAILABLE", "The selected hotel is no longer available. Ask the student to choose another hotel.");
     }
     await createPendingTransaction({ userId: student.rows[0].id, payerUserId: req.user!.id, hotelId: parsed.data.hotelId ?? null, amount: parsed.data.amount, phoneNumber: payerPhone, provider: "cyzora", reference, numberOfDays: parsed.data.numberOfDays, channel: "stk_push" });
