@@ -735,7 +735,7 @@ export interface AdminAmbassadorInviteResult {
   phoneNumber: string;
   universityId: string;
   universityName: string;
-  status: "invited";
+  status: "invited" | "pending" | "active";
   inviteUrl: string;
   emailSent: boolean;
   emailError?: string;
@@ -756,4 +756,10 @@ export async function createAdminAmbassadorInvite(
 export async function resendAdminAmbassadorInvite(authFetch: AuthFetch, userId: string): Promise<AdminAmbassadorInviteResult> {
   const res = await authFetch(`/api/ambassador/admin/invitations/${encodeURIComponent(userId)}/resend`, { method: "POST" });
   return parseOrError(res, "Could not resend the ambassador invitation.");
+}
+
+
+export async function markAdminAmbassadorInviteSent(authFetch: AuthFetch, userId: string): Promise<{ status: "pending" | "active" }> {
+  const res = await authFetch(`/api/ambassador/admin/invitations/${encodeURIComponent(userId)}/sent`, { method: "POST" });
+  return parseOrError(res, "Could not mark the invitation as sent.");
 }
