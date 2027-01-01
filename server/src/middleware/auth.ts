@@ -24,23 +24,23 @@ export interface AuthedRequest extends Request {
  * tokens can be obtained.
  */
 const STATUS_CACHE_MS = 15_000;
-const statusCache = new Map<string, { status: string; role: string; roles: string[]; staffActive: boolean; at: number }>();
+const statusCache = new Map<string, { status: string; role: string; roles: string[]; staffActive: boolean; ambassadorActive: boolean; at: number }>();
 
 export function invalidateUserStatusCache(userId?: string): void {
   if (userId) statusCache.delete(userId);
   else statusCache.clear();
 }
 
-async function lookupAccount(userId: string): Promise<{ status: string; role: string; roles: string[]; staffActive: boolean } | null> {
+async function lookupAccount(userId: string): Promise<{ status: string; role: string; roles: string[]; staffActive: boolean; ambassadorActive: boolean } | null> {
   const cached = statusCache.get(userId);
   if (cached && Date.now() - cached.at < STATUS_CACHE_MS) return cached;
   // LEFT JOIN: check hotel_staff or team_members
   const result = await pool.query<{ account_status: string; role: string; is_active: boolean | null; tm_status: string | null; roles: string[] }>(
     `SELECT u.account_status, u.role, hs.is_active, tm.status AS tm_status,
-              ARRAY(SELECT ur.role FROM user_roles ur WHERE ur.user_id = u.id) AS roles
+              ARRAY(SELECT ur.role FROM user_roles ur WHERE ur.user_id = u.id) AS roles,\n              ua.activated_at AS ambassador_activated_at
        FROM users u
        LEFT JOIN hotel_staff hs ON hs.user_id = u.id
-       LEFT JOIN team_members tm ON tm.user_id = u.id
+       LEFT JOIN team_members tm ON tm.user_id = u.id\n       LEFT JOIN university_ambassadors ua ON ua.user_id = u.id
       WHERE u.id = $1`,
     [userId]
   );
@@ -50,7 +50,7 @@ async function lookupAccount(userId: string): Promise<{ status: string; role: st
     return null;
   }
   const isTeamActive = row.tm_status ? row.tm_status === "active" : true;
-  const entry = { status: row.account_status, role: row.role, roles: Array.from(new Set([row.role, ...(row.roles || [])])), staffActive: row.is_active !== false && isTeamActive, at: Date.now() };
+  const entry = { status: row.account_status, role: row.role, roles: Array.from(new Set([row.role, ...(row.roles || [])])), staffActive: row.is_active !== false && isTeamActive, ambassadorActive: !!row.ambassador_activated_at, at: Date.now() };
   if (statusCache.size > 10_000) statusCache.clear();
   statusCache.set(userId, entry);
   return entry;
@@ -83,7 +83,7 @@ export async function requireAuth(req: AuthedRequest, _res: Response, next: Next
       next(new ApiError(403, "ACCOUNT_SUSPENDED", "This account has been suspended."));
       return;
     }
-    if (!account.staffActive) {
+    if (account.roles.includes("university_ambassador") && !account.ambassadorActive) {\n      next(new ApiError(403, "AMBASSADOR_NOT_ACTIVATED", "Complete your invitation activation before accessing the ambassador dashboard."));\n      return;\n    }\n    if (!account.staffActive) {
       next(new ApiError(403, "ACCOUNT_DEACTIVATED", "Your access to this hotel has been removed. Contact the hotel owner."));
       return;
     }
