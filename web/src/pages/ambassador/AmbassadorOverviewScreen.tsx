@@ -1,757 +1,286 @@
-import React, { useEffect, useState, useCallback } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import {
-  Users,
-  UserCheck,
-  CreditCard,
+  ArrowUpRight,
+  Bell,
   Building2,
-  Clock,
+  Copy,
+  GraduationCap,
+  Plus,
+  Share2,
   ShoppingBag,
-  DollarSign,
-  TrendingUp,
-  TrendingDown,
-  Sparkles,
-  ArrowRight,
-  Activity,
-  CheckCircle,
-  Award,
+  Users,
 } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { useAmbassador } from "../../components/ambassador/AmbassadorShell";
 import {
-  fetchAmbassadorOverview,
+  AmbassadorAnalyticsData,
   AmbassadorOverviewData,
-  KpiCardData,
+  HotelDepartmentData,
+  fetchAmbassadorAnalytics,
+  fetchAmbassadorOverview,
+  fetchHotelDepartmentData,
 } from "../../services/ambassadorApi";
-import { Spinner } from "../../components/Spinner";
-import { COLORS, RADIUS, NEU } from "../../styles/theme";
 
-const RANGE_TABS = [
-  { id: "today", label: "Today" },
-  { id: "7d", label: "Last 7 Days" },
-  { id: "30d", label: "Last 30 Days" },
-  { id: "semester", label: "This Semester" },
-];
+const KES = (value: number | string) =>
+  `KSh ${Number(value || 0).toLocaleString("en-KE", { maximumFractionDigits: 0 })}`;
 
-function formatCurrency(amount: number | string): string {
-  const num = typeof amount === "string" ? parseFloat(amount) : amount;
-  return `KSh ${num.toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 0 })}`;
-}
-
-function MetricCard({
-  icon: Icon,
-  title,
-  kpi,
-  isCurrency = false,
-  highlight = false,
-}: {
-  icon: React.ElementType;
-  title: string;
-  kpi: KpiCardData;
-  isCurrency?: boolean;
-  highlight?: boolean;
-}) {
-  const formattedVal = isCurrency
-    ? formatCurrency(kpi.value)
-    : typeof kpi.value === "number"
-    ? kpi.value.toLocaleString()
-    : kpi.value;
-
-  const isUp = kpi.trend === "up";
-  const isDown = kpi.trend === "down";
-
-  return (
-    <div
-      style={{
-        ...styles.metricCard,
-        backgroundColor: highlight ? "#F0FDF4" : "#FFFFFF",
-        borderColor: highlight ? "#86EFAC" : "#E5E7EB",
-      }}
-    >
-      <div style={styles.metricHeader}>
-        <div style={{ ...styles.iconBadge, backgroundColor: highlight ? "#DCFCE7" : "#F3F4F6" }}>
-          <Icon size={18} color={highlight ? "#16A34A" : "#4B5563"} />
-        </div>
-        {kpi.percentChange !== undefined && (
-          <div
-            style={{
-              ...styles.trendBadge,
-              backgroundColor: isUp ? "#ECFDF5" : isDown ? "#FEF2F2" : "#F3F4F6",
-              color: isUp ? "#059669" : isDown ? "#DC2626" : "#6B7280",
-            }}
-          >
-            {isUp && <TrendingUp size={12} />}
-            {isDown && <TrendingDown size={12} />}
-            <span>{kpi.percentChange > 0 ? `+${kpi.percentChange}%` : `${kpi.percentChange}%`}</span>
-          </div>
-        )}
-      </div>
-
-      <div style={styles.metricBody}>
-        <span style={styles.metricTitle}>{title}</span>
-        <span style={styles.metricValue}>{formattedVal}</span>
-        {kpi.sub && <span style={styles.metricSub}>{kpi.sub}</span>}
-      </div>
-    </div>
-  );
+function makeChart(values: number[]) {
+  if (values.length < 2 || values.every((value) => value <= 0)) return null;
+  const width = 320;
+  const height = 116;
+  const max = Math.max(...values, 1);
+  const points = values.map((value, index) => ({
+    x: (index / (values.length - 1)) * width,
+    y: height - (value / max) * (height - 12) - 6,
+  }));
+  const line = points.map((point, index) => `${index === 0 ? "M" : "L"} ${point.x} ${point.y}`).join(" ");
+  return { line, area: `${line} L ${width} ${height} L 0 ${height} Z` };
 }
 
 export default function AmbassadorOverviewScreen() {
   const { authFetch } = useAuth();
   const { currentUniversity } = useAmbassador();
-
+  const [overview, setOverview] = useState<AmbassadorOverviewData | null>(null);
+  const [today, setToday] = useState<AmbassadorOverviewData | null>(null);
+  const [analytics, setAnalytics] = useState<AmbassadorAnalyticsData | null>(null);
+  const [hotels, setHotels] = useState<HotelDepartmentData | null>(null);
   const [loading, setLoading] = useState(true);
-  const [data, setData] = useState<AmbassadorOverviewData | null>(null);
-  const [range, setRange] = useState("30d");
+  const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [shareMessage, setShareMessage] = useState("");
 
-  const loadMetrics = useCallback(async () => {
-    if (!currentUniversity) return;
+  const load = useCallback(async (silent = false) => {
+    if (!currentUniversity?.id) return;
+    if (silent) setRefreshing(true);
+    else setLoading(true);
+    setError(null);
     try {
-      setLoading(true);
-      setError(null);
-      const res = await fetchAmbassadorOverview(authFetch, {
-        universityId: currentUniversity.id,
-        range,
-      });
-      setData(res);
-    } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "Failed to load command centre overview.");
+      const [monthData, todayData, analyticsData, hotelData] = await Promise.all([
+        fetchAmbassadorOverview(authFetch, { universityId: currentUniversity.id, range: "30d" }),
+        fetchAmbassadorOverview(authFetch, { universityId: currentUniversity.id, range: "today" }),
+        fetchAmbassadorAnalytics(authFetch, { universityId: currentUniversity.id, range: "30d" }),
+        fetchHotelDepartmentData(authFetch, currentUniversity.id),
+      ]);
+      setOverview(monthData);
+      setToday(todayData);
+      setAnalytics(analyticsData);
+      setHotels(hotelData);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not load live branch data.");
     } finally {
       setLoading(false);
+      setRefreshing(false);
     }
-  }, [authFetch, currentUniversity, range]);
+  }, [authFetch, currentUniversity?.id]);
 
   useEffect(() => {
-    loadMetrics();
-  }, [loadMetrics]);
+    void load();
+    const timer = window.setInterval(() => void load(true), 30000);
+    const onFocus = () => {
+      if (document.visibilityState === "visible") void load(true);
+    };
+    document.addEventListener("visibilitychange", onFocus);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", onFocus);
+    };
+  }, [load]);
 
-  if (loading && !data) {
+  const topHotels = useMemo(
+    () => [...(hotels?.partners || [])].sort((a, b) => b.gmvKes - a.gmvKes || b.ordersCount - a.ordersCount).slice(0, 3),
+    [hotels]
+  );
+  const chart = useMemo(
+    () => makeChart((analytics?.financialAnalytics.dailyTrend || []).map((point) => point.commission)),
+    [analytics]
+  );
+  const revenue = Number(overview?.kpis.totalCommissionGenerated.value || 0);
+  const studentCount = Number(overview?.kpis.totalRegisteredStudents.value || 0);
+  const hotelCount = Number(overview?.kpis.totalHotelsOnboarded.value || 0);
+  const ordersToday = Number(today?.kpis.totalMealOrders.value || 0);
+
+  const shareBranch = async () => {
+    const url = window.location.origin;
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: "MealVest", text: "Join MealVest at your university.", url });
+      } else if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(url);
+        setShareMessage("Link copied");
+        window.setTimeout(() => setShareMessage(""), 2200);
+      } else {
+        setShareMessage("Sharing is not available on this browser");
+        window.setTimeout(() => setShareMessage(""), 2200);
+      }
+    } catch {
+      // User cancellation is not an error.
+    }
+  };
+
+  if (loading && !overview) {
+    return <div style={styles.state}>Loading live dashboard…</div>;
+  }
+
+  if (error && !overview) {
     return (
-      <div style={styles.loadingContainer}>
-        <Spinner size="large" color="#059669" />
-        <span style={{ color: "#4B5563", fontSize: 14 }}>Aggregating university metrics...</span>
+      <div style={styles.state}>
+        <p>{error}</p>
+        <button type="button" style={styles.retry} onClick={() => void load()}>Try again</button>
       </div>
     );
   }
 
-  if (error || !data) {
-    return (
-      <div style={styles.errorContainer}>
-        <p style={{ color: "#DC2626", fontWeight: 600 }}>{error || "No data available."}</p>
-        <button onClick={loadMetrics} style={styles.retryBtn}>
-          Try Again
-        </button>
-      </div>
-    );
-  }
-
-  const { performanceScore, kpis, recentActivity } = data;
+  if (!overview) return <div style={styles.state}>No branch data available.</div>;
 
   return (
-    <div style={styles.container}>
-      {/* Page Header */}
-      <div style={styles.pageHeader}>
-        <div>
-          <h1 style={styles.heading}>{currentUniversity?.name} Command Centre</h1>
-          <p style={styles.subheading}>
-            Operational health, student acquisition, hotel supply & financial analytics
-          </p>
+    <div style={styles.page}>
+      <div style={styles.topline}>
+        <div style={styles.university}>
+          <GraduationCap size={18} color="#15966D" />
+          <span>{currentUniversity?.name || overview.universityName}</span>
         </div>
+        <div style={styles.topActions}>
+          <span title={refreshing ? "Refreshing" : "Live data"} style={styles.liveDot} />
+          <span style={styles.srOnly}>{refreshing ? "Refreshing data" : "Live data"}</span>
+          <Link to="/ambassador/announcements" aria-label="Notifications" style={styles.iconButton}><Bell size={19} /></Link>
+        </div>
+      </div>
 
-        {/* Date Filter Tabs */}
-        <div style={styles.rangeTabs}>
-          {RANGE_TABS.map((tab) => (
-            <button
-              key={tab.id}
-              onClick={() => setRange(tab.id)}
-              style={{
-                ...styles.rangeTab,
-                backgroundColor: range === tab.id ? "#111827" : "#FFFFFF",
-                color: range === tab.id ? "#FFFFFF" : "#4B5563",
-                fontWeight: range === tab.id ? 600 : 500,
-              }}
-            >
-              {tab.label}
-            </button>
+      <section style={styles.revenueCard}>
+        <div style={styles.revenueTop}>
+          <div>
+            <div style={styles.eyebrow}>COMMISSION · LAST 30 DAYS</div>
+            <div style={styles.revenueValue}>{KES(revenue)}</div>
+            <div style={styles.revenueSub}>MealVest revenue</div>
+          </div>
+          <div style={styles.revenueIcon}><ShoppingBag size={20} /></div>
+        </div>
+        <div style={styles.chartWrap}>
+          {chart ? (
+            <svg viewBox="0 0 320 116" preserveAspectRatio="none" role="img" aria-label="Daily commission trend for the last 30 days" style={styles.chart}>
+              <defs>
+                <linearGradient id="mvRevenueFill" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor="#FFF5D8" stopOpacity="0.82" />
+                  <stop offset="100%" stopColor="#FFF5D8" stopOpacity="0.02" />
+                </linearGradient>
+              </defs>
+              <path d={chart.area} fill="url(#mvRevenueFill)" />
+              <path d={chart.line} fill="none" stroke="#FFF8E8" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+          ) : (
+            <div style={styles.chartEmpty}>No commission activity recorded yet</div>
+          )}
+        </div>
+        <div style={styles.chartFoot}><span>30 days ago</span><span>Today</span></div>
+      </section>
+
+      <section style={styles.statGrid}>
+        <div style={styles.statCard}>
+          <div style={styles.statTop}><span style={styles.statIconOrange}><Users size={17} /></span></div>
+          <strong style={styles.statValue}>{studentCount.toLocaleString("en-KE")}</strong>
+          <span style={styles.statLabel}>Students</span>
+        </div>
+        <div style={styles.statCard}>
+          <div style={styles.statTop}><span style={styles.statIconGreen}><Building2 size={17} /></span></div>
+          <strong style={styles.statValue}>{hotelCount.toLocaleString("en-KE")}</strong>
+          <span style={styles.statLabel}>Hotels</span>
+        </div>
+      </section>
+
+      <Link to="/ambassador/analytics" style={styles.ordersCard}>
+        <span style={styles.ordersIcon}><ShoppingBag size={20} /></span>
+        <span style={styles.ordersText}><small>ORDERS TODAY</small><strong>{ordersToday.toLocaleString("en-KE")}</strong></span>
+        <ArrowUpRight size={19} />
+      </Link>
+
+      <section style={styles.hotelsSection}>
+        <div style={styles.sectionHeading}>
+          <h2>Top hotels</h2>
+          <Link to="/ambassador/hotels">See all <ArrowUpRight size={14} /></Link>
+        </div>
+        <div style={styles.hotelList}>
+          {topHotels.length === 0 ? (
+            <div style={styles.emptyHotels}>No hotels linked to this university yet.</div>
+          ) : topHotels.map((hotel, index) => (
+            <div key={hotel.id} style={styles.hotelRow}>
+              <span style={{ ...styles.hotelRank, background: index === 0 ? "#F4A51C" : "#F1D9A4" }}>{index + 1}</span>
+              <div style={styles.hotelInfo}>
+                <strong>{hotel.name}</strong>
+                <span>{hotel.ordersCount.toLocaleString("en-KE")} orders</span>
+              </div>
+              <strong style={styles.hotelRevenue}>{KES(hotel.gmvKes)}</strong>
+            </div>
           ))}
         </div>
-      </div>
+      </section>
 
-      {/* University Performance Scorecard (Spec Section 4 & Score Table) */}
-      <div style={styles.scoreBanner}>
-        <div style={styles.scoreGaugeContainer}>
-          <div style={styles.scoreCircle}>
-            <span style={styles.scoreNumber}>{performanceScore.overall}</span>
-            <span style={styles.scoreMax}>/100</span>
-          </div>
-          <div style={styles.scoreGaugeInfo}>
-            <div style={styles.scoreTitleRow}>
-              <Award size={18} color="#059669" />
-              <span style={styles.scoreTitle}>University Branch Performance Score</span>
-            </div>
-            <p style={styles.scoreDesc}>
-              Dynamic operational rating based on 5 weighted pillars: Student Acquisition (30%), Hotel Partnerships (25%),
-              Active Usage (20%), CSAT (15%), and Team Productivity (10%).
-            </p>
-          </div>
-        </div>
+      <section style={styles.quickActions}>
+        <Link to="/ambassador/acquisition" style={styles.quickAction}>
+          <span style={styles.quickIconOrange}><Users size={19} /></span><span>Invite</span>
+        </Link>
+        <Link to="/ambassador/hotels" style={styles.quickAction}>
+          <span style={styles.quickIconGreen}><Plus size={20} /></span><span>Add hotel</span>
+        </Link>
+        <button type="button" onClick={() => void shareBranch()} style={styles.quickAction}>
+          <span style={styles.quickIconCream}><Share2 size={18} /></span><span>{shareMessage || "Share link"}</span>
+        </button>
+      </section>
 
-        <div style={styles.scoreBars}>
-          <div style={styles.scoreBarItem}>
-            <div style={styles.scoreBarLabelRow}>
-              <span>Student Acquisition (30%)</span>
-              <span style={styles.scoreBarVal}>{performanceScore.breakdown.studentAcquisition.score}/100</span>
-            </div>
-            <div style={styles.scoreBarTrack}>
-              <div
-                style={{
-                  ...styles.scoreBarFill,
-                  width: `${performanceScore.breakdown.studentAcquisition.score}%`,
-                  backgroundColor: "#059669",
-                }}
-              />
-            </div>
-          </div>
-
-          <div style={styles.scoreBarItem}>
-            <div style={styles.scoreBarLabelRow}>
-              <span>Hotel Partnerships (25%)</span>
-              <span style={styles.scoreBarVal}>{performanceScore.breakdown.hotelPartnerships.score}/100</span>
-            </div>
-            <div style={styles.scoreBarTrack}>
-              <div
-                style={{
-                  ...styles.scoreBarFill,
-                  width: `${performanceScore.breakdown.hotelPartnerships.score}%`,
-                  backgroundColor: "#2563EB",
-                }}
-              />
-            </div>
-          </div>
-
-          <div style={styles.scoreBarItem}>
-            <div style={styles.scoreBarLabelRow}>
-              <span>Active Student Usage (20%)</span>
-              <span style={styles.scoreBarVal}>{performanceScore.breakdown.activeStudentUsage.score}/100</span>
-            </div>
-            <div style={styles.scoreBarTrack}>
-              <div
-                style={{
-                  ...styles.scoreBarFill,
-                  width: `${performanceScore.breakdown.activeStudentUsage.score}%`,
-                  backgroundColor: "#D97706",
-                }}
-              />
-            </div>
-          </div>
-
-          <div style={styles.scoreBarItem}>
-            <div style={styles.scoreBarLabelRow}>
-              <span>Customer Care & CSAT (15%)</span>
-              <span style={styles.scoreBarVal}>{performanceScore.breakdown.customerSatisfaction.score}/100</span>
-            </div>
-            <div style={styles.scoreBarTrack}>
-              <div
-                style={{
-                  ...styles.scoreBarFill,
-                  width: `${performanceScore.breakdown.customerSatisfaction.score}%`,
-                  backgroundColor: "#7C3AED",
-                }}
-              />
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* 12 Performance KPI Cards */}
-      <div style={styles.kpiGrid}>
-        <MetricCard
-          icon={Users}
-          title="Total Registered Students"
-          kpi={kpis.totalRegisteredStudents}
-        />
-        <MetricCard
-          icon={UserCheck}
-          title="Active MealVest Users"
-          kpi={kpis.activeUsers}
-          highlight
-        />
-        <MetricCard
-          icon={CreditCard}
-          title="Students with Active Plans"
-          kpi={kpis.studentsWithActivePlans}
-        />
-        <MetricCard
-          icon={Activity}
-          title="New Student Registrations"
-          kpi={kpis.newRegistrations}
-        />
-        <MetricCard
-          icon={DollarSign}
-          title="Total Paying Students"
-          kpi={kpis.totalPayingStudents}
-        />
-        <MetricCard
-          icon={Sparkles}
-          title="Student Conversion Rate"
-          kpi={kpis.studentConversionRate}
-        />
-        <MetricCard
-          icon={Building2}
-          title="Hotels Onboarded"
-          kpi={kpis.totalHotelsOnboarded}
-        />
-        <MetricCard
-          icon={Clock}
-          title="Hotels Awaiting Approval"
-          kpi={kpis.hotelsAwaitingApproval}
-        />
-        <MetricCard
-          icon={ShoppingBag}
-          title="Total Meal Orders"
-          kpi={kpis.totalMealOrders}
-        />
-        <MetricCard
-          icon={DollarSign}
-          title="Total Transaction Value (GMV)"
-          kpi={kpis.totalTransactionValue}
-          isCurrency
-        />
-        <MetricCard
-          icon={TrendingUp}
-          title="MealVest Commission (Revenue)"
-          kpi={kpis.totalCommissionGenerated}
-          isCurrency
-          highlight
-        />
-        <MetricCard
-          icon={Sparkles}
-          title="MealBoost Participation"
-          kpi={kpis.mealBoostParticipation}
-        />
-      </div>
-
-      {/* Operational Highlights & Activity Feed */}
-      <div style={styles.bottomSection}>
-        {/* Quick Department Shortcuts */}
-        <div style={styles.shortcutsCard}>
-          <h2 style={styles.cardHeading}>Department Quick Command</h2>
-          <div style={styles.shortcutLinks}>
-            <Link to="/ambassador/marketing" style={styles.shortcutItem}>
-              <div>
-                <span style={styles.shortcutTitle}>Digital Marketing</span>
-                <span style={styles.shortcutSub}>Campaigns, poster assets & referrals</span>
-              </div>
-              <ArrowRight size={16} color="#059669" />
-            </Link>
-
-            <Link to="/ambassador/hotels" style={styles.shortcutItem}>
-              <div>
-                <span style={styles.shortcutTitle}>Hotel Partnerships</span>
-                <span style={styles.shortcutSub}>Recruitment pipeline & menu onboarding</span>
-              </div>
-              <ArrowRight size={16} color="#059669" />
-            </Link>
-
-            <Link to="/ambassador/customer-care" style={styles.shortcutItem}>
-              <div>
-                <span style={styles.shortcutTitle}>Customer Care</span>
-                <span style={styles.shortcutSub}>Student complaints & escalation desk</span>
-              </div>
-              <ArrowRight size={16} color="#059669" />
-            </Link>
-
-            <Link to="/ambassador/reports" style={styles.shortcutItem}>
-              <div>
-                <span style={styles.shortcutTitle}>Executive Reports</span>
-                <span style={styles.shortcutSub}>Generate & submit official branch reports</span>
-              </div>
-              <ArrowRight size={16} color="#059669" />
-            </Link>
-          </div>
-        </div>
-
-        {/* Real-time Activity Feed */}
-        <div style={styles.activityCard}>
-          <div style={styles.activityHeader}>
-            <h2 style={styles.cardHeading}>Campus Operational Activity</h2>
-            <span style={styles.liveIndicator}>• Live Feed</span>
-          </div>
-
-          <div style={styles.activityList}>
-            {recentActivity.length === 0 ? (
-              <div style={styles.emptyState}>
-                <CheckCircle size={28} color="#9CA3AF" />
-                <span>No recent actions recorded. All systems running normally.</span>
-              </div>
-            ) : (
-              recentActivity.map((act) => (
-                <div key={act.id} style={styles.activityItem}>
-                  <div style={styles.activityDot} />
-                  <div style={styles.activityContent}>
-                    <div style={styles.activityTop}>
-                      <span style={styles.activityUser}>{act.user_name || "Campus Member"}</span>
-                      <span style={styles.activityDeptBadge}>{act.department}</span>
-                      <span style={styles.activityTime}>
-                        {new Date(act.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
-                      </span>
-                    </div>
-                    <span style={styles.activityAction}>
-                      {act.action_type.replace(/_/g, " ")}: {act.entity_type.replace(/_/g, " ")}
-                    </span>
-                  </div>
-                </div>
-              ))
-            )}
-          </div>
-        </div>
-      </div>
+      <p style={styles.dataNote}>Only activity linked to this university is shown. Updates automatically every 30 seconds.</p>
+      {error && <p style={styles.refreshError}>Live refresh failed: {error}</p>}
     </div>
   );
 }
 
 const styles: Record<string, React.CSSProperties> = {
-  container: {
-    maxWidth: 1280,
-    width: "100%",
-    minWidth: 0,
-    margin: "0 auto",
-    display: "flex",
-    flexDirection: "column",
-    gap: 24,
-  },
-  loadingContainer: {
-    height: 400,
-    display: "flex",
-    flexDirection: "column",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 12,
-  },
-  errorContainer: {
-    height: 300,
-    display: "flex",
-    flexDirection: "column",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 16,
-  },
-  retryBtn: {
-    padding: "8px 16px",
-    borderRadius: 8,
-    backgroundColor: "#111827",
-    color: "#FFFFFF",
-    border: "none",
-    cursor: "pointer",
-    fontWeight: 600,
-  },
-  pageHeader: {
-    display: "flex",
-    flexWrap: "wrap",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: 16,
-  },
-  heading: {
-    fontSize: 22,
-    fontWeight: 800,
-    color: COLORS.textOnDark,
-    margin: 0,
-  },
-  subheading: {
-    fontSize: 13,
-    color: COLORS.textOnDarkMuted,
-    margin: "4px 0 0 0",
-  },
-  rangeTabs: {
-    display: "flex",
-    backgroundColor: NEU.surfaceDark,
-    boxShadow: NEU.darkInset,
-    padding: 4,
-    borderRadius: 10,
-    gap: 4,
-  },
-  rangeTab: {
-    border: "none",
-    padding: "6px 14px",
-    borderRadius: RADIUS.sm,
-    fontSize: 12,
-    cursor: "pointer",
-    transition: "all 0.15s ease",
-  },
-  scoreBanner: {
-    backgroundColor: COLORS.card,
-    borderRadius: RADIUS.lg,
-    boxShadow: NEU.creamRaised,
-    padding: 24,
-    border: "1px solid var(--mv-hairline)",
-    display: "grid",
-    gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))",
-    gap: 24,
-  },
-  scoreGaugeContainer: {
-    display: "flex",
-    alignItems: "center",
-    gap: 20,
-  },
-  scoreCircle: {
-    width: 90,
-    height: 90,
-    borderRadius: 45,
-    backgroundColor: "#ECFDF5",
-    border: "3px solid #10B981",
-    display: "flex",
-    flexDirection: "column",
-    alignItems: "center",
-    justifyContent: "center",
-    flexShrink: 0,
-  },
-  scoreNumber: {
-    fontSize: 32,
-    fontWeight: 800,
-    color: "#065F46",
-    lineHeight: 1,
-  },
-  scoreMax: {
-    fontSize: 11,
-    fontWeight: 600,
-    color: "#059669",
-  },
-  scoreGaugeInfo: {
-    display: "flex",
-    flexDirection: "column",
-    gap: 4,
-  },
-  scoreTitleRow: {
-    display: "flex",
-    alignItems: "center",
-    gap: 8,
-  },
-  scoreTitle: {
-    fontSize: 16,
-    fontWeight: 700,
-    color: "#111827",
-  },
-  scoreDesc: {
-    fontSize: 12,
-    color: "#4B5563",
-    lineHeight: 1.5,
-    margin: 0,
-  },
-  scoreBars: {
-    display: "flex",
-    flexDirection: "column",
-    gap: 10,
-    justifyContent: "center",
-  },
-  scoreBarItem: {
-    display: "flex",
-    flexDirection: "column",
-    gap: 4,
-  },
-  scoreBarLabelRow: {
-    display: "flex",
-    justifyContent: "space-between",
-    fontSize: 12,
-    color: "#374151",
-    fontWeight: 500,
-  },
-  scoreBarVal: {
-    fontWeight: 700,
-    color: "#111827",
-  },
-  scoreBarTrack: {
-    height: 6,
-    backgroundColor: "#F3F4F6",
-    borderRadius: 3,
-    overflow: "hidden",
-  },
-  scoreBarFill: {
-    height: "100%",
-    borderRadius: 3,
-  },
-  kpiGrid: {
-    display: "grid",
-    gridTemplateColumns: "repeat(auto-fill, minmax(250px, 1fr))",
-    gap: 16,
-  },
-  metricCard: {
-    borderRadius: 12,
-    padding: 16,
-    border: "1px solid #E5E7EB",
-    display: "flex",
-    flexDirection: "column",
-    gap: 12,
-    boxShadow: "0 1px 2px rgba(0,0,0,0.02)",
-  },
-  metricHeader: {
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "space-between",
-  },
-  iconBadge: {
-    width: 34,
-    height: 34,
-    borderRadius: 8,
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  trendBadge: {
-    display: "flex",
-    alignItems: "center",
-    gap: 4,
-    fontSize: 11,
-    fontWeight: 700,
-    padding: "3px 8px",
-    borderRadius: 6,
-  },
-  metricBody: {
-    display: "flex",
-    flexDirection: "column",
-    gap: 2,
-  },
-  metricTitle: {
-    fontSize: 12,
-    fontWeight: 600,
-    color: "#6B7280",
-  },
-  metricValue: {
-    fontSize: 22,
-    fontWeight: 800,
-    color: "#111827",
-    letterSpacing: "-0.02em",
-  },
-  metricSub: {
-    fontSize: 11,
-    color: "#9CA3AF",
-    marginTop: 2,
-  },
-  bottomSection: {
-    display: "grid",
-    gridTemplateColumns: "repeat(auto-fit, minmax(360px, 1fr))",
-    gap: 24,
-  },
-  shortcutsCard: {
-    backgroundColor: "#FFFFFF",
-    borderRadius: 14,
-    padding: 20,
-    border: "1px solid #E5E7EB",
-  },
-  cardHeading: {
-    fontSize: 15,
-    fontWeight: 700,
-    color: "#111827",
-    margin: "0 0 16px 0",
-  },
-  shortcutLinks: {
-    display: "flex",
-    flexDirection: "column",
-    gap: 10,
-  },
-  shortcutItem: {
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "space-between",
-    padding: "12px 14px",
-    borderRadius: 10,
-    border: "1px solid #F3F4F6",
-    backgroundColor: "#FAFAFA",
-    textDecoration: "none",
-    transition: "background-color 0.15s ease",
-  },
-  shortcutTitle: {
-    display: "block",
-    fontSize: 13,
-    fontWeight: 700,
-    color: "#1F2937",
-  },
-  shortcutSub: {
-    display: "block",
-    fontSize: 11,
-    color: "#6B7280",
-    marginTop: 2,
-  },
-  activityCard: {
-    backgroundColor: "#FFFFFF",
-    borderRadius: 14,
-    padding: 20,
-    border: "1px solid #E5E7EB",
-  },
-  activityHeader: {
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "space-between",
-    marginBottom: 16,
-  },
-  liveIndicator: {
-    fontSize: 11,
-    fontWeight: 700,
-    color: "#059669",
-  },
-  activityList: {
-    display: "flex",
-    flexDirection: "column",
-    gap: 12,
-  },
-  emptyState: {
-    display: "flex",
-    flexDirection: "column",
-    alignItems: "center",
-    justifyContent: "center",
-    padding: "32px 0",
-    gap: 8,
-    color: "#9CA3AF",
-    fontSize: 13,
-    textAlign: "center",
-  },
-  activityItem: {
-    display: "flex",
-    gap: 12,
-    alignItems: "flex-start",
-  },
-  activityDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: "#10B981",
-    marginTop: 6,
-    flexShrink: 0,
-  },
-  activityContent: {
-    display: "flex",
-    flexDirection: "column",
-    gap: 2,
-    flex: 1,
-  },
-  activityTop: {
-    display: "flex",
-    alignItems: "center",
-    gap: 8,
-  },
-  activityUser: {
-    fontSize: 12,
-    fontWeight: 700,
-    color: "#1F2937",
-  },
-  activityDeptBadge: {
-    fontSize: 9,
-    fontWeight: 700,
-    backgroundColor: "#F3F4F6",
-    color: "#4B5563",
-    padding: "1px 5px",
-    borderRadius: 4,
-    textTransform: "uppercase",
-  },
-  activityTime: {
-    fontSize: 11,
-    color: "#9CA3AF",
-    marginLeft: "auto",
-  },
-  activityAction: {
-    fontSize: 12,
-    color: "#4B5563",
-    textTransform: "capitalize",
-  },
+  page: { width: "100%", maxWidth: 720, margin: "0 auto", display: "flex", flexDirection: "column", gap: 16, paddingBottom: 12 },
+  state: { minHeight: 260, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 12, color: "#F9EAD8", textAlign: "center" },
+  retry: { border: 0, borderRadius: 12, background: "#F6A51A", color: "#2C170F", padding: "10px 18px", fontWeight: 700 },
+  topline: { display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, marginBottom: 2 },
+  university: { display: "flex", alignItems: "center", gap: 8, background: "#FFF5E8", color: "#2D1A12", borderRadius: 24, padding: "10px 14px", fontWeight: 700, fontSize: 14, maxWidth: "80%" },
+  topActions: { display: "flex", alignItems: "center", gap: 10 },
+  liveDot: { width: 8, height: 8, borderRadius: "50%", background: "#31C48D", boxShadow: "0 0 0 4px rgba(49,196,141,.12)" },
+  iconButton: { width: 40, height: 40, borderRadius: "50%", display: "grid", placeItems: "center", background: "rgba(255,244,226,.08)", color: "#FFF5E8", border: "1px solid rgba(255,244,226,.12)" },
+  srOnly: { position: "absolute", width: 1, height: 1, padding: 0, margin: -1, overflow: "hidden", clip: "rect(0,0,0,0)", whiteSpace: "nowrap", border: 0 },
+  revenueCard: { position: "relative", overflow: "hidden", borderRadius: 22, padding: "20px 20px 12px", minHeight: 250, background: "linear-gradient(128deg,#F18A16 0%,#FFB31B 58%,#F5A20F 100%)", color: "#2D1A12", boxShadow: "0 12px 30px rgba(0,0,0,.14)" },
+  revenueTop: { display: "flex", justifyContent: "space-between", alignItems: "flex-start" },
+  eyebrow: { fontSize: 11, letterSpacing: ".12em", fontWeight: 800, opacity: .7 },
+  revenueValue: { fontSize: "clamp(30px,8vw,48px)", lineHeight: 1.15, fontWeight: 850, letterSpacing: "-.045em", marginTop: 8 },
+  revenueSub: { fontSize: 13, marginTop: 6, fontWeight: 600, opacity: .78 },
+  revenueIcon: { width: 42, height: 42, borderRadius: "50%", display: "grid", placeItems: "center", background: "rgba(63,35,10,.2)", color: "#FFF4D9" },
+  chartWrap: { height: 116, marginTop: 10 },
+  chart: { width: "100%", height: "100%", overflow: "visible" },
+  chartEmpty: { height: "100%", display: "grid", placeItems: "center", fontSize: 12, color: "rgba(45,26,18,.65)", borderBottom: "1px solid rgba(45,26,18,.2)" },
+  chartFoot: { display: "flex", justifyContent: "space-between", fontSize: 10, fontWeight: 700, opacity: .62, padding: "2px 2px 0" },
+  statGrid: { display: "grid", gridTemplateColumns: "repeat(2,minmax(0,1fr))", gap: 12 },
+  statCard: { borderRadius: 18, background: "#FFF2E1", color: "#2D1A12", padding: 16, minHeight: 132, display: "flex", flexDirection: "column", gap: 5, boxShadow: "0 6px 18px rgba(0,0,0,.08)" },
+  statTop: { display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 3 },
+  statIconOrange: { width: 34, height: 34, display: "grid", placeItems: "center", borderRadius: "50%", background: "#FFE0B7", color: "#D66B00" },
+  statIconGreen: { width: 34, height: 34, display: "grid", placeItems: "center", borderRadius: "50%", background: "#D8F1DF", color: "#16885F" },
+  statValue: { fontSize: 30, lineHeight: 1.1, fontWeight: 850, letterSpacing: "-.04em" },
+  statLabel: { fontSize: 13, color: "#806D5E", fontWeight: 600 },
+  ordersCard: { minHeight: 78, borderRadius: 18, padding: "14px 16px", display: "flex", alignItems: "center", gap: 12, textDecoration: "none", color: "#2D1A12", background: "#FFF2E1" },
+  ordersIcon: { width: 42, height: 42, borderRadius: "50%", background: "#F08B19", color: "#FFF7E9", display: "grid", placeItems: "center" },
+  ordersText: { flex: 1, display: "flex", flexDirection: "column", gap: 2 },
+  ordersTextSmall: { fontSize: 10 },
+  ordersText: { flex: 1, display: "flex", flexDirection: "column", gap: 2 },
+  hotelsSection: { display: "flex", flexDirection: "column", gap: 10 },
+  sectionHeading: { display: "flex", alignItems: "center", justifyContent: "space-between", color: "#FFF2E1" },
+  sectionHeadingH2: { fontSize: 18 },
+  hotelList: { borderRadius: 18, overflow: "hidden", background: "#FFF2E1", color: "#2D1A12" },
+  emptyHotels: { padding: 22, textAlign: "center", color: "#887667", fontSize: 13 },
+  hotelRow: { minHeight: 70, padding: "12px 14px", display: "flex", alignItems: "center", gap: 10, borderBottom: "1px solid rgba(65,43,27,.08)" },
+  hotelRank: { width: 30, height: 30, borderRadius: 9, display: "grid", placeItems: "center", color: "#4C2B12", fontWeight: 800, flexShrink: 0 },
+  hotelInfo: { flex: 1, display: "flex", flexDirection: "column", gap: 3, minWidth: 0 },
+  hotelInfoStrong: { fontSize: 13, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" },
+  hotelInfoSpan: { fontSize: 11, color: "#887667" },
+  hotelRevenue: { fontSize: 12, whiteSpace: "nowrap" },
+  quickActions: { display: "grid", gridTemplateColumns: "repeat(3,minmax(0,1fr))", gap: 10 },
+  quickAction: { minHeight: 86, borderRadius: 16, border: "1px solid rgba(255,225,188,.12)", background: "rgba(88,49,28,.28)", color: "#FFF1DE", textDecoration: "none", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 7, fontSize: 12, fontWeight: 600, cursor: "pointer" },
+  quickIconOrange: { width: 38, height: 38, borderRadius: "50%", display: "grid", placeItems: "center", background: "linear-gradient(135deg,#FFB323,#F18A17)", color: "#2D1A12" },
+  quickIconGreen: { width: 38, height: 38, borderRadius: "50%", display: "grid", placeItems: "center", background: "#B8E8C8", color: "#17583D" },
+  quickIconCream: { width: 38, height: 38, borderRadius: "50%", display: "grid", placeItems: "center", background: "#FFF0D5", color: "#4C2B12" },
+  dataNote: { margin: 0, color: "rgba(255,242,225,.55)", fontSize: 10, textAlign: "center", lineHeight: 1.5 },
+  refreshError: { margin: 0, color: "#FFC7A8", fontSize: 11, textAlign: "center" },
 };
