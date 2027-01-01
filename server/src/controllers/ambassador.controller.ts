@@ -628,3 +628,16 @@ export async function resendAdminAmbassadorInvite(req: AuthedRequest, res: Respo
     next(err);
   }
 }
+
+
+export async function markAdminAmbassadorInviteSent(req: AuthedRequest, res: Response, next: NextFunction) {
+  try {
+    if (req.user?.role !== "mealvest_admin") {
+      throw new ApiError(403, "FORBIDDEN", "Only central administrators can confirm ambassador invitations were sent.");
+    }
+    const result = await ambassadorInviteService.markUniversityAmbassadorInviteSent(req.params.userId);
+    res.json(result);
+  } catch (err) {
+    next(err);
+  }
+}
