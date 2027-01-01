@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { Field } from "../components/ui/Field";
 import { PasswordField } from "../components/ui/PasswordField";
@@ -10,6 +10,8 @@ import { COLORS, FONTS, RADIUS } from "../styles/theme";
 export function ParentSignupWizard({ onSwitchToLogin }: { onSwitchToLogin: () => void }) {
   const { registerParent } = useAuth();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const invitedStudentPhone = searchParams.get("studentPhone") || "";
   const [fullName,setFullName]=useState("");
   const [email,setEmail]=useState("");
   const [phoneNumber,setPhoneNumber]=useState("");
@@ -25,7 +27,7 @@ export function ParentSignupWizard({ onSwitchToLogin }: { onSwitchToLogin: () =>
       await registerParent({fullName,email:email.trim(),phoneNumber,password,pin});
       // The auth provider applies the new parent session. Navigate explicitly
       // as well so registration never leaves the browser on the public route.
-      navigate("/parent", { replace: true });
+      navigate(invitedStudentPhone ? "/parent?studentPhone=" + encodeURIComponent(invitedStudentPhone) : "/parent", { replace: true });
     } catch(err) {
       setError(err instanceof ApiError?err.message:"Unable to create your parent account. Please try again.");
     } finally {
