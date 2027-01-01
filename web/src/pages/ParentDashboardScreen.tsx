@@ -100,15 +100,6 @@ export default function ParentDashboardScreen() {
   }, [authFetch, user?.fullName]);
 
   useEffect(() => {
-    if (!editingLimit) return;
-    const timer = window.setTimeout(() => {
-      document.getElementById("parent-wallet-controls")?.scrollIntoView({ behavior: "smooth", block: "start" });
-      dailyLimitInputRef.current?.focus({ preventScroll: true });
-    }, 80);
-    return () => window.clearTimeout(timer);
-  }, [editingLimit]);
-
-  useEffect(() => {
     if (!payment || paymentFinished) return;
     let cancelled = false;
     let timer: number | undefined;
@@ -338,9 +329,19 @@ export default function ParentDashboardScreen() {
 
       <div className="mv-parent-action-grid" style={s.actionGrid}>
         <section className="mv-parent-mini-card" style={s.miniCard}>
-          <div style={s.miniIcon}><ShieldCheck size={21}/></div><div style={s.miniLabel}>Daily limit</div>
-          <strong className="mv-parent-mini-value" style={s.miniValue}>KSh {kes(dailyLimit)}</strong>
-          <button type="button" style={s.textAction} onClick={() => setEditingLimit(true)}>Edit limit <ArrowRight size={15}/></button>
+          <div style={s.miniIcon}><ShieldCheck size={21}/></div><div style={s.miniLabel}>Daily spending limit</div>
+          {editingLimit && selected ? <>
+            <label style={s.label}>Amount per day (KSh)</label>
+            <input ref={dailyLimitInputRef} aria-label="Daily spending limit in Kenyan shillings" type="number" inputMode="numeric" min="0" max="50000" step="50" value={dailyLimit} onChange={e => setDailyLimit(Math.min(50000, Math.max(0, Number(e.target.value) || 0)))} style={s.input}/>
+            <input aria-label="Adjust daily spending limit" type="range" min="0" max="50000" step="50" value={dailyLimit} onChange={e => setDailyLimit(Number(e.target.value))} style={s.range}/>
+            <div style={s.controlRow}><span>Low balance alerts</span><input aria-label="Low balance alerts" type="checkbox" checked={lowBalanceAlert} onChange={e => setLowBalanceAlert(e.target.checked)}/></div>
+            <div style={s.controlRow}><span>Pause wallet spending</span><input aria-label="Pause wallet spending" type="checkbox" checked={paused} onChange={e => setPaused(e.target.checked)}/></div>
+            <button type="button" disabled={controlsBusy} style={s.secondary} onClick={saveControls}>{controlsBusy ? "Saving…" : "Save daily limit"}</button>
+            <button type="button" style={s.cancelEdit} disabled={controlsBusy} onClick={() => {setEditingLimit(false);setDailyLimit(Number(selected.daily_limit ?? 1000));}}>Cancel</button>
+          </> : <>
+            <strong className="mv-parent-mini-value" style={s.miniValue}>KSh {kes(dailyLimit)}</strong>
+            <button type="button" style={s.textAction} disabled={!selected} onClick={() => setEditingLimit(true)}>Edit limit <ArrowRight size={15}/></button>
+          </>}
         </section>
         <section style={s.miniCard}>
           <div style={s.miniIcon}>{paused ? <Pause size={21}/> : <Play size={21}/>}</div><div style={s.miniLabel}>Wallet funding & spending</div>
