@@ -8,6 +8,7 @@ export interface AuthedRequest extends Request {
   user?: {
     id: string;
     role: Role;
+    roles: Role[];
   };
 }
 
@@ -23,19 +24,20 @@ export interface AuthedRequest extends Request {
  * tokens can be obtained.
  */
 const STATUS_CACHE_MS = 15_000;
-const statusCache = new Map<string, { status: string; role: string; staffActive: boolean; at: number }>();
+const statusCache = new Map<string, { status: string; role: string; roles: string[]; staffActive: boolean; at: number }>();
 
 export function invalidateUserStatusCache(userId?: string): void {
   if (userId) statusCache.delete(userId);
   else statusCache.clear();
 }
 
-async function lookupAccount(userId: string): Promise<{ status: string; role: string; staffActive: boolean } | null> {
+async function lookupAccount(userId: string): Promise<{ status: string; role: string; roles: string[]; staffActive: boolean } | null> {
   const cached = statusCache.get(userId);
   if (cached && Date.now() - cached.at < STATUS_CACHE_MS) return cached;
   // LEFT JOIN: check hotel_staff or team_members
   const result = await pool.query<{ account_status: string; role: string; is_active: boolean | null; tm_status: string | null }>(
-    `SELECT u.account_status, u.role, hs.is_active, tm.status AS tm_status
+    `SELECT u.account_status, u.role, hs.is_active, tm.status AS tm_status,
+              ARRAY(SELECT ur.role FROM user_roles ur WHERE ur.user_id = u.id) AS roles
        FROM users u
        LEFT JOIN hotel_staff hs ON hs.user_id = u.id
        LEFT JOIN team_members tm ON tm.user_id = u.id
@@ -48,7 +50,7 @@ async function lookupAccount(userId: string): Promise<{ status: string; role: st
     return null;
   }
   const isTeamActive = row.tm_status ? row.tm_status === "active" : true;
-  const entry = { status: row.account_status, role: row.role, staffActive: row.is_active !== false && isTeamActive, at: Date.now() };
+  const entry = { status: row.account_status, role: row.role, roles: Array.from(new Set([row.role, ...(row.roles || [])])), staffActive: row.is_active !== false && isTeamActive, at: Date.now() };
   if (statusCache.size > 10_000) statusCache.clear();
   statusCache.set(userId, entry);
   return entry;
@@ -89,7 +91,7 @@ export async function requireAuth(req: AuthedRequest, _res: Response, next: Next
     return;
   }
 
-  req.user = { id: payload.userId, role: payload.role };
+  req.user = { id: payload.userId, role: payload.role, roles: account.roles as Role[] };
   next();
 }
 
@@ -104,7 +106,7 @@ export function requireRole(...allowedRoles: Role[]) {
       next(new ApiError(401, "UNAUTHENTICATED", "You must be signed in."));
       return;
     }
-    if (!allowedRoles.includes(req.user.role)) {
+    if (!allowedRoles.some(role => req.user!.roles.includes(role))) {
       next(new ApiError(403, "FORBIDDEN", "You do not have permission to do that."));
       return;
     }
