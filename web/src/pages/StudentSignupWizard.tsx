@@ -45,7 +45,7 @@ export function StudentSignupWizard({ onSwitchToLogin }: { onSwitchToLogin: () =
   // Only name / email / phone are ever saved — never the password or PIN.
   useEffect(() => {
     if (fullName || email || phoneNumber || institution) saveDraft(DRAFT_KEY, step, { fullName, email, phoneNumber, institution });
-  }, [fullName, email, phoneNumber, step]);
+  }, [fullName, email, phoneNumber, institution, step]);
 
   const handleGoogleIdToken = useCallback(
     async (idToken: string) => {
