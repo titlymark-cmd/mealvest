@@ -35,12 +35,14 @@ async function lookupAccount(userId: string): Promise<{ status: string; role: st
   const cached = statusCache.get(userId);
   if (cached && Date.now() - cached.at < STATUS_CACHE_MS) return cached;
   // LEFT JOIN: check hotel_staff or team_members
-  const result = await pool.query<{ account_status: string; role: string; is_active: boolean | null; tm_status: string | null; roles: string[] }>(
+  const result = await pool.query<{ account_status: string; role: string; is_active: boolean | null; tm_status: string | null; roles: string[]; ambassador_activated_at: Date | null }>(
     `SELECT u.account_status, u.role, hs.is_active, tm.status AS tm_status,
-              ARRAY(SELECT ur.role FROM user_roles ur WHERE ur.user_id = u.id) AS roles,\n              ua.activated_at AS ambassador_activated_at
+              ARRAY(SELECT ur.role FROM user_roles ur WHERE ur.user_id = u.id) AS roles,
+              ua.activated_at AS ambassador_activated_at
        FROM users u
        LEFT JOIN hotel_staff hs ON hs.user_id = u.id
-       LEFT JOIN team_members tm ON tm.user_id = u.id\n       LEFT JOIN university_ambassadors ua ON ua.user_id = u.id
+       LEFT JOIN team_members tm ON tm.user_id = u.id
+       LEFT JOIN university_ambassadors ua ON ua.user_id = u.id
       WHERE u.id = $1`,
     [userId]
   );
@@ -83,7 +85,11 @@ export async function requireAuth(req: AuthedRequest, _res: Response, next: Next
       next(new ApiError(403, "ACCOUNT_SUSPENDED", "This account has been suspended."));
       return;
     }
-    if (account.roles.includes("university_ambassador") && !account.ambassadorActive) {\n      next(new ApiError(403, "AMBASSADOR_NOT_ACTIVATED", "Complete your invitation activation before accessing the ambassador dashboard."));\n      return;\n    }\n    if (!account.staffActive) {
+    if (account.roles.includes("university_ambassador") && !account.ambassadorActive) {
+      next(new ApiError(403, "AMBASSADOR_NOT_ACTIVATED", "Complete your invitation activation before accessing the ambassador dashboard."));
+      return;
+    }
+    if (!account.staffActive) {
       next(new ApiError(403, "ACCOUNT_DEACTIVATED", "Your access to this hotel has been removed. Contact the hotel owner."));
       return;
     }
