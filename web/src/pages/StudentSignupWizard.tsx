@@ -60,7 +60,7 @@ export function StudentSignupWizard({ onSwitchToLogin }: { onSwitchToLogin: () =
         setGoogleLoading(false);
       }
     },
-    [loginWithGoogle]
+    [loginWithGoogle, institution]
   );
 
   const errors: Errors =
