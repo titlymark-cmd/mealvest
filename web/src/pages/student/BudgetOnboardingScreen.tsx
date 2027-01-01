@@ -79,7 +79,7 @@ export default function BudgetOnboardingScreen() {
 
   useEffect(() => {
     let cancelled = false;
-    authFetch("/api/student/profile").then(async response => {
+    Promise.resolve(authFetch("/api/student/profile")).then(async response => {
       const data = await response.json();
       if (response.ok && !cancelled) setStudentPhone(data.profile?.phone_number || "");
     }).catch(() => {});

@@ -8,7 +8,8 @@ import logo from "../assets/mealvest-logo.png";
 type Relationship = {
   id: string; relationship_label: string; status: "pending" | "active" | "declined" | "revoked";
   student_name: string; student_phone: string; institution?: string | null;
-  remaining_amount?: string | null; amount_spent?: string | null;
+  remaining_amount?: string | null; amount_spent?: string | null; spent_today?: string | null;
+  budget_status?: string | null;
   daily_limit: string | number; paused: boolean; low_balance_alert: boolean; low_balance_threshold: string | number;
 };
 type PaymentStart = { reference: string; displayText?: string; studentName: string; amount: number };
@@ -80,6 +81,12 @@ export default function ParentDashboardScreen() {
   }, [authFetch]); // The selected relationship is refreshed after each server action.
 
   useEffect(() => { void loadRelationships(); }, [loadRelationships]);
+
+  // Keep balances and spending figures aligned with the server while the dashboard stays open.
+  useEffect(() => {
+    const refresh = window.setInterval(() => { void loadRelationships(); }, 30000);
+    return () => window.clearInterval(refresh);
+  }, [loadRelationships]);
 
   useEffect(() => {
     const invitedPhone = searchParams.get("studentPhone");
@@ -315,7 +322,10 @@ export default function ParentDashboardScreen() {
           <div className="mv-parent-balance" style={s.balance}>{selected ? (balanceVisible ? "KSh " + kes(selected.remaining_amount) : "KSh ••••••") : "—"}</div>
           <div className="mv-parent-wallet-stats" style={s.walletStats}>
             <div><ShieldCheck size={19}/><span><b>KSh {kes(selected?.daily_limit ?? dailyLimit)}</b><small>Daily limit</small></span></div>
-            <div><Wallet size={19}/><span><b>{selected?.paused ? "Paused" : "Active"}</b><small>Wallet status</small></span></div>
+            <div><Wallet size={19}/><span><b>KSh {kes(selected?.spent_today)}</b><small>Spent today</small></span></div>
+            <div><Wallet size={19}/><span><b>KSh {kes(selected?.amount_spent)}</b><small>Total spent</small></span></div>
+            <div><CheckCircle2 size={19}/><span><b>{selected?.budget_status || "No active budget"}</b><small>Budget status</small></span></div>
+            <div><Wallet size={19}/><span><b>{selected?.paused ? "Paused" : "Active"}</b><small>Wallet controls</small></span></div>
           </div>
           <form onSubmit={start}>
             <label style={s.srOnly} htmlFor="parent-fund-amount">Amount in Kenyan shillings</label>

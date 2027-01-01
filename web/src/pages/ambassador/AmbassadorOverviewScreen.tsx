@@ -261,7 +261,6 @@ const styles: Record<string, React.CSSProperties> = {
   statLabel: { fontSize: 13, color: "#806D5E", fontWeight: 600 },
   ordersCard: { minHeight: 78, borderRadius: 18, padding: "14px 16px", display: "flex", alignItems: "center", gap: 12, textDecoration: "none", color: "#2D1A12", background: "#FFF2E1" },
   ordersIcon: { width: 42, height: 42, borderRadius: "50%", background: "#F08B19", color: "#FFF7E9", display: "grid", placeItems: "center" },
-  ordersText: { flex: 1, display: "flex", flexDirection: "column", gap: 2 },
   ordersTextSmall: { fontSize: 10 },
   ordersText: { flex: 1, display: "flex", flexDirection: "column", gap: 2 },
   hotelsSection: { display: "flex", flexDirection: "column", gap: 10 },
