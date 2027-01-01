@@ -24,7 +24,7 @@ export interface AmbassadorInviteResult {
   phoneNumber: string;
   universityId: string;
   universityName: string;
-  status: "invited";
+  status: "invited" | "pending" | "active";
   inviteUrl: string;
   emailSent: boolean;
   emailError?: string;
@@ -96,12 +96,12 @@ export async function createUniversityAmbassadorInvite(input: CreateAmbassadorIn
           [userId, fullName, phoneNumber, email]
         );
         const activeAssignment = await client.query(
-          "SELECT 1 FROM ambassador_assignments WHERE university_id = $1 AND status = 'active' LIMIT 1",
+          "SELECT 1 FROM ambassador_assignments WHERE university_id = $1 AND status IN ('pending', 'active') LIMIT 1",
           [input.universityId]
         );
         if (activeAssignment.rows.length) throw new ApiError(409, "AMBASSADOR_ALREADY_ASSIGNED", "This university already has an active ambassador. Transfer or deactivate the existing assignment first.");
         await client.query(
-          "INSERT INTO ambassador_assignments (ambassador_id, university_id, status) VALUES ($1, $2, 'active')",
+          "INSERT INTO ambassador_assignments (ambassador_id, university_id, status) VALUES ($1, $2, 'pending')",
           [created.rows[0].id, input.universityId]
         );
       } else {
@@ -109,7 +109,7 @@ export async function createUniversityAmbassadorInvite(input: CreateAmbassadorIn
           throw new ApiError(409, "INVITE_ALREADY_ACTIVATED", "This ambassador account is already activated. Ask the ambassador to sign in instead of issuing another activation link.");
         }
         const assignment = await client.query<{ university_id: string }>(
-          "SELECT university_id FROM ambassador_assignments WHERE ambassador_id = $1 AND status = 'active' FOR UPDATE",
+          "SELECT university_id FROM ambassador_assignments WHERE ambassador_id = $1 AND status IN ('pending', 'active') FOR UPDATE",
           [profile.rows[0].id]
         );
         if (assignment.rows.some(row => row.university_id !== input.universityId)) {
@@ -131,7 +131,7 @@ export async function createUniversityAmbassadorInvite(input: CreateAmbassadorIn
       const existingAmbassador = await client.query(
         `SELECT 1 FROM ambassador_assignments aa
            JOIN university_ambassadors ua ON ua.id = aa.ambassador_id
-          WHERE aa.university_id = $1 AND aa.status = 'active' LIMIT 1`,
+          WHERE aa.university_id = $1 AND aa.status IN ('pending', 'active') LIMIT 1`,
         [input.universityId]
       );
       if (existingAmbassador.rows.length) throw new ApiError(409, "AMBASSADOR_ALREADY_ASSIGNED", "This university already has an active ambassador. Transfer or deactivate the existing assignment first.");
@@ -175,7 +175,7 @@ export async function resendUniversityAmbassadorInvite(userId: string): Promise<
     `SELECT u.id AS user_id, ua.full_name, u.email, u.phone_number, aa.university_id, un.name AS university_name, ua.activated_at, u.email_verified
        FROM users u
        JOIN university_ambassadors ua ON ua.user_id = u.id
-       JOIN ambassador_assignments aa ON aa.ambassador_id = ua.id AND aa.status = 'active'
+       JOIN ambassador_assignments aa ON aa.ambassador_id = ua.id AND aa.status IN ('pending', 'active')
        JOIN universities un ON un.id = aa.university_id
       WHERE u.id = $1 AND u.role = 'university_ambassador'`,
     [userId]
@@ -188,4 +188,18 @@ export async function resendUniversityAmbassadorInvite(userId: string): Promise<
     userId: row.user_id, fullName: row.full_name, email: row.email, phoneNumber: row.phone_number,
     universityId: row.university_id, universityName: row.university_name, status: "invited", ...delivery,
   };
+}
+
+
+export async function markUniversityAmbassadorInviteSent(userId: string): Promise<{ status: "pending" | "active" }> {
+  const result = await pool.query<{ activated_at: Date | null }>(
+    `UPDATE university_ambassadors ua
+        SET invite_sent_at = COALESCE(invite_sent_at, now())
+       FROM ambassador_assignments aa
+      WHERE ua.user_id = $1 AND aa.ambassador_id = ua.id AND aa.status IN ('pending', 'active')
+      RETURNING ua.activated_at`,
+    [userId]
+  );
+  if (!result.rows.length) throw new ApiError(404, "INVITATION_NOT_FOUND", "Pending ambassador invitation not found.");
+  return { status: result.rows[0].activated_at ? "active" : "pending" };
 }
