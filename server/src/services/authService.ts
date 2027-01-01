@@ -717,6 +717,15 @@ export async function resetPassword(token: string, newPassword: string): Promise
         "INSERT INTO user_roles (user_id, role) VALUES ($1, 'university_ambassador') ON CONFLICT (user_id, role) DO NOTHING",
         [userId]
       );
+      // Promotion is tied to verified first-time password setup, never to the
+      // administrator's manual "Done" confirmation that a link was sent.
+      await client.query(
+        `UPDATE ambassador_assignments
+            SET status = 'active'
+          WHERE ambassador_id IN (SELECT id FROM university_ambassadors WHERE user_id = $1)
+            AND status = 'pending'`,
+        [userId]
+      );
     }
     if ((activatedStaff.rowCount ?? 0) > 0 || (activatedAmbassador.rowCount ?? 0) > 0) {
       firstActivation = true;
