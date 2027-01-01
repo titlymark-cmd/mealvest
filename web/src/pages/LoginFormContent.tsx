@@ -18,6 +18,7 @@ export function LoginFormContent({ onSwitchToRegister }: { onSwitchToRegister: (
   const navigate = useNavigate();
   const { loginWithPassword, loginWithGoogle } = useAuth();
   const [identifier, setIdentifier] = useState("");
+  const [institution, setInstitution] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
@@ -28,7 +29,8 @@ export function LoginFormContent({ onSwitchToRegister }: { onSwitchToRegister: (
       setError(null);
       setGoogleLoading(true);
       try {
-        await loginWithGoogle(idToken);
+        if (!institution.trim()) { setError("Enter your university or college name to continue with Google."); return; }
+        await loginWithGoogle(idToken, institution.trim());
         // No manual navigation — the root route gate watches `user`.
       } catch (err) {
         setError(err instanceof ApiError ? err.message : "Google sign-in failed. Please try again.");
@@ -60,7 +62,8 @@ export function LoginFormContent({ onSwitchToRegister }: { onSwitchToRegister: (
 
       {googleConfigured && (
         <>
-          <GoogleSignInButton onIdToken={handleGoogleIdToken} loading={googleLoading} />
+          <Field label="University or college (required for Google sign-in)" value={institution} onChange={setInstitution} placeholder="e.g. Maseno University" autoComplete="organization" />
+          <GoogleSignInButton onIdToken={handleGoogleIdToken} loading={googleLoading || !institution.trim()} />
           <p style={styles.or}>or sign in with your email or phone</p>
         </>
       )}
