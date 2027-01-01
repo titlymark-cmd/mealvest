@@ -210,3 +210,52 @@ export async function revokeFamilyRelationship(req: AuthedRequest, res: Response
     client.release();
   }
 }
+
+
+export async function getParentProfile(req: AuthedRequest, res: Response, next: NextFunction) {
+  try {
+    const result = await pool.query(
+      `SELECT u.email, u.phone_number, fp.full_name
+         FROM users u LEFT JOIN family_parents fp ON fp.user_id = u.id
+        WHERE u.id = $1 AND u.role = 'parent' AND u.account_status = 'active'`,
+      [req.user!.id]
+    );
+    if (!result.rows[0]) throw new ApiError(404, "PARENT_PROFILE_NOT_FOUND", "Parent profile not found.");
+    res.json({ profile: result.rows[0] });
+  } catch (err) { next(err); }
+}
+
+export async function updateParentProfile(req: AuthedRequest, res: Response, next: NextFunction) {
+  try {
+    const parsed = z.object({
+      fullName: z.string().trim().min(2).max(120),
+      phoneNumber: z.string().trim().min(9).max(20),
+    }).safeParse(req.body);
+    if (!parsed.success) throw new ApiError(400, "VALIDATION_ERROR", parsed.error.errors[0]?.message || "Enter a valid name and phone number.");
+    const phone = normalizeKenyanPhone(parsed.data.phoneNumber);
+    if (!phone) throw new ApiError(400, "INVALID_PHONE_NUMBER", "Enter a valid Kenyan phone number.");
+    const client = await pool.connect();
+    try {
+      await client.query("BEGIN");
+      const updated = await client.query(
+        `UPDATE users SET phone_verified = CASE WHEN phone_number IS DISTINCT FROM $1 THEN false ELSE phone_verified END,
+                phone_verified_at = CASE WHEN phone_number IS DISTINCT FROM $1 THEN NULL ELSE phone_verified_at END,
+                phone_number = $1, updated_at = now()
+          WHERE id = $2 AND role = 'parent' RETURNING email, phone_number`,
+        [phone, req.user!.id]
+      );
+      if (!updated.rows[0]) throw new ApiError(404, "PARENT_PROFILE_NOT_FOUND", "Parent profile not found.");
+      await client.query(
+        `INSERT INTO family_parents (user_id, full_name) VALUES ($1, $2)
+         ON CONFLICT (user_id) DO UPDATE SET full_name = EXCLUDED.full_name, updated_at = now()`,
+        [req.user!.id, parsed.data.fullName]
+      );
+      await client.query("COMMIT");
+      res.json({ profile: { ...updated.rows[0], full_name: parsed.data.fullName } });
+    } catch (err) {
+      await client.query("ROLLBACK").catch(() => {});
+      if ((err as { code?: string }).code === "23505") throw new ApiError(409, "PHONE_IN_USE", "That phone number is already linked to another MealVest account.");
+      throw err;
+    } finally { client.release(); }
+  } catch (err) { next(err); }
+}
