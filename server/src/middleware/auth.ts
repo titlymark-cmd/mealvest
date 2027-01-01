@@ -72,8 +72,9 @@ export async function requireAuth(req: AuthedRequest, _res: Response, next: Next
     return;
   }
 
+  let account: Awaited<ReturnType<typeof lookupAccount>>;
   try {
-    const account = await lookupAccount(payload.userId);
+    account = await lookupAccount(payload.userId);
     if (!account || account.role !== payload.role) {
       next(new ApiError(401, "INVALID_TOKEN", "Your session has expired. Please log in again."));
       return;
