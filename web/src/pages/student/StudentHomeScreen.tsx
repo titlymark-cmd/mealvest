@@ -105,6 +105,17 @@ export default function StudentHomeScreen() {
     <div className="mv-container" style={styles.page}>
       <NotificationPermissionBanner />
 
+      {!loading && !error && !budget && (
+        <div style={styles.hotelRequiredBanner} role="status" aria-live="polite">
+          <span style={styles.hotelRequiredIcon}><Store size={18} aria-hidden /></span>
+          <span style={{ flex: 1, minWidth: 0 }}>
+            <strong style={styles.hotelRequiredTitle}>Choose your hotel</strong>
+            <span style={styles.hotelRequiredText}>Your account is ready. Select a MealVest hotel to activate your meal plan.</span>
+          </span>
+          <button type="button" onClick={() => navigate("/student")} style={styles.hotelRequiredButton}>Choose</button>
+        </div>
+      )}
+
       <div style={styles.headerRow}>
         <div style={{ minWidth: 0 }}>
           <span style={styles.greeting}>{greetingForNow()}</span>
@@ -344,6 +355,11 @@ export default function StudentHomeScreen() {
 
 const styles: Record<string, React.CSSProperties> = {
   page: { paddingTop: 8, display: "flex", flexDirection: "column", gap: 18 },
+  hotelRequiredBanner: { display: "flex", alignItems: "center", gap: 10, padding: "12px 13px", borderRadius: RADIUS.md, backgroundColor: "#FFF0E6", border: "1px solid #F2B98F", boxShadow: "0 4px 12px rgba(110,48,12,.10)" },
+  hotelRequiredIcon: { width: 34, height: 34, flex: "0 0 34px", display: "grid", placeItems: "center", borderRadius: "50%", backgroundColor: "#FAD4B8", color: "#9B3F08" },
+  hotelRequiredTitle: { display: "block", fontSize: 12, fontFamily: FONTS.bodySemibold, fontWeight: 800, color: "#7D3108" },
+  hotelRequiredText: { display: "block", marginTop: 2, fontSize: 11, lineHeight: "15px", color: "#86543A" },
+  hotelRequiredButton: { minHeight: 36, padding: "0 12px", border: 0, borderRadius: RADIUS.pill, backgroundColor: "#A9430B", color: "#FFF8EF", fontSize: 11, fontWeight: 800, flexShrink: 0 },
   headerRow: { display: "flex", flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 12 },
   greeting: { display: "block", fontSize: 13, fontFamily: FONTS.body, color: COLORS.textOnDarkMuted },
   title: { fontSize: 28, lineHeight: "34px", fontFamily: FONTS.displayBold, fontWeight: 800, color: COLORS.textOnDark, margin: 0, overflowWrap: "anywhere" },
