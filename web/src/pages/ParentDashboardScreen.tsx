@@ -324,6 +324,8 @@ export default function ParentDashboardScreen() {
           </form>
           <p style={s.hint}>M-PESA prompt is sent to your registered parent phone. Minimum KSh 100 · Maximum KSh 50,000.</p>
           {payment && <div style={s.result}><b>Payment request created</b><p>{payment.studentName} · KSh {kes(payment.amount)}</p><small>Reference: {payment.reference}</small><button type="button" disabled={busy} onClick={verify} style={s.verify}><CheckCircle2 size={16}/> Verify payment</button></div>}
+          {(error || status) && <div role="status" aria-live="polite" style={error ? s.error : s.status}>{error ? <AlertCircle size={17}/> : <Clock3 size={17}/>}<span>{error || status}</span></div>}
+          {!selected && <p style={s.hint}>Accept a student family-link request before sending an M-PESA payment.</p>}
         </div>
       </section>
 
