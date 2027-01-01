@@ -82,8 +82,8 @@ export async function createUniversityAmbassadorInvite(input: CreateAmbassadorIn
       const match = existingUsers.rows[0];
       const sameAccount = existingUsers.rows.length === 1 &&
         match.email?.toLowerCase() === email && match.phone_number === phoneNumber;
-      if (!sameAccount || match.role !== "university_ambassador") {
-        throw new ApiError(409, "ACCOUNT_EXISTS", "This email or phone number belongs to an existing MealVest account. Use the original ambassador account details, or use a different email and phone number. Existing parent or student accounts cannot be converted automatically.");
+      if (!sameAccount || !["student", "parent", "university_ambassador"].includes(match.role)) {
+        throw new ApiError(409, "ACCOUNT_EXISTS", "The email and phone must match the same existing student, parent or ambassador account. For security, other account types need administrator review.");
       }
       userId = match.id;
       const profile = await client.query<{ id: string; activated_at: Date | null }>(
