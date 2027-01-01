@@ -11,3 +11,9 @@ ALTER TABLE ambassador_assignments
 CREATE INDEX IF NOT EXISTS idx_ambassador_assignments_pending
   ON ambassador_assignments (university_id, created_at)
   WHERE status = 'pending';
+
+-- Preserve previously active ambassador assignments as already activated.
+UPDATE university_ambassadors ua
+   SET activated_at = COALESCE(ua.activated_at, aa.assigned_at)
+  FROM ambassador_assignments aa
+ WHERE aa.ambassador_id = ua.id AND aa.status = 'active' AND ua.activated_at IS NULL;
