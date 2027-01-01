@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { ApiError } from "../services/authApi";
 import { Wallet, ArrowRight, CheckCircle2, Clock3, AlertCircle, Users, ShieldCheck, Plus, Eye, EyeOff, Smartphone, Pause, Play, ChevronRight, LogOut, Copy } from "lucide-react";
@@ -22,6 +23,7 @@ const kes = (value: unknown) => Number(value || 0).toLocaleString("en-KE");
 
 export default function ParentDashboardScreen() {
   const { authFetch, user, logout } = useAuth();
+  const [searchParams] = useSearchParams();
   const [relationships, setRelationships] = useState<Relationship[]>([]);
   const [loading, setLoading] = useState(true);
   const [showLink, setShowLink] = useState(false);
@@ -76,6 +78,14 @@ export default function ParentDashboardScreen() {
   }, [authFetch]); // The selected relationship is refreshed after each server action.
 
   useEffect(() => { void loadRelationships(); }, [loadRelationships]);
+
+  useEffect(() => {
+    const invitedPhone = searchParams.get("studentPhone");
+    if (!invitedPhone) return;
+    setStudentPhone(invitedPhone);
+    setShowLink(true);
+    setStatus("Your student invited you to MealVest. Confirm their number below to connect your accounts.");
+  }, [searchParams]);
 
   useEffect(() => {
     let cancelled = false;
