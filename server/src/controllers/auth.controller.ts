@@ -132,6 +132,7 @@ export async function logout(req: Request, res: Response, next: NextFunction) {
 
 const googleAuthSchema = z.object({
   idToken: z.string().min(1, "Google ID token is required."),
+  institution: z.string().trim().min(2, "University or college name is required.").max(160),
 });
 
 /**
@@ -149,7 +150,7 @@ export async function googleLogin(req: Request, res: Response, next: NextFunctio
     if (!parsed.success) throw badRequestFromZod(parsed.error);
 
     const profile = await verifyGoogleIdToken(parsed.data.idToken);
-    const result = await authService.loginWithGoogle(profile);
+    const result = await authService.loginWithGoogle(profile, parsed.data.institution);
     res.status(200).json(result);
   } catch (err) {
     next(err);
