@@ -12,6 +12,7 @@ export type Role =
 export interface AuthUser {
   id: string;
   role: Role;
+  roles?: Role[];
   fullName: string;
   email: string;
 }
