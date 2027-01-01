@@ -241,8 +241,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
    * THIS device has ever seen this account before.
    */
   const loginWithGoogle = useCallback(
-    async (idToken: string) => {
-      const result = await authApi.loginWithGoogle(idToken);
+    async (idToken: string, institution: string) => {
+      const result = await authApi.loginWithGoogle(idToken, institution);
       await applySession(result);
     },
     [applySession]
