@@ -47,10 +47,12 @@ async function issueTokens(
   rotation?: { familyId: string; previousId: string }
 ): Promise<AuthResult> {
   const accessToken = signAccessToken({ userId, role });
+  const roleRows = await pool.query<{ role: string }>("SELECT role FROM user_roles WHERE user_id = $1", [userId]);
+  const roles = Array.from(new Set([role, ...roleRows.rows.map(row => row.role)]));
   const { token: refreshToken, hash, expiresAt } = generateRefreshToken();
   const inserted = await insertRefreshToken({ userId, tokenHash: hash, expiresAt, familyId: rotation?.familyId ?? null });
   if (rotation) await setReplacedBy(rotation.previousId, inserted.id);
-  return { accessToken, refreshToken, user: { id: userId, role, fullName, email } };
+  return { accessToken, refreshToken, user: { id: userId, role, roles, fullName, email } };
 }
 
 /**
