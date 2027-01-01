@@ -1,5 +1,5 @@
 import React from "react";
-import { Routes, Route, useNavigate } from "react-router-dom";
+import { Routes, Route, useNavigate, useLocation, Link } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { COLORS } from "../styles/theme";
 import { Spinner } from "../components/Spinner";
@@ -79,6 +79,7 @@ function RootRoutes() {
  */
 function AuthGatedApp() {
   const { user, isLoading, pendingLogin, isLocked } = useAuth();
+  const location = useLocation();
 
   // No splash screen: the app goes straight to the silent-refresh
   // check and then to the right route table. A password login just
@@ -122,12 +123,24 @@ function AuthGatedApp() {
     return <UnauthenticatedRoutes />;
   }
 
+  const hasAmbassadorRole = Boolean(user.roles?.includes("university_ambassador"));
+  const baseRolePath = user.role === "parent" ? "/parent" : "/student/home";
+  const roleSwitch = (to: string, label: string) => (
+    <div style={{position:"sticky",top:0,zIndex:50,display:"flex",justifyContent:"flex-end",padding:"6px 12px",background:"rgba(8,18,13,.94)"}}>
+      <Link to={to} style={{color:"#C6F135",fontWeight:700,fontSize:13,textDecoration:"none",border:"1px solid rgba(198,241,53,.3)",borderRadius:999,padding:"7px 12px"}}>{label}</Link>
+    </div>
+  );
+  if (hasAmbassadorRole && location.pathname.startsWith("/ambassador")) {
+    return <>{roleSwitch(baseRolePath, "Switch to " + (user.role === "parent" ? "Parent" : "Student") + " view")}<AmbassadorRoutes /></>;
+  }
+
   switch (user.role) {
     case "parent":
-      return <ParentRoutes />;
+      return <>{hasAmbassadorRole && roleSwitch("/ambassador/overview", "Open Ambassador dashboard")}<ParentRoutes /></>;
     case "student":
       return (
         <>
+          {hasAmbassadorRole && roleSwitch("/ambassador/overview", "Open Ambassador dashboard")}
           <AnnouncementPopup />
           <GuidedOnboarding role="student" />
           <StudentRoutes />
