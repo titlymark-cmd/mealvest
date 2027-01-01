@@ -24,6 +24,8 @@ const kes = (value: unknown) => Number(value || 0).toLocaleString("en-KE");
 export default function ParentDashboardScreen() {
   const { authFetch, user, logout } = useAuth();
   const [searchParams] = useSearchParams();
+  const invitedHotelId = searchParams.get("hotelId") || null;
+  const invitedPlanDays = Math.max(1, Math.min(365, Number(searchParams.get("planDays") || 30)));
   const [relationships, setRelationships] = useState<Relationship[]>([]);
   const [loading, setLoading] = useState(true);
   const [showLink, setShowLink] = useState(false);
@@ -35,7 +37,7 @@ export default function ParentDashboardScreen() {
   const [relationship, setRelationship] = useState("Guardian");
   const [editingLimit, setEditingLimit] = useState(false);
   const [linkBusy, setLinkBusy] = useState(false);
-  const [amount, setAmount] = useState("500");
+  const [amount, setAmount] = useState(searchParams.get("planAmount") || "500");
   const [busy, setBusy] = useState(false);
   const [payment, setPayment] = useState<PaymentStart | null>(null);
   const [status, setStatus] = useState("");
@@ -84,7 +86,7 @@ export default function ParentDashboardScreen() {
     if (!invitedPhone) return;
     setStudentPhone(invitedPhone);
     setShowLink(true);
-    setStatus("Your student invited you to MealVest. Confirm their number below to connect your accounts.");
+    setStatus("Your student invited you to MealVest. Confirm their number below to connect your accounts." + (searchParams.get("hotelName") ? " Their selected hotel is " + searchParams.get("hotelName") + "." : ""));
   }, [searchParams]);
 
   useEffect(() => {
@@ -187,7 +189,7 @@ export default function ParentDashboardScreen() {
     try {
       const response = await authFetch("/api/payments/family/initialize", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ studentPhone: selected.student_phone, amount: amountKes }),
+        body: JSON.stringify({ studentPhone: selected.student_phone, amount: amountKes, hotelId: invitedHotelId, numberOfDays: invitedPlanDays }),
       });
       const data = await readBody(response);
       if (!data.reference) throw new Error("Cyzora did not return a payment reference. No payment prompt was confirmed.");
