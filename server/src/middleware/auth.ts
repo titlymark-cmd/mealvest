@@ -35,7 +35,7 @@ async function lookupAccount(userId: string): Promise<{ status: string; role: st
   const cached = statusCache.get(userId);
   if (cached && Date.now() - cached.at < STATUS_CACHE_MS) return cached;
   // LEFT JOIN: check hotel_staff or team_members
-  const result = await pool.query<{ account_status: string; role: string; is_active: boolean | null; tm_status: string | null }>(
+  const result = await pool.query<{ account_status: string; role: string; is_active: boolean | null; tm_status: string | null; roles: string[] }>(
     `SELECT u.account_status, u.role, hs.is_active, tm.status AS tm_status,
               ARRAY(SELECT ur.role FROM user_roles ur WHERE ur.user_id = u.id) AS roles
        FROM users u
