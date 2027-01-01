@@ -83,9 +83,19 @@ export function StudentSignupWizard({ onSwitchToLogin }: { onSwitchToLogin: () =
       return go(step + 1, "fwd");
     }
     setError(null);
+    // Guard the final submit locally so an older/stale draft or an
+    // incomplete step can never surface the backend's unhelpful "Required".
+    if (!institution.trim()) {
+      setError("University or college name is required. Go back to About you and enter it before creating your account.");
+      return;
+    }
+    if (!fullName.trim() || !email.trim() || !phoneNumber.trim() || !password || !/^\\d{4}$/.test(pin)) {
+      setError("Some required account details are missing. Use Edit to complete the highlighted details before creating your account.");
+      return;
+    }
     setLoading(true);
     try {
-      await registerStudent({ fullName, email: email.trim(), phoneNumber, password, pin, institution: institution.trim() });
+      await registerStudent({ fullName: fullName.trim(), email: email.trim(), phoneNumber: phoneNumber.trim(), password, pin, institution: institution.trim() });
       clearDraft(DRAFT_KEY);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Something went wrong. Please try again.");
