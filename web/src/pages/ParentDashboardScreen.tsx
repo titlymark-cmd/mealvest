@@ -11,6 +11,7 @@ type Relationship = {
   daily_limit: string | number; paused: boolean; low_balance_alert: boolean; low_balance_threshold: string | number;
 };
 type PaymentStart = { reference: string; displayText?: string; studentName: string; amount: number };
+type ParentProfile = { full_name: string; email: string; phone_number: string };
 
 async function readBody(response: Response) {
   const data = await response.json().catch(() => ({}));
@@ -44,6 +45,12 @@ export default function ParentDashboardScreen() {
   const [controlsBusy, setControlsBusy] = useState(false);
   const [controlsNotice, setControlsNotice] = useState("");
   const [balanceVisible, setBalanceVisible] = useState(true);
+  const [paymentFinished, setPaymentFinished] = useState(false);
+  const [parentProfile, setParentProfile] = useState<ParentProfile | null>(null);
+  const [profileName, setProfileName] = useState("");
+  const [profilePhone, setProfilePhone] = useState("");
+  const [profileEditing, setProfileEditing] = useState(false);
+  const [profileBusy, setProfileBusy] = useState(false);
 
   const active = relationships.filter((item) => item.status === "active");
   const selected = active.find((item) => item.student_phone === studentPhone) || active[0] || null;
@@ -69,6 +76,68 @@ export default function ParentDashboardScreen() {
   }, [authFetch]); // The selected relationship is refreshed after each server action.
 
   useEffect(() => { void loadRelationships(); }, [loadRelationships]);
+
+  useEffect(() => {
+    let cancelled = false;
+    authFetch("/api/family/profile").then(readBody).then(data => {
+      if (cancelled) return;
+      const p: ParentProfile = data.profile;
+      setParentProfile(p); setProfileName(p.full_name || user?.fullName || ""); setProfilePhone(p.phone_number || "");
+    }).catch(err => { if (!cancelled) setError(err instanceof Error ? err.message : "Could not load parent settings."); });
+    return () => { cancelled = true; };
+  }, [authFetch, user?.fullName]);
+
+  useEffect(() => {
+    if (!editingLimit) return;
+    const timer = window.setTimeout(() => {
+      document.getElementById("parent-wallet-controls")?.scrollIntoView({ behavior: "smooth", block: "start" });
+      dailyLimitInputRef.current?.focus({ preventScroll: true });
+    }, 80);
+    return () => window.clearTimeout(timer);
+  }, [editingLimit]);
+
+  useEffect(() => {
+    if (!payment || paymentFinished) return;
+    let cancelled = false;
+    let timer: number | undefined;
+    const poll = async () => {
+      try {
+        const data = await readBody(await authFetch("/api/payments/verify/" + encodeURIComponent(payment.reference)));
+        if (cancelled) return;
+        if (data.status === "success") {
+          setStatus("Payment confirmed by the provider. The student's wallet has been credited.");
+          setPaymentFinished(true);
+          await loadRelationships();
+        } else if (data.status === "failed" || data.status === "cancelled" || data.status === "expired") {
+          setStatus("The M-PESA request was declined, cancelled or expired. No wallet credit was made.");
+          setPaymentFinished(true);
+        } else {
+          setStatus("M-PESA prompt sent. Waiting for the parent's PIN approval or cancellation…");
+          timer = window.setTimeout(poll, 5000);
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setStatus(err instanceof Error ? err.message : "Could not confirm the M-PESA request yet.");
+          timer = window.setTimeout(poll, 8000);
+        }
+      }
+    };
+    timer = window.setTimeout(poll, 4000);
+    return () => { cancelled = true; if (timer) window.clearTimeout(timer); };
+  }, [payment, paymentFinished, authFetch, loadRelationships]);
+
+  const saveParentProfile = async () => {
+    setProfileBusy(true); setError(""); setStatus("");
+    try {
+      const data = await readBody(await authFetch("/api/family/profile", {
+        method: "PATCH", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ fullName: profileName.trim(), phoneNumber: profilePhone.trim() }),
+      }));
+      setParentProfile(data.profile); setProfileName(data.profile.full_name); setProfilePhone(data.profile.phone_number);
+      setProfileEditing(false); setStatus("Parent contact details updated. A changed phone number must be verified before sensitive actions.");
+    } catch (err) { setError(err instanceof Error ? err.message : "Could not update parent contact details."); }
+    finally { setProfileBusy(false); }
+  };
 
   const requestLink = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -104,7 +173,7 @@ export default function ParentDashboardScreen() {
       setError("Enter an amount between KSh 100 and KSh 50,000.");
       return;
     }
-    setBusy(true); setError(""); setStatus(""); setPayment(null);
+    setBusy(true); setError(""); setStatus(""); setPayment(null); setPaymentFinished(false);
     try {
       const response = await authFetch("/api/payments/family/initialize", {
         method: "POST", headers: { "Content-Type": "application/json" },
@@ -128,7 +197,8 @@ export default function ParentDashboardScreen() {
         data.status === "success" ? "Payment confirmed. The student's wallet has been credited." :
         data.status === "failed" ? "Payment failed. No wallet credit was made." :
         "Payment is still pending. Complete the M-PESA prompt and check again.");
-      if (data.status === "success") await loadRelationships();
+      if (data.status === "success") { setPaymentFinished(true); await loadRelationships(); }
+      else if (data.status === "failed" || data.status === "cancelled" || data.status === "expired") setPaymentFinished(true);
     } catch (err) { setError(err instanceof Error ? err.message : "Verification failed."); }
     finally { setBusy(false); }
   };
@@ -161,6 +231,9 @@ export default function ParentDashboardScreen() {
   return <div className="mv-parent-dashboard" style={s.page}>
     <style>{`
       .mv-parent-dashboard { position:relative; isolation:isolate; width:100%; max-width:820px; min-width:0; overflow-x:clip; padding-left:clamp(12px,3.5vw,24px)!important; padding-right:clamp(12px,3.5vw,24px)!important; }
+      .mv-parent-dashboard .mv-parent-primary { transition:transform .14s ease,filter .14s ease,box-shadow .14s ease; -webkit-tap-highlight-color:transparent; }
+      .mv-parent-dashboard .mv-parent-primary:active:not(:disabled) { transform:scale(.97); filter:brightness(1.12); box-shadow:0 3px 10px rgba(238,76,28,.24); }
+      .mv-parent-dashboard .mv-parent-primary:disabled { opacity:.58; }
       .mv-parent-dashboard .mv-parent-watermark { position:absolute; z-index:-1; top:12px; right:12px; width:96px; height:96px; object-fit:contain; opacity:.055; pointer-events:none; filter:grayscale(1); }
       .mv-parent-dashboard .mv-parent-logout { display:grid; place-items:center; width:38px; height:38px; padding:0; border:1px solid rgba(255,174,116,.28); border-radius:50%; background:rgba(255,138,61,.08); color:#ffb16e; cursor:pointer; }
       .mv-parent-dashboard main,.mv-parent-dashboard section,.mv-parent-dashboard form { min-width:0; max-width:100%; }
@@ -255,7 +328,7 @@ export default function ParentDashboardScreen() {
         <section className="mv-parent-mini-card" style={s.miniCard}>
           <div style={s.miniIcon}><ShieldCheck size={21}/></div><div style={s.miniLabel}>Daily limit</div>
           <strong className="mv-parent-mini-value" style={s.miniValue}>KSh {kes(dailyLimit)}</strong>
-          <button type="button" style={s.textAction} onClick={() => { setEditingLimit(true); document.getElementById("parent-wallet-controls")?.scrollIntoView({behavior:"smooth",block:"center"}); window.setTimeout(() => dailyLimitInputRef.current?.focus(), 250); }}>Edit limit <ArrowRight size={15}/></button>
+          <button type="button" style={s.textAction} onClick={() => setEditingLimit(true)}>Edit limit <ArrowRight size={15}/></button>
         </section>
         <section style={s.miniCard}>
           <div style={s.miniIcon}>{paused ? <Pause size={21}/> : <Play size={21}/>}</div><div style={s.miniLabel}>Wallet funding & spending</div>
@@ -267,7 +340,7 @@ export default function ParentDashboardScreen() {
       <section id="parent-wallet-controls" className="mv-parent-section-card" style={s.sectionCard}>
         <div className="mv-parent-section-head" style={s.sectionHead}><div><h2>Wallet controls</h2><p>Changes are enforced by MealVest before meal reservations.</p></div><ShieldCheck size={22}/></div>
         {selected ? <>
-          {!editingLimit ? <div style={s.controlSummary}><span>Current daily spending limit</span><strong>KSh {kes(dailyLimit)}</strong><button type="button" style={s.secondary} onClick={() => { setEditingLimit(true); window.setTimeout(() => dailyLimitInputRef.current?.focus(), 50); }}>Edit daily limit</button></div> : <>
+          {!editingLimit ? <div style={s.controlSummary}><span>Current daily spending limit</span><strong>KSh {kes(dailyLimit)}</strong><button type="button" style={s.secondary} onClick={() => setEditingLimit(true)}>Edit daily limit</button></div> : <>
             <p style={s.hint}>Adjust the daily limit below, then save to apply it to this student wallet.</p>
             <label style={s.label}>Daily spending limit <strong>KSh {kes(dailyLimit)}</strong></label>
             <input ref={dailyLimitInputRef} aria-label="Daily spending limit in Kenyan shillings" type="number" inputMode="numeric" min="0" max="50000" step="50" value={dailyLimit} onChange={e => setDailyLimit(Math.min(50000, Math.max(0, Number(e.target.value) || 0)))} style={s.input}/>
@@ -295,6 +368,22 @@ export default function ParentDashboardScreen() {
             <div className="mv-parent-link-identity" style={s.linkIdentity}><div style={s.smallAvatar}><Users size={17}/></div><div><b>{item.student_name}</b><small>{item.institution || "MealVest student"} · {item.relationship_label}</small></div></div>
             <div className="mv-parent-link-actions" style={s.linkActions}><span style={{...s.pill,color:item.status==="active"?"#ff9b3d":"#ffc17d"}}>{item.status}</span>{item.status==="active" && <button type="button" onClick={() => void revokeLink(item.id)} style={s.unlink}>Disconnect</button>}<ChevronRight size={16}/></div>
           </div>)}
+      </section>
+
+      <section className="mv-parent-section-card" style={s.sectionCard}>
+        <div className="mv-parent-section-head" style={s.sectionHead}><div><h2>Profile & contact settings</h2><p>Manage the name and phone number used for parent notifications and M-PESA prompts.</p></div></div>
+        {parentProfile && <div style={{display:"grid",gap:10}}>
+          <div style={s.controlSummary}><span>Email address</span><strong>{parentProfile.email}</strong><small>Email is your sign-in identifier and cannot be changed here.</small></div>
+          {profileEditing ? <>
+            <label style={s.label}>Full name</label><input style={s.input} value={profileName} onChange={e=>setProfileName(e.target.value)} autoComplete="name"/>
+            <label style={s.label}>Parent mobile number (M-PESA)</label><input style={s.input} type="tel" inputMode="tel" value={profilePhone} onChange={e=>setProfilePhone(e.target.value)} placeholder="07xx xxx xxx" autoComplete="tel"/>
+            <button type="button" disabled={profileBusy || !profileName.trim() || !profilePhone.trim()} style={s.secondary} onClick={saveParentProfile}>{profileBusy ? "Saving…" : "Save contact details"}</button>
+            <button type="button" style={s.cancelEdit} disabled={profileBusy} onClick={()=>{setProfileEditing(false);setProfileName(parentProfile.full_name);setProfilePhone(parentProfile.phone_number);}}>Cancel</button>
+          </> : <>
+            <div style={s.controlSummary}><span>Parent name</span><strong>{parentProfile.full_name || "Not set"}</strong><span>Phone number</span><strong>{parentProfile.phone_number || "Not set"}</strong></div>
+            <button type="button" style={s.secondary} onClick={()=>setProfileEditing(true)}>Edit contact details</button>
+          </>}
+        </div>}
       </section>
 
       {(status || error || controlsNotice) && <div aria-live="polite" style={error ? s.error : s.status}>{error ? <AlertCircle size={17}/> : <Clock3 size={17}/>}<span>{error || status || controlsNotice}</span></div>}
