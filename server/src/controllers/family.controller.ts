@@ -9,7 +9,7 @@ import { cyzoraProvider } from "../services/cyzoraProvider";
 import { isCyzoraConfigured } from "../services/cyzoraClient";
 import { createPendingTransaction, generatePaymentReference, recordProviderTransactionId } from "../services/paymentService";
 import { sendSMS, isSmsConfigured } from "../services/smsService";
-const fundSchema = z.object({ studentPhone: z.string().trim().min(9).max(20), amount: z.number().int().min(100).max(50000) });
+const fundSchema = z.object({ studentPhone: z.string().trim().min(9).max(20), amount: z.number().int().min(100).max(50000), hotelId: z.string().uuid().nullable().optional(), numberOfDays: z.number().int().min(1).max(365).optional().default(30) });
 export async function initializeFamilyFunding(req: AuthedRequest, res: Response, next: NextFunction) {
   try {
     if (env.paymentProviderDefault !== "cyzora" || !isCyzoraConfigured()) throw new ApiError(503, "MPESA_NOT_CONFIGURED", "M-PESA payments are not enabled on this server yet.");
@@ -30,7 +30,11 @@ export async function initializeFamilyFunding(req: AuthedRequest, res: Response,
     const payerPhone = normalizeKenyanPhone(payer.rows[0].phone_number || "");
     if (!payerPhone) throw new ApiError(400, "PARENT_PHONE_REQUIRED", "Add a valid phone number to your parent account before funding.");
     const reference = generatePaymentReference();
-    await createPendingTransaction({ userId: student.rows[0].id, payerUserId: req.user!.id, hotelId: null, amount: parsed.data.amount, phoneNumber: payerPhone, provider: "cyzora", reference, numberOfDays: 30, channel: "stk_push" });
+    if (parsed.data.hotelId) {
+      const hotel = await pool.query("SELECT id FROM hotels WHERE id = $1 AND status = 'approved' LIMIT 1", [parsed.data.hotelId]);
+      if (!hotel.rows[0]) throw new ApiError(404, "HOTEL_NOT_AVAILABLE", "The selected hotel is no longer available. Ask the student to choose another hotel.");
+    }
+    await createPendingTransaction({ userId: student.rows[0].id, payerUserId: req.user!.id, hotelId: parsed.data.hotelId ?? null, amount: parsed.data.amount, phoneNumber: payerPhone, provider: "cyzora", reference, numberOfDays: parsed.data.numberOfDays, channel: "stk_push" });
     const charge = await cyzoraProvider.initializePayment({ userId: req.user!.id, amount: parsed.data.amount, phoneNumber: payerPhone, email: payer.rows[0].email, reference });
     await recordProviderTransactionId(reference, charge.providerReference);
     res.status(201).json({ reference, provider: "cyzora", displayText: charge.displayText, studentName: student.rows[0].full_name, amount: parsed.data.amount });
