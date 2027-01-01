@@ -26,13 +26,14 @@ export function StudentSignupWizard({ onSwitchToLogin }: { onSwitchToLogin: () =
   const { registerStudent, loginWithGoogle } = useAuth();
   const [searchParams] = useSearchParams();
   const invitedPhone = searchParams.get("phone") || "";
-  const draft = React.useMemo(() => loadDraft<{ fullName: string; email: string; phoneNumber: string }>(DRAFT_KEY), []);
+  const draft = React.useMemo(() => loadDraft<{ fullName: string; email: string; phoneNumber: string; institution: string }>(DRAFT_KEY), []);
 
   const [step, setStep] = useState(1);
   const [dir, setDir] = useState<"fwd" | "back">("fwd");
   const [fullName, setFullName] = useState(draft?.data.fullName ?? "");
   const [email, setEmail] = useState(draft?.data.email ?? "");
   const [phoneNumber, setPhoneNumber] = useState(invitedPhone || draft?.data.phoneNumber || "");
+  const [institution, setInstitution] = useState(draft?.data.institution || "");
   const [password, setPassword] = useState("");
   const [pin, setPin] = useState("");
   const [showErrors, setShowErrors] = useState(false);
@@ -43,7 +44,7 @@ export function StudentSignupWizard({ onSwitchToLogin }: { onSwitchToLogin: () =
 
   // Only name / email / phone are ever saved — never the password or PIN.
   useEffect(() => {
-    if (fullName || email || phoneNumber) saveDraft(DRAFT_KEY, step, { fullName, email, phoneNumber });
+    if (fullName || email || phoneNumber || institution) saveDraft(DRAFT_KEY, step, { fullName, email, phoneNumber, institution });
   }, [fullName, email, phoneNumber, step]);
 
   const handleGoogleIdToken = useCallback(
@@ -51,7 +52,8 @@ export function StudentSignupWizard({ onSwitchToLogin }: { onSwitchToLogin: () =
       setError(null);
       setGoogleLoading(true);
       try {
-        await loginWithGoogle(idToken);
+        if (!institution.trim()) { setError("Enter your university or college name before continuing with Google."); return; }
+        await loginWithGoogle(idToken, institution.trim());
       } catch (err) {
         setError(err instanceof ApiError ? err.message : "Google sign-in failed. Please try again.");
       } finally {
@@ -63,7 +65,7 @@ export function StudentSignupWizard({ onSwitchToLogin }: { onSwitchToLogin: () =
 
   const errors: Errors =
     step === 2
-      ? { fullName: validators.required(fullName, "Enter your full name."), email: validators.email(email), phone: validators.phone(phoneNumber) }
+      ? { fullName: validators.required(fullName, "Enter your full name."), email: validators.email(email), phone: validators.phone(phoneNumber), institution: validators.required(institution, "Enter your university or college name.") }
       : step === 3
         ? { password: validators.password(password), pin: validators.pin(pin) }
         : {};
@@ -83,7 +85,7 @@ export function StudentSignupWizard({ onSwitchToLogin }: { onSwitchToLogin: () =
     setError(null);
     setLoading(true);
     try {
-      await registerStudent({ fullName, email: email.trim(), phoneNumber, password, pin });
+      await registerStudent({ fullName, email: email.trim(), phoneNumber, password, pin, institution: institution.trim() });
       clearDraft(DRAFT_KEY);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Something went wrong. Please try again.");
@@ -137,7 +139,8 @@ export function StudentSignupWizard({ onSwitchToLogin }: { onSwitchToLogin: () =
           </ul>
           {googleConfigured && (
             <div style={{ marginTop: 22 }}>
-              <GoogleSignInButton onIdToken={handleGoogleIdToken} loading={googleLoading} />
+              <Field label="University or college (required)" value={institution} onChange={setInstitution} error={showErrors && !institution.trim() ? "Enter your university or college name." : undefined} placeholder="e.g. Maseno University" autoComplete="organization" />
+              <GoogleSignInButton onIdToken={handleGoogleIdToken} loading={googleLoading || !institution.trim()} />
               <p style={styles.or}>or continue with your email</p>
             </div>
           )}
@@ -148,7 +151,8 @@ export function StudentSignupWizard({ onSwitchToLogin }: { onSwitchToLogin: () =
         <>
           <Field label="Full name" value={fullName} onChange={setFullName} error={e("fullName")} autoComplete="name" autoCapitalize="words" enterKeyHint="next" />
           <Field label="Email address" value={email} onChange={setEmail} error={e("email")} type="email" inputMode="email" autoComplete="email" autoCapitalize="none" enterKeyHint="next" />
-          <Field label="Phone number" value={phoneNumber} onChange={setPhoneNumber} error={e("phone")} type="tel" inputMode="tel" autoComplete="tel" placeholder="07xx xxx xxx" hint="The number you'll use for M-Pesa." enterKeyHint="done" />
+          <Field label="Phone number" value={phoneNumber} onChange={setPhoneNumber} error={e("phone")} type="tel" inputMode="tel" autoComplete="tel" placeholder="07xx xxx xxx" hint="The number you'll use for M-Pesa." enterKeyHint="next" />
+          <Field label="University or college (required)" value={institution} onChange={setInstitution} error={e("institution")} placeholder="e.g. Maseno University" autoComplete="organization" enterKeyHint="done" />
         </>
       )}
 
@@ -177,6 +181,7 @@ export function StudentSignupWizard({ onSwitchToLogin }: { onSwitchToLogin: () =
               ["Name", fullName, 2],
               ["Email", email, 2],
               ["Phone", phoneNumber, 2],
+              ["University", institution, 2],
               ["Password", "•".repeat(Math.min(password.length, 12)), 3],
               ["PIN", "••••", 3],
             ].map(([k, v, s]) => (
