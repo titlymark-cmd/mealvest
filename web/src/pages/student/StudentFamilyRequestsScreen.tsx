@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { useAuth } from "../../context/AuthContext";
-import { Users, CheckCircle2, XCircle, RefreshCw } from "lucide-react";
+import { Users, CheckCircle2, XCircle, RefreshCw, UserPlus, Share2 } from "lucide-react";
 
 type FamilyRequest = { id: string; parent_name: string; parent_email: string; parent_phone: string; relationship_label: string; created_at: string };
 
@@ -11,6 +11,8 @@ export default function StudentFamilyRequestsScreen() {
   const [busy, setBusy] = useState<string | null>(null);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
+  const [studentPhone, setStudentPhone] = useState("");
+  const [inviteBusy, setInviteBusy] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true); setError("");
@@ -24,6 +26,33 @@ export default function StudentFamilyRequestsScreen() {
   }, [authFetch]);
 
   useEffect(() => { void load(); }, [load]);
+
+  useEffect(() => {
+    let cancelled = false;
+    authFetch("/api/student/profile").then(async response => {
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error?.message || "Could not load your contact details.");
+      if (!cancelled) setStudentPhone(data.profile?.phone_number || "");
+    }).catch(err => { if (!cancelled) setError(err instanceof Error ? err.message : "Could not load your phone number."); });
+    return () => { cancelled = true; };
+  }, [authFetch]);
+
+  const inviteParent = async () => {
+    if (!studentPhone) { setError("Add a mobile number to your student profile before inviting a parent."); return; }
+    setInviteBusy(true); setError("");
+    const url = new URL("/register/parent", window.location.origin);
+    url.searchParams.set("studentPhone", studentPhone);
+    try {
+      const message = "Join me on MealVest as my parent so you can help fund my meal plan: " + url.toString();
+      if (navigator.share) await navigator.share({ title: "Join me on MealVest", text: message, url: url.toString() });
+      else {
+        await navigator.clipboard.writeText(message);
+        setMessage("Parent invitation link copied. Share it with your parent.");
+      }
+    } catch (err) {
+      if (err instanceof Error && err.name !== "AbortError") setError("Could not share the invitation. Please try again.");
+    } finally { setInviteBusy(false); }
+  };
 
   const respond = async (id: string, action: "accept" | "decline") => {
     setBusy(id); setError(""); setMessage("");
@@ -41,6 +70,11 @@ export default function StudentFamilyRequestsScreen() {
 
   return <div style={s.page}>
     <div style={s.header}><Users size={23}/><div><p style={s.eyebrow}>MEALVEST FAMILY</p><h1 style={s.title}>Family requests</h1><p style={s.muted}>Review who can connect to your student wallet.</p></div></div>
+    <section style={s.card}>
+      <div style={{display:"flex",gap:10,alignItems:"center"}}><UserPlus size={20}/><b>Invite a parent</b></div>
+      <p style={s.muted}>Share an invitation with your parent now, or do it later. They can create a parent account, connect to your student wallet, and help fund it.</p>
+      <button type="button" style={s.accept} disabled={inviteBusy || !studentPhone} onClick={()=>void inviteParent()}><Share2 size={16}/>{inviteBusy ? "Preparing invite…" : "Invite parent"}</button>
+    </section>
     {message && <p role="status" style={s.success}>{message}</p>}
     {error && <p role="alert" style={s.error}>{error}</p>}
     {loading ? <p style={s.muted}>Loading requests…</p> : requests.length === 0 ? <section style={s.card}><b>No pending requests</b><p style={s.muted}>When a parent requests to connect, you can review it here.</p><button style={s.button} onClick={() => void load()}><RefreshCw size={15}/> Refresh</button></section> :
