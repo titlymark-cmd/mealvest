@@ -59,15 +59,15 @@ export default function AdminUniversityAmbassadorsScreen() {
   })), [rankings]);
 
   const inviteMessage = selected
-    ? "Hello " + (contactName.trim() || "there") + "! 👋
+    ? `Hello ${contactName.trim() || "there"}! 👋
 
-You have been invited to become the MealVest University Ambassador for " + selected.name + ".
+You have been invited to become the MealVest University Ambassador for ${selected.name}.
 
-Activate your personal dashboard securely using this link: " + (inviteResult?.inviteUrl || "[create the invitation first]") + "
+Activate your personal dashboard securely using this link: ${inviteResult?.inviteUrl || "[create the invitation first]"}
 
 This personal link expires in 72 hours and can only be used once. You will set your password and PIN during first sign-in.
 
-MealVest Team"
+MealVest Team`
     : "";
 
   const createInvite = async () => {
