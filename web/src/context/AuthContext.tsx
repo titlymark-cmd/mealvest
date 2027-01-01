@@ -92,7 +92,7 @@ interface AuthContextValue {
   createLoginPin: (pin: string) => Promise<void>;
   /** Abandon the pending PIN step and go back to the password form. */
   cancelPendingLogin: () => void;
-  loginWithGoogle: (idToken: string) => Promise<void>;
+  loginWithGoogle: (idToken: string, institution: string) => Promise<void>;
   registerStudent: (input: Parameters<typeof authApi.registerStudent>[0]) => Promise<void>;
   registerHotel: (input: Parameters<typeof authApi.registerHotel>[0]) => Promise<void>;
   registerParent: (input: Parameters<typeof authApi.registerParent>[0]) => Promise<void>;
