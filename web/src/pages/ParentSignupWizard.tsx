@@ -27,7 +27,7 @@ export function ParentSignupWizard({ onSwitchToLogin }: { onSwitchToLogin: () =>
       await registerParent({fullName,email:email.trim(),phoneNumber,password,pin});
       // The auth provider applies the new parent session. Navigate explicitly
       // as well so registration never leaves the browser on the public route.
-      navigate(invitedStudentPhone ? "/parent?studentPhone=" + encodeURIComponent(invitedStudentPhone) : "/parent", { replace: true });
+      navigate(searchParams.toString() ? "/parent?" + searchParams.toString() : "/parent", { replace: true });
     } catch(err) {
       setError(err instanceof ApiError?err.message:"Unable to create your parent account. Please try again.");
     } finally {
