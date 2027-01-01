@@ -19,8 +19,7 @@
   "postStartCommand": "nohup npm run start --workspace=web > /tmp/mealvest-web.log 2>&1 &",
   "remoteEnv": {
     "HOST": "0.0.0.0",
-    "BROWSER": "none",
-    "DANGEROUSLY_DISABLE_HOST_CHECK": "true"
+    "BROWSER": "none"
   },
   "customizations": {
     "vscode": {
