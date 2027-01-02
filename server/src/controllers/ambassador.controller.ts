@@ -697,7 +697,7 @@ export async function createExistingAccountMembershipApproval(req: AuthedRequest
       throw new ApiError(400, "VALIDATION_FAILED", "University, full name, existing account email and approval reason are required.");
     }
     const result = await ambassadorInviteService.createExistingAccountMembershipApproval({
-      universityId, fullName, email, reason, approvedBy: req.user.id,
+      universityId, fullName, email, reason, approvedBy: req.user!.id,
     });
     res.status(201).json(result);
   } catch (err) { next(err); }
