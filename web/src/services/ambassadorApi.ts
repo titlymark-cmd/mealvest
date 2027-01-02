@@ -335,6 +335,7 @@ export interface AdminUniversityRanking {
   town: string;
   ambassadorName: string;
   ambassadorAssignedCount: number;
+  ambassadorMembershipCount: number;
   ambassadorActivatedCount: number;
   ambassadorLoggedInCount: number;
   metrics: {
