@@ -111,3 +111,17 @@ label,
     transform: rotate(360deg);
   }
 }
+
+
+/* Accessibility contrast pass: readable entered values, placeholders and controls. */
+input, textarea, select {
+  color: #fff7ed;
+  caret-color: #ffb347;
+}
+input::placeholder, textarea::placeholder {
+  color: rgba(255, 239, 220, 0.78);
+  opacity: 1;
+}
+select option { color: #2c1610; background: #fff7ed; }
+button svg, a svg, [role="button"] svg, [role="tab"] svg { flex-shrink: 0; opacity: 1; }
+:focus-visible { outline-color: #ffb347; }
