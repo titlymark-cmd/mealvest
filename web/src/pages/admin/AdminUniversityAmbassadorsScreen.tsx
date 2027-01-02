@@ -57,8 +57,9 @@ export default function AdminUniversityAmbassadorsScreen() {
   }, [authFetch, inviteResult?.userId, inviteStatus]);
 
   const rankings = useMemo(() => comparison?.rankings ?? [], [comparison]);
-  const partnered = rankings.filter(r => r.metrics.activeHotels > 0 || r.metrics.totalOrders > 0);
-  const partnerUniversities = rankings.filter(r => r.ambassadorAssignedCount > 0).length;
+  // A campus becomes a MealVest ambassador partner only after the invitee completes first-time signup.
+  const partnered = rankings.filter(r => r.ambassadorActivatedCount > 0);
+  const partnerUniversities = partnered.length;
   const assigned = rankings.reduce((sum, r) => sum + r.ambassadorAssignedCount, 0);
   const activated = rankings.reduce((sum, r) => sum + r.ambassadorActivatedCount, 0);
   const signedIn = rankings.reduce((sum, r) => sum + r.ambassadorLoggedInCount, 0);
@@ -263,8 +264,8 @@ MealVest Team`
         </section>
       </>}
 
-      <section className="uac-card"><div className="uac-head"><h2>University Directory</h2><span className="uac-pill">{directory.length} listed</span></div><p className="uac-note">Invite a campus representative. Unpartnered universities are listed here but are not counted as partners.</p>
-        <div className="uac-list">{directory.map((item,index)=>{const isPartner=partnered.some(r=>r.universityId===item.id);return <div className="uac-row" key={item.id}><span className={"uac-rank "+(isPartner?"first":"")}>{index+1}</span><div><div className="uac-name" style={{display:"flex",alignItems:"center",gap:5,flexWrap:"wrap"}}>{item.name}{item.ambassadorAssignedCount > 0 && <span title="Partnered university" aria-label="Partnered university" style={{display:"inline-flex",alignItems:"center",gap:3,color:"#16834a",fontSize:9,fontWeight:850}}><CheckCircle2 size={13} strokeWidth={2.8}/> Partnered</span>}</div><div className="uac-meta">{[item.town,item.county].filter(Boolean).join(", ") || "Not yet partnered"}</div></div><div className="uac-actions"><button className="uac-action uac-view" type="button" onClick={()=>setViewingUniversity(item)}><Eye size={13}/> View</button><button className="uac-action primary" type="button" onClick={()=>{setSelected(item);setContactName("");setContactPhone("");setContactEmail("");setInviteResult(null);setInviteError("");setInviteStatus("not_sent");}}><Send size={13}/> Invite</button></div></div>;})}</div>
+      <section className="uac-card"><div className="uac-head"><h2>University Directory</h2><span className="uac-pill">{directory.filter(item=>!partnered.some(r=>r.universityId===item.id)).length} unpartnered</span></div><p className="uac-note">Only universities without an activated ambassador appear here. Partnered campuses are shown above under Partner Activity.</p>
+        <div className="uac-list">{directory.filter(item=>!partnered.some(r=>r.universityId===item.id)).map((item,index)=><div className="uac-row" key={item.id}><span className="uac-rank">{index+1}</span><div><div className="uac-name">{item.name}</div><div className="uac-meta">{[item.town,item.county].filter(Boolean).join(", ") || "Not yet partnered"}</div></div><div className="uac-actions"><button className="uac-action uac-view" type="button" onClick={()=>setViewingUniversity(item)}><Eye size={13}/> View</button><button className="uac-action primary" type="button" onClick={()=>{setSelected(item);setContactName("");setContactPhone("");setContactEmail("");setInviteResult(null);setInviteError("");setInviteStatus("not_sent");}}><Send size={13}/> Invite</button></div></div>)}</div>
       </section>
 
       {viewingUniversity && <div className="uac-backdrop" role="presentation" onClick={()=>setViewingUniversity(null)}><section className="uac-modal" role="dialog" aria-modal="true" aria-label="University ambassador controls" onClick={e=>e.stopPropagation()}>
