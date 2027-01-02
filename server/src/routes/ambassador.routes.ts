@@ -6,6 +6,8 @@ export const ambassadorRouter = Router();
 
 // All ambassador command centre endpoints require authentication and authorized roles
 ambassadorRouter.use(requireAuth);
+// Existing students can accept a membership using their own authenticated session.
+ambassadorRouter.post("/membership/accept", ambassadorCtrl.acceptExistingAccountMembership);
 ambassadorRouter.use(requireRole("mealvest_admin", "university_ambassador", "team_member"));
 
 // University Scope & Selector
@@ -64,3 +66,5 @@ ambassadorRouter.post("/admin/universities/:universityId/ambassador-membership",
 ambassadorRouter.post("/admin/invitations", requireRole("mealvest_admin"), ambassadorCtrl.createAdminAmbassadorInvite);
 ambassadorRouter.post("/admin/invitations/:userId/resend", requireRole("mealvest_admin"), ambassadorCtrl.resendAdminAmbassadorInvite);
 ambassadorRouter.post("/admin/invitations/:userId/sent", requireRole("mealvest_admin"), ambassadorCtrl.markAdminAmbassadorInviteSent);
+
+ambassadorRouter.post("/admin/existing-account-membership-approvals", requireRole("mealvest_admin"), ambassadorCtrl.createExistingAccountMembershipApproval);
