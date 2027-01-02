@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Activity, Bell, GraduationCap, RefreshCw, ShoppingBag, Users, X, Eye, Send, MessageCircle, Mail, Smartphone, CheckCircle2 } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
-import { fetchAdminUniversityComparison, createAdminAmbassadorInvite, markAdminAmbassadorInviteSent, updateAdminAmbassadorMembership, AdminComparisonData, UniversityItem, AdminAmbassadorInviteResult } from "../../services/ambassadorApi";
+import { fetchAdminUniversityComparison, createAdminAmbassadorInvite, markAdminAmbassadorInviteSent, updateAdminAmbassadorMembership, createExistingAccountMembershipApproval, AdminComparisonData, UniversityItem, AdminAmbassadorInviteResult, ExistingAccountMembershipApprovalResult } from "../../services/ambassadorApi";
 import { Spinner } from "../../components/Spinner";
 
 const COLORS = ["#c94e00", "#57270d", "#e99a00", "#d9a16d", "#f5d7b9", "#a94c0b"];
@@ -11,6 +11,14 @@ export default function AdminUniversityAmbassadorsScreen() {
   const { authFetch } = useAuth();
   const navigate = useNavigate();
   const [viewingUniversity, setViewingUniversity] = useState<UniversityItem | null>(null);
+  const [existingApprovalUniversity, setExistingApprovalUniversity] = useState<UniversityItem | null>(null);
+  const [existingAccountName, setExistingAccountName] = useState("");
+  const [existingAccountEmail, setExistingAccountEmail] = useState("");
+  const [existingAccountPhone, setExistingAccountPhone] = useState("");
+  const [existingApprovalReason, setExistingApprovalReason] = useState("");
+  const [existingApproval, setExistingApproval] = useState<ExistingAccountMembershipApprovalResult | null>(null);
+  const [existingApprovalError, setExistingApprovalError] = useState("");
+  const [approvingExisting, setApprovingExisting] = useState(false);
   const [comparison, setComparison] = useState<AdminComparisonData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -114,6 +122,42 @@ MealVest Team`
     }
   };
 
+
+
+  const approveExistingAccount = async () => {
+    if (!existingApprovalUniversity || approvingExisting) return;
+    setApprovingExisting(true);
+    setExistingApprovalError("");
+    setExistingApproval(null);
+    try {
+      const result = await createExistingAccountMembershipApproval(authFetch, {
+        universityId: existingApprovalUniversity.id,
+        fullName: existingAccountName,
+        email: existingAccountEmail,
+        reason: existingApprovalReason,
+      });
+      setExistingApproval(result);
+      await refresh();
+    } catch (err) {
+      setExistingApprovalError(err instanceof Error ? err.message : "Could not approve existing student account.");
+    } finally {
+      setApprovingExisting(false);
+    }
+  };
+  const existingApprovalMessage = existingApproval
+    ? `Hello ${existingApproval.fullName},\\n\\nMealVest has approved your existing student account for University Ambassador membership at ${existingApproval.universityName}.\\n\\nTo accept, first sign in to your existing MealVest student account, then open this personal one-time link: ${existingApproval.approvalUrl}\\n\\nYour student account, wallet and transaction history remain unchanged. This link expires in 72 hours and can only be used by the approved account while signed in.\\n\\nMealVest Team`
+    : "";
+  const shareExistingApproval = (channel: "whatsapp" | "gmail" | "sms") => {
+    if (!existingApproval) return;
+    if (channel === "gmail") {
+      window.open("https://mail.google.com/mail/?view=cm&fs=1&to=" + encodeURIComponent(existingApproval.email) + "&su=" + encodeURIComponent("MealVest Ambassador Membership Approval") + "&body=" + encodeURIComponent(existingApprovalMessage), "_blank", "noopener,noreferrer");
+      return;
+    }
+    const phone = normalisePhone(existingAccountPhone);
+    if (!phone.startsWith("254") || phone.length !== 12) { window.alert("Enter a valid Kenyan mobile number to share by WhatsApp or SMS."); return; }
+    if (channel === "whatsapp") window.open("https://wa.me/" + phone + "?text=" + encodeURIComponent(existingApprovalMessage), "_blank", "noopener,noreferrer");
+    else window.location.href = "sms:+" + phone + "?body=" + encodeURIComponent(existingApprovalMessage);
+  };
 
   const manageMembership = async (item: UniversityItem, action: "suspend" | "revoke" | "restore") => {
     const labels = { suspend: "suspend", revoke: "permanently revoke", restore: "restore" };
@@ -227,6 +271,7 @@ MealVest Team`
         <div className="uac-modal-head"><div><h3>{viewingUniversity.name}</h3><p>University ambassador administration</p></div><button className="uac-close" type="button" onClick={()=>setViewingUniversity(null)} aria-label="Close"><X size={17}/></button></div>
         <div className="uac-form">
           <button className="uac-send email" type="button" onClick={()=>navigate(`/ambassador/overview?universityId=${encodeURIComponent(viewingUniversity.id)}&adminView=1`)}>Open ambassador dashboard</button>
+          {(viewingUniversity.ambassadorAssignedCount ?? 0) === 0 && <button className="uac-send email" type="button" onClick={()=>{const item=viewingUniversity;setViewingUniversity(null);setExistingApprovalUniversity(item);setExistingAccountName("");setExistingAccountEmail("");setExistingAccountPhone("");setExistingApprovalReason("");setExistingApproval(null);setExistingApprovalError("");}}>Approve existing student account</button>}
           {(viewingUniversity.ambassadorAssignedCount ?? 0) === 0 && <button className="uac-send email" type="button" onClick={()=>{const item=viewingUniversity;setViewingUniversity(null);setSelected(item);setContactName("");setContactPhone("");setContactEmail("");setInviteResult(null);setInviteError("");setInviteStatus("not_sent");}}>Invite ambassador · WhatsApp / Gmail / SMS</button>}
           {(viewingUniversity.ambassadorMembershipCount ?? 0) > 0 && <>
             <button className="uac-send email" type="button" onClick={()=>{void manageMembership(viewingUniversity,"suspend");}}>Suspend membership</button>
@@ -235,6 +280,25 @@ MealVest Team`
           </>}
           <button className="uac-send" style={{background:"#eee5dc",color:"#432718"}} type="button" onClick={()=>setViewingUniversity(null)}>Back to university directory</button>
           <p className="uac-note">Membership controls preserve the existing MealVest account and ledger. Each change requires an administrator reason.</p>
+        </div>
+      </section></div>}
+
+      {existingApprovalUniversity && <div className="uac-backdrop" role="presentation" onClick={()=>setExistingApprovalUniversity(null)}><section className="uac-modal" role="dialog" aria-modal="true" aria-label="Approve existing student account" onClick={e=>e.stopPropagation()}>
+        <div className="uac-modal-head"><div><h3>Approve existing student account</h3><p>{existingApprovalUniversity.name}</p></div><button className="uac-close" type="button" onClick={()=>setExistingApprovalUniversity(null)} aria-label="Close"><X size={17}/></button></div>
+        <p className="uac-note">Use this when the student already has a MealVest login but has no meal plan or profile access. No duplicate account is created and no phone-number match is required.</p>
+        <div className="uac-form">
+          <label className="uac-field">Student's full name<input value={existingAccountName} onChange={e=>setExistingAccountName(e.target.value)} placeholder="Full name"/></label>
+          <label className="uac-field">Email on their existing MealVest account<input type="email" value={existingAccountEmail} onChange={e=>setExistingAccountEmail(e.target.value)} placeholder="Existing login email"/></label>
+          <label className="uac-field">WhatsApp / SMS number for sharing (optional)<input type="tel" value={existingAccountPhone} onChange={e=>setExistingAccountPhone(e.target.value)} placeholder="07XX XXX XXX"/></label>
+          <label className="uac-field">Administrator approval reason<textarea value={existingApprovalReason} onChange={e=>setExistingApprovalReason(e.target.value)} placeholder="Why is this existing student being approved?" rows={3}/></label>
+          <button className="uac-send email" style={{width:"100%"}} type="button" onClick={()=>void approveExistingAccount()} disabled={approvingExisting || !existingAccountName.trim() || !existingAccountEmail.trim() || existingApprovalReason.trim().length<8}>{approvingExisting ? "Issuing secure approval…" : "Approve account & issue acceptance link"}</button>
+          {existingApprovalError && <div className="uac-error" role="alert">{existingApprovalError}</div>}
+          {existingApproval && <>
+            <div className="uac-message"><b>{existingApproval.fullName}</b> · {existingApproval.universityName}<br/>Existing account located. Administrator approval recorded.<br/>Membership is still pending until the student signs in and accepts.<br/>Expires: {new Date(existingApproval.expiresAt).toLocaleString()}<br/><br/>{existingApproval.approvalUrl}</div>
+            <div className="uac-send-grid"><button className="uac-send whatsapp" type="button" onClick={()=>shareExistingApproval("whatsapp")} disabled={!existingAccountPhone.trim()}><MessageCircle size={15}/> WhatsApp</button><button className="uac-send email" type="button" onClick={()=>shareExistingApproval("gmail")}><Mail size={15}/> Gmail</button><button className="uac-send sms" type="button" onClick={()=>shareExistingApproval("sms")} disabled={!existingAccountPhone.trim()}><Smartphone size={15}/> Messages</button></div>
+            <div className="uac-message">{existingApprovalMessage}</div>
+          </>}
+          <p className="uac-note">The link is single-use and expires after 72 hours. Acceptance requires the approved student to be signed in to the matching existing MealVest account. Their student role, wallet and ledger are preserved.</p>
         </div>
       </section></div>}
       {selected && <div className="uac-backdrop" role="presentation" onClick={()=>setSelected(null)}><section className="uac-modal" role="dialog" aria-modal="true" aria-label="Invite university ambassador" onClick={e=>e.stopPropagation()}>
