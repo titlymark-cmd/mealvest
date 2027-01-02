@@ -12,6 +12,8 @@ export interface UniversityItem {
   slug: string;
   county?: string;
   town?: string;
+  ambassadorAssignedCount?: number;
+  ambassadorMembershipCount?: number;
 }
 
 export interface AmbassadorScope {
