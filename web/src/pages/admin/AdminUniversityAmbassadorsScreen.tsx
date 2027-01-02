@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { Activity, Bell, GraduationCap, RefreshCw, ShoppingBag, Users, X, Eye, Send, MessageCircle, Mail, Smartphone, CheckCircle2 } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
-import { fetchAdminUniversityComparison, createAdminAmbassadorInvite, markAdminAmbassadorInviteSent, AdminComparisonData, UniversityItem, AdminAmbassadorInviteResult } from "../../services/ambassadorApi";
+import { fetchAdminUniversityComparison, createAdminAmbassadorInvite, markAdminAmbassadorInviteSent, updateAdminAmbassadorMembership, AdminComparisonData, UniversityItem, AdminAmbassadorInviteResult } from "../../services/ambassadorApi";
 import { Spinner } from "../../components/Spinner";
 
 const COLORS = ["#c94e00", "#57270d", "#e99a00", "#d9a16d", "#f5d7b9", "#a94c0b"];
@@ -111,6 +111,21 @@ MealVest Team`
     }
   };
 
+
+  const manageMembership = async (item: UniversityItem, action: "suspend" | "revoke" | "restore") => {
+    const labels = { suspend: "suspend", revoke: "permanently revoke", restore: "restore" };
+    const reason = window.prompt(`Reason to ${labels[action]} the ambassador membership at ${item.name} (minimum 8 characters):`);
+    if (!reason || reason.trim().length < 8) return;
+    if (!window.confirm(`Confirm ${labels[action]} for the ambassador assigned to ${item.name}? The existing student account and ledger will be preserved.`)) return;
+    try {
+      await updateAdminAmbassadorMembership(authFetch, item.id, action, reason.trim());
+      await refresh();
+      window.alert(`Ambassador membership ${action === "restore" ? "restored" : action === "suspend" ? "suspended" : "revoked"} successfully. The underlying account and ledger were not deleted.`);
+    } catch (err) {
+      window.alert(err instanceof Error ? err.message : "Could not update ambassador membership.");
+    }
+  };
+
   const normalisePhone = (value: string) => {
     let digits = value.replace(/\D/g, "");
     if (digits.startsWith("0")) digits = "254" + digits.slice(1);
@@ -202,7 +217,7 @@ MealVest Team`
       </>}
 
       <section className="uac-card"><div className="uac-head"><h2>University Directory</h2><span className="uac-pill">{directory.length} listed</span></div><p className="uac-note">Invite a campus representative. Unpartnered universities are listed here but are not counted as partners.</p>
-        <div className="uac-list">{directory.map((item,index)=>{const isPartner=partnered.some(r=>r.universityId===item.id);return <div className="uac-row" key={item.id}><span className={"uac-rank "+(isPartner?"first":"")}>{index+1}</span><div><div className="uac-name" style={{display:"flex",alignItems:"center",gap:5,flexWrap:"wrap"}}>{item.name}{item.ambassadorAssignedCount > 0 && <span title="Partnered university" aria-label="Partnered university" style={{display:"inline-flex",alignItems:"center",gap:3,color:"#16834a",fontSize:9,fontWeight:850}}><CheckCircle2 size={13} strokeWidth={2.8}/> Partnered</span>}</div><div className="uac-meta">{[item.town,item.county].filter(Boolean).join(", ") || "Not yet partnered"}</div></div><div className="uac-actions"><button className="uac-action" type="button" onClick={()=>{setSelected(item);setContactName("");setContactPhone("");setContactEmail("");setInviteResult(null);setInviteError("");setInviteStatus("not_sent");}}><Eye size={12}/> View</button><button className="uac-action primary" type="button" onClick={()=>{setSelected(item);setContactName("");setContactPhone("");setContactEmail("");setInviteResult(null);setInviteError("");}}><Send size={12}/> Invite</button></div></div>;})}</div>
+        <div className="uac-list">{directory.map((item,index)=>{const isPartner=partnered.some(r=>r.universityId===item.id);return <div className="uac-row" key={item.id}><span className={"uac-rank "+(isPartner?"first":"")}>{index+1}</span><div><div className="uac-name" style={{display:"flex",alignItems:"center",gap:5,flexWrap:"wrap"}}>{item.name}{item.ambassadorAssignedCount > 0 && <span title="Partnered university" aria-label="Partnered university" style={{display:"inline-flex",alignItems:"center",gap:3,color:"#16834a",fontSize:9,fontWeight:850}}><CheckCircle2 size={13} strokeWidth={2.8}/> Partnered</span>}</div><div className="uac-meta">{[item.town,item.county].filter(Boolean).join(", ") || "Not yet partnered"}</div></div><div className="uac-actions"><button className="uac-action" type="button" onClick={()=>{setSelected(item);setContactName("");setContactPhone("");setContactEmail("");setInviteResult(null);setInviteError("");setInviteStatus("not_sent");}}><Eye size={12}/> View</button><button className="uac-action primary" type="button" onClick={()=>{setSelected(item);setContactName("");setContactPhone("");setContactEmail("");setInviteResult(null);setInviteError("");}}><Send size={12}/> Invite</button>{item.ambassadorAssignedCount > 0 && <><button className="uac-action" type="button" onClick={()=>void manageMembership(item,"suspend")}>Suspend</button><button className="uac-action" type="button" onClick={()=>void manageMembership(item,"revoke")}>Revoke</button><button className="uac-action" type="button" onClick={()=>void manageMembership(item,"restore")}>Restore</button></>}</div></div>;})}</div>
       </section>
 
       {selected && <div className="uac-backdrop" role="presentation" onClick={()=>setSelected(null)}><section className="uac-modal" role="dialog" aria-modal="true" aria-label="Invite university ambassador" onClick={e=>e.stopPropagation()}>
