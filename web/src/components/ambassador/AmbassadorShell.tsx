@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useEffect, useState, useCallback } from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { AmbassadorSidebar } from "./AmbassadorSidebar";
 import { AmbassadorLoadError } from "./AmbassadorLoadError";
 import { NotificationBell } from "../notifications/NotificationBell";
@@ -37,6 +37,7 @@ export function useAmbassador() {
 
 export function AmbassadorShell({ children }: { children: React.ReactNode }) {
   const { authFetch, user } = useAuth();
+  const location = useLocation();
   const { width } = useWindowSize();
   const isMobile = width < SIDEBAR_MOBILE_BREAKPOINT;
 
@@ -67,8 +68,11 @@ export function AmbassadorShell({ children }: { children: React.ReactNode }) {
   }, [authFetch]);
 
   useEffect(() => {
-    loadData();
-  }, [loadData]);
+    const params = new URLSearchParams(location.search);
+    const requestedUniversityId = params.get("universityId") || undefined;
+    const adminView = params.get("adminView") === "1" && user?.role === "mealvest_admin";
+    void loadData(adminView ? requestedUniversityId : undefined);
+  }, [loadData, location.search, user?.role]);
 
   const handleSelectUniversity = (uni: UniversityItem) => {
     void loadData(uni.id);
