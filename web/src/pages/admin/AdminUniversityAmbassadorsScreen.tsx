@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { Activity, Bell, GraduationCap, RefreshCw, ShoppingBag, Users, X, Eye, Send, MessageCircle, Mail, Smartphone } from "lucide-react";
+import { Activity, Bell, GraduationCap, RefreshCw, ShoppingBag, Users, X, Eye, Send, MessageCircle, Mail, Smartphone, CheckCircle2 } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { fetchAdminUniversityComparison, createAdminAmbassadorInvite, markAdminAmbassadorInviteSent, AdminComparisonData, UniversityItem, AdminAmbassadorInviteResult } from "../../services/ambassadorApi";
 import { Spinner } from "../../components/Spinner";
@@ -47,7 +47,10 @@ export default function AdminUniversityAmbassadorsScreen() {
 
   const rankings = useMemo(() => comparison?.rankings ?? [], [comparison]);
   const partnered = rankings.filter(r => r.metrics.activeHotels > 0 || r.metrics.totalOrders > 0);
-  const assigned = partnered.filter(r => r.ambassadorName && r.ambassadorName !== "Unassigned").length;
+  const partnerUniversities = rankings.filter(r => r.ambassadorAssignedCount > 0).length;
+  const assigned = rankings.reduce((sum, r) => sum + r.ambassadorAssignedCount, 0);
+  const activated = rankings.reduce((sum, r) => sum + r.ambassadorActivatedCount, 0);
+  const signedIn = rankings.reduce((sum, r) => sum + r.ambassadorLoggedInCount, 0);
   const orders = partnered.reduce((sum, r) => sum + r.metrics.totalOrders, 0);
   const redeemed = partnered.reduce((sum, r) => sum + r.metrics.completedOrders, 0);
   const gmv = partnered.reduce((sum, r) => sum + r.metrics.totalGmvKes, 0);
@@ -55,7 +58,7 @@ export default function AdminUniversityAmbassadorsScreen() {
   const unassignedStudents = comparison?.unassignedStudentAccounts ?? 0;
   const maxOrders = Math.max(1, ...rankings.map(r => r.metrics.totalOrders));
   const directory = useMemo(() => rankings.map(r => ({
-    id: r.universityId, name: r.name, slug: r.slug, county: r.county, town: r.town
+    id: r.universityId, name: r.name, slug: r.slug, county: r.county, town: r.town, ambassadorAssignedCount: r.ambassadorAssignedCount
   })), [rankings]);
 
   const inviteMessage = selected
@@ -156,8 +159,8 @@ MealVest Team`
       {error && <div className="uac-error" role="alert">{error}</div>}
       {loading && !comparison ? <div className="uac-card" style={{display:"flex",justifyContent:"center",padding:30}}><Spinner size="large" color="#c94e00"/></div> : <>
         <div className="uac-kpis">
-          <div className="uac-kpi"><span className="uac-kpi-icon"><GraduationCap size={22}/></span><div><span className="uac-kpi-label">Partnered universities</span><div className="uac-kpi-value">{partnered.length}</div></div></div>
-          <div className="uac-kpi"><span className="uac-kpi-icon"><Users size={22}/></span><div><span className="uac-kpi-label">Ambassadors assigned</span><div className="uac-kpi-value">{assigned}</div><span className="uac-kpi-sub">{Math.max(0,partnered.length-assigned)} unassigned</span></div></div>
+          <div className="uac-kpi"><span className="uac-kpi-icon"><GraduationCap size={22}/></span><div><span className="uac-kpi-label">Partnered universities</span><div className="uac-kpi-value">{partnerUniversities}</div></div></div>
+          <div className="uac-kpi"><span className="uac-kpi-icon"><Users size={22}/></span><div><span className="uac-kpi-label">Ambassadors assigned</span><div className="uac-kpi-value">{assigned}</div><span className="uac-kpi-sub">{activated} activated · {signedIn} signed in</span></div></div>
           <div className="uac-kpi"><span className="uac-kpi-icon"><Activity size={22}/></span><div><span className="uac-kpi-label">Verified students</span><div className="uac-kpi-value">{students}</div><span className="uac-kpi-sub">{unassignedStudents} accounts without campus</span></div></div>
           <div className="uac-kpi"><span className="uac-kpi-icon"><ShoppingBag size={22}/></span><div><span className="uac-kpi-label">Orders</span><div className="uac-kpi-value">{orders.toLocaleString("en-KE")}</div><span className="uac-kpi-sub">{redeemed} redeemed · KSh {Math.round(gmv).toLocaleString("en-KE")} GMV</span></div></div>
         </div>
@@ -199,7 +202,7 @@ MealVest Team`
       </>}
 
       <section className="uac-card"><div className="uac-head"><h2>University Directory</h2><span className="uac-pill">{directory.length} listed</span></div><p className="uac-note">Invite a campus representative. Unpartnered universities are listed here but are not counted as partners.</p>
-        <div className="uac-list">{directory.map((item,index)=>{const isPartner=partnered.some(r=>r.universityId===item.id);return <div className="uac-row" key={item.id}><span className={"uac-rank "+(isPartner?"first":"")}>{index+1}</span><div><div className="uac-name">{item.name}</div><div className="uac-meta">{[item.town,item.county].filter(Boolean).join(", ") || "Not yet partnered"}</div></div><div className="uac-actions"><button className="uac-action" type="button" onClick={()=>{setSelected(item);setContactName("");setContactPhone("");setContactEmail("");setInviteResult(null);setInviteError("");setInviteStatus("not_sent");}}><Eye size={12}/> View</button><button className="uac-action primary" type="button" onClick={()=>{setSelected(item);setContactName("");setContactPhone("");setContactEmail("");setInviteResult(null);setInviteError("");}}><Send size={12}/> Invite</button></div></div>;})}</div>
+        <div className="uac-list">{directory.map((item,index)=>{const isPartner=partnered.some(r=>r.universityId===item.id);return <div className="uac-row" key={item.id}><span className={"uac-rank "+(isPartner?"first":"")}>{index+1}</span><div><div className="uac-name" style={{display:"flex",alignItems:"center",gap:5,flexWrap:"wrap"}}>{item.name}{item.ambassadorAssignedCount > 0 && <span title="Partnered university" aria-label="Partnered university" style={{display:"inline-flex",alignItems:"center",gap:3,color:"#16834a",fontSize:9,fontWeight:850}}><CheckCircle2 size={13} strokeWidth={2.8}/> Partnered</span>}</div><div className="uac-meta">{[item.town,item.county].filter(Boolean).join(", ") || "Not yet partnered"}</div></div><div className="uac-actions"><button className="uac-action" type="button" onClick={()=>{setSelected(item);setContactName("");setContactPhone("");setContactEmail("");setInviteResult(null);setInviteError("");setInviteStatus("not_sent");}}><Eye size={12}/> View</button><button className="uac-action primary" type="button" onClick={()=>{setSelected(item);setContactName("");setContactPhone("");setContactEmail("");setInviteResult(null);setInviteError("");}}><Send size={12}/> Invite</button></div></div>;})}</div>
       </section>
 
       {selected && <div className="uac-backdrop" role="presentation" onClick={()=>setSelected(null)}><section className="uac-modal" role="dialog" aria-modal="true" aria-label="Invite university ambassador" onClick={e=>e.stopPropagation()}>
