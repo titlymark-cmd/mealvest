@@ -148,7 +148,7 @@ export async function createUniversityAmbassadorInvite(input: CreateAmbassadorIn
         [userId, fullName, phoneNumber, email]
       );
       await client.query(
-        "INSERT INTO ambassador_assignments (ambassador_id, university_id, status) VALUES ($1, $2, 'active')",
+        "INSERT INTO ambassador_assignments (ambassador_id, university_id, status) VALUES ($1, $2, 'pending')",
         [profile.rows[0].id, input.universityId]
       );
     }
