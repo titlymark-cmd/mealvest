@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { useSearchParams } from "react-router-dom";
 import { CheckCircle2, ShieldCheck } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { acceptExistingAccountMembership } from "../../services/ambassadorApi";
@@ -7,7 +7,6 @@ import { acceptExistingAccountMembership } from "../../services/ambassadorApi";
 export default function AcceptAmbassadorMembershipScreen() {
   const { authFetch, user } = useAuth();
   const [params] = useSearchParams();
-  const navigate = useNavigate();
   const [status, setStatus] = useState<"working" | "success" | "error">("working");
   const [message, setMessage] = useState("Checking your signed-in MealVest account and one-time approval…");
   const token = params.get("token") || "";
