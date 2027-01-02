@@ -1,4 +1,4 @@
-import { randomBytes } from "crypto";
+import { createHash, randomBytes } from "crypto";
 import { pool } from "../config/db";
 import { env } from "../config/env";
 import { ApiError } from "../middleware/errorHandler";
@@ -202,4 +202,129 @@ export async function markUniversityAmbassadorInviteSent(userId: string): Promis
   );
   if (!result.rows.length) throw new ApiError(404, "INVITATION_NOT_FOUND", "Pending ambassador invitation not found.");
   return { status: result.rows[0].activated_at ? "active" : "pending" };
+}
+
+
+export interface ExistingAccountMembershipApprovalInput {
+  universityId: string;
+  fullName: string;
+  email: string;
+  reason: string;
+  approvedBy: string;
+}
+
+export async function createExistingAccountMembershipApproval(input: ExistingAccountMembershipApprovalInput): Promise<{
+  userId: string; fullName: string; email: string; universityName: string; approvalUrl: string; expiresAt: string;
+}> {
+  const fullName = input.fullName.trim();
+  const email = input.email.trim().toLowerCase();
+  const reason = input.reason.trim();
+  if (fullName.length < 2 || fullName.length > 120) throw new ApiError(400, "INVALID_NAME", "Enter the student's full name.");
+  if (!EMAIL_RE.test(email) || email.length > 254) throw new ApiError(400, "INVALID_EMAIL", "Enter the email on the existing MealVest account.");
+  if (reason.length < 8 || reason.length > 500) throw new ApiError(400, "INVALID_REASON", "Provide an approval reason of at least 8 characters.");
+  if (!env.appBaseUrl) throw new ApiError(503, "APP_URL_NOT_CONFIGURED", "Membership acceptance links are unavailable until APP_BASE_URL is configured.");
+
+  const rawToken = randomBytes(32).toString("base64url");
+  const tokenHash = createHash("sha256").update(rawToken).digest("hex");
+  const client = await pool.connect();
+  let result: { userId: string; fullName: string; email: string; universityName: string; expiresAt: string };
+  try {
+    await client.query("BEGIN");
+    const account = await client.query<{ id: string; role: string; account_status: string; email: string }>(
+      "SELECT id, role, account_status, email FROM users WHERE lower(email) = $1 FOR UPDATE",
+      [email]
+    );
+    if (account.rows.length !== 1) throw new ApiError(404, "EXISTING_ACCOUNT_NOT_FOUND", "No existing MealVest account was found for that email.");
+    const user = account.rows[0];
+    if (user.role !== "student" || user.account_status !== "active") {
+      throw new ApiError(409, "ACCOUNT_NOT_ELIGIBLE", "This workflow currently supports active student accounts. No account was changed.");
+    }
+    const university = await client.query<{ id: string; name: string; is_active: boolean }>(
+      "SELECT id, name, is_active FROM universities WHERE id = $1 FOR SHARE", [input.universityId]
+    );
+    if (!university.rows[0]?.is_active) throw new ApiError(404, "UNIVERSITY_NOT_FOUND", "This university is unavailable.");
+    const existingProfile = await client.query<{ id: string }>(
+      "SELECT id FROM university_ambassadors WHERE user_id = $1 FOR UPDATE", [user.id]
+    );
+    if (existingProfile.rows.length) throw new ApiError(409, "AMBASSADOR_PROFILE_EXISTS", "This account already has an ambassador profile. Use the existing membership controls.");
+    const occupied = await client.query(
+      "SELECT 1 FROM ambassador_assignments WHERE university_id = $1 AND status IN ('pending','active','suspended') LIMIT 1 FOR UPDATE",
+      [input.universityId]
+    );
+    if (occupied.rows.length) throw new ApiError(409, "UNIVERSITY_ALREADY_ASSIGNED", "This university already has an ambassador membership or pending invitation.");
+    const profile = await client.query<{ id: string }>(
+      "INSERT INTO university_ambassadors (user_id, full_name, email, phone_number, activated_at) VALUES ($1,$2,$3,NULL,NULL) RETURNING id",
+      [user.id, fullName, user.email]
+    );
+    await client.query(
+      "INSERT INTO ambassador_assignments (ambassador_id, university_id, status) VALUES ($1,$2,'pending')",
+      [profile.rows[0].id, input.universityId]
+    );
+    const approval = await client.query<{ expires_at: Date }>(
+      "INSERT INTO ambassador_membership_approvals (user_id, university_id, approved_by, approval_reason, token_hash, expires_at) VALUES ($1,$2,$3,$4,$5,NOW() + INTERVAL '72 hours') RETURNING expires_at",
+      [user.id, input.universityId, input.approvedBy, reason, tokenHash]
+    );
+    await client.query(
+      `INSERT INTO admin_audit_log (actor_user_id, actor_role, action, target_type, target_id, outcome, metadata)
+       VALUES ($1,'mealvest_admin','ambassador_existing_account_approved','ambassador_membership',$2,'success',$3::jsonb)`,
+      [input.approvedBy, user.id, JSON.stringify({ userId: user.id, email: user.email, fullName, universityId: input.universityId, universityName: university.rows[0].name, reason })]
+    );
+    await client.query("COMMIT");
+    result = { userId: user.id, fullName, email: user.email, universityName: university.rows[0].name, expiresAt: approval.rows[0].expires_at.toISOString() };
+  } catch (err) {
+    await client.query("ROLLBACK").catch(() => {});
+    throw err;
+  } finally {
+    client.release();
+  }
+  return { ...result, approvalUrl: `${env.appBaseUrl}/ambassador/accept-membership?token=${encodeURIComponent(rawToken)}` };
+}
+
+export async function acceptExistingAccountMembership(userId: string, rawToken: string): Promise<{ universityId: string; universityName: string; fullName: string }> {
+  if (typeof rawToken !== "string" || rawToken.length < 30 || rawToken.length > 200) throw new ApiError(400, "INVALID_MEMBERSHIP_TOKEN", "This membership link is invalid.");
+  const tokenHash = createHash("sha256").update(rawToken).digest("hex");
+  const client = await pool.connect();
+  let accepted: { universityId: string; universityName: string; fullName: string };
+  try {
+    await client.query("BEGIN");
+    const approval = await client.query<{ id: string; user_id: string; university_id: string; approved_by: string; expires_at: Date; accepted_at: Date | null; revoked_at: Date | null; full_name: string; university_name: string }>(
+      `SELECT ama.id, ama.user_id, ama.university_id, ama.approved_by, ama.expires_at, ama.accepted_at, ama.revoked_at,
+              ua.full_name, un.name AS university_name
+         FROM ambassador_membership_approvals ama
+         JOIN university_ambassadors ua ON ua.user_id = ama.user_id
+         JOIN universities un ON un.id = ama.university_id
+        WHERE ama.token_hash = $1 FOR UPDATE OF ama`,
+      [tokenHash]
+    );
+    const row = approval.rows[0];
+    if (!row || row.user_id !== userId || row.revoked_at || row.accepted_at || row.expires_at.getTime() <= Date.now()) {
+      throw new ApiError(400, "MEMBERSHIP_LINK_INVALID", "This link is invalid, expired, already used, or belongs to another MealVest account. Sign in to the approved student account and use its personal link.");
+    }
+    await client.query(
+      "UPDATE ambassador_membership_approvals SET accepted_at = NOW() WHERE id = $1 AND accepted_at IS NULL AND revoked_at IS NULL",
+      [row.id]
+    );
+    await client.query(
+      "UPDATE ambassador_assignments SET status = 'active', updated_at = NOW() WHERE ambassador_id = (SELECT id FROM university_ambassadors WHERE user_id = $1) AND university_id = $2 AND status = 'pending'",
+      [userId, row.university_id]
+    );
+    await client.query("UPDATE university_ambassadors SET activated_at = NOW(), updated_at = NOW() WHERE user_id = $1", [userId]);
+    await client.query(
+      "INSERT INTO user_roles (user_id, role, granted_by) VALUES ($1,'university_ambassador',$2) ON CONFLICT (user_id,role) DO NOTHING",
+      [userId, row.approved_by]
+    );
+    await client.query(
+      `INSERT INTO admin_audit_log (actor_user_id, actor_role, action, target_type, target_id, outcome, metadata)
+       VALUES ($1,'student','ambassador_membership_accepted','ambassador_membership',$2,'success',$3::jsonb)`,
+      [userId, row.id, JSON.stringify({ universityId: row.university_id, universityName: row.university_name, approvedBy: row.approved_by })]
+    );
+    await client.query("COMMIT");
+    accepted = { universityId: row.university_id, universityName: row.university_name, fullName: row.full_name };
+  } catch (err) {
+    await client.query("ROLLBACK").catch(() => {});
+    throw err;
+  } finally {
+    client.release();
+  }
+  return accepted;
 }
