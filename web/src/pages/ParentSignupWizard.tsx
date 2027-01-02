@@ -11,7 +11,6 @@ export function ParentSignupWizard({ onSwitchToLogin }: { onSwitchToLogin: () =>
   const { registerParent } = useAuth();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const invitedStudentPhone = searchParams.get("studentPhone") || "";
   const [fullName,setFullName]=useState("");
   const [email,setEmail]=useState("");
   const [phoneNumber,setPhoneNumber]=useState("");
