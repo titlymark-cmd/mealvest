@@ -29,7 +29,7 @@ export interface UniversityScope {
  * Cross-university access is strictly blocked with a 403 FORBIDDEN.
  */
 export async function resolveUniversityScope(
-  user: { id: string; role: string },
+  user: { id: string; role: string; roles?: string[] },
   requestedUniversityId?: string
 ): Promise<UniversityScope> {
   if (user.role === "mealvest_admin") {
@@ -61,7 +61,7 @@ export async function resolveUniversityScope(
     };
   }
 
-  if (user.role === "university_ambassador") {
+  if (user.role === "university_ambassador" || user.roles?.includes("university_ambassador")) {
     const res = await pool.query<{ university_id: string; name: string; slug: string }>(
       `SELECT aa.university_id, u.name, u.slug
          FROM ambassador_assignments aa
