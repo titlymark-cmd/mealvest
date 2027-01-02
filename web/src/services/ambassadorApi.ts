@@ -766,3 +766,18 @@ export async function markAdminAmbassadorInviteSent(authFetch: AuthFetch, userId
   const res = await authFetch(`/api/ambassador/admin/invitations/${encodeURIComponent(userId)}/sent`, { method: "POST" });
   return parseOrError(res, "Could not mark the invitation as sent.");
 }
+
+
+export async function updateAdminAmbassadorMembership(
+  authFetch: AuthFetch,
+  universityId: string,
+  action: "suspend" | "revoke" | "restore",
+  reason: string
+): Promise<{ ok: boolean; status: string; ambassadorName: string; universityName: string }> {
+  const res = await authFetch(`/api/ambassador/admin/universities/${encodeURIComponent(universityId)}/ambassador-membership`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ action, reason }),
+  });
+  return parseOrError(res, "Could not update ambassador membership.");
+}
