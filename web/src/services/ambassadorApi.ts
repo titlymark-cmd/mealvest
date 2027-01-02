@@ -334,6 +334,9 @@ export interface AdminUniversityRanking {
   county: string;
   town: string;
   ambassadorName: string;
+  ambassadorAssignedCount: number;
+  ambassadorActivatedCount: number;
+  ambassadorLoggedInCount: number;
   metrics: {
     registeredStudents: number;
     activeStudents: number;
