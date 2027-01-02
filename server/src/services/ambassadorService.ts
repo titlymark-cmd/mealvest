@@ -1942,7 +1942,7 @@ export async function getCentralAdminComparison() {
                JOIN university_ambassadors ua ON ua.id = aa.ambassador_id
               WHERE aa.university_id = u.id AND aa.status = 'active'
                 AND ua.activated_at IS NOT NULL) AS ambassador_activated_count,
-            (SELECT COUNT(*)
+            (SELECT COUNT(DISTINCT ua.id)
                FROM ambassador_assignments aa
                JOIN university_ambassadors ua ON ua.id = aa.ambassador_id
                JOIN refresh_tokens rt ON rt.user_id = ua.user_id
