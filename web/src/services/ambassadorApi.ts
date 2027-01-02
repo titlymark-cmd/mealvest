@@ -784,3 +784,37 @@ export async function updateAdminAmbassadorMembership(
   });
   return parseOrError(res, "Could not update ambassador membership.");
 }
+
+
+export interface ExistingAccountMembershipApprovalResult {
+  userId: string;
+  fullName: string;
+  email: string;
+  universityName: string;
+  approvalUrl: string;
+  expiresAt: string;
+}
+
+export async function createExistingAccountMembershipApproval(
+  authFetch: AuthFetch,
+  input: { universityId: string; fullName: string; email: string; reason: string }
+): Promise<ExistingAccountMembershipApprovalResult> {
+  const res = await authFetch("/api/ambassador/admin/existing-account-membership-approvals", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(input),
+  });
+  return parseOrError(res, "Could not approve the existing student account.");
+}
+
+export async function acceptExistingAccountMembership(
+  authFetch: AuthFetch,
+  token: string
+): Promise<{ ok: boolean; universityId: string; universityName: string; fullName: string }> {
+  const res = await authFetch("/api/ambassador/membership/accept", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ token }),
+  });
+  return parseOrError(res, "Could not accept ambassador membership.");
+}
