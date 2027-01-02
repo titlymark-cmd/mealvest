@@ -19,6 +19,7 @@ import { ResetPasswordScreen } from "../pages/ResetPasswordScreen";
 import { VerifyEmailScreen } from "../pages/VerifyEmailScreen";
 import { onNotificationNavigate } from "../services/pushNotifications";
 import { AmbassadorRoutes } from "./AmbassadorRoutes";
+import AcceptAmbassadorMembershipScreen from "../pages/ambassador/AcceptAmbassadorMembershipScreen";
 import { GuidedOnboarding } from "../components/GuidedOnboarding";
 
 /**
@@ -122,6 +123,8 @@ function AuthGatedApp() {
   if (!user) {
     return <UnauthenticatedRoutes />;
   }
+
+  if (location.pathname === "/ambassador/accept-membership") return <AcceptAmbassadorMembershipScreen />;
 
   const hasAmbassadorRole = Boolean(user.roles?.includes("university_ambassador"));
   const isAdminAmbassadorView = user.role === "mealvest_admin" && location.pathname.startsWith("/ambassador");
