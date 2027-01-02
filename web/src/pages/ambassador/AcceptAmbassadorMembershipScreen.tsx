@@ -36,7 +36,7 @@ export default function AcceptAmbassadorMembershipScreen() {
       <div style={{display:"flex",alignItems:"center",gap:10,marginBottom:18,color:"#16834a"}}>{status==="success" ? <CheckCircle2 size={28}/> : <ShieldCheck size={28}/>}<strong>MealVest Ambassador Membership</strong></div>
       <h1 style={{fontSize:23,margin:"0 0 12px"}}>{status==="success" ? "Membership activated" : status==="error" ? "Membership not activated" : "Verifying membership"}</h1>
       <p style={{fontSize:15,lineHeight:1.6,color:"#70513b"}}>{message}</p>
-      {status==="success" && <button onClick={()=>navigate("/ambassador/overview")} style={{width:"100%",border:0,borderRadius:12,padding:14,marginTop:16,background:"#16834a",color:"white",fontWeight:800}}>Open ambassador dashboard</button>}
+      {status==="success" && <button onClick={()=>window.location.assign("/ambassador/overview")} style={{width:"100%",border:0,borderRadius:12,padding:14,marginTop:16,background:"#16834a",color:"white",fontWeight:800}}>Open ambassador dashboard</button>}
       {status==="error" && <p style={{fontSize:12,color:"#8b7564",marginTop:16}}>Make sure you are signed in to the same student account that the administrator approved. The link is single-use and expires after 72 hours.</p>}
       {user && <p style={{fontSize:11,color:"#9a8879",marginTop:18}}>Signed in as {user.email || "your MealVest account"}</p>}
     </section>
