@@ -1,5 +1,5 @@
 import { Response, NextFunction } from "express";
-import { AuthedRequest } from "../middleware/auth";
+import { AuthedRequest, invalidateUserStatusCache } from "../middleware/auth";
 import { ApiError } from "../middleware/errorHandler";
 import { pool } from "../config/db";
 import * as ambassadorService from "../services/ambassadorService";
@@ -686,4 +686,29 @@ export async function markAdminAmbassadorInviteSent(req: AuthedRequest, res: Res
   } catch (err) {
     next(err);
   }
+}
+
+
+export async function createExistingAccountMembershipApproval(req: AuthedRequest, res: Response, next: NextFunction) {
+  try {
+    if (req.user?.role !== "mealvest_admin") throw new ApiError(403, "FORBIDDEN", "Only central administrators can approve existing student accounts.");
+    const { universityId, fullName, email, reason } = req.body ?? {};
+    if (![universityId, fullName, email, reason].every(v => typeof v === "string" && v.trim())) {
+      throw new ApiError(400, "VALIDATION_FAILED", "University, full name, existing account email and approval reason are required.");
+    }
+    const result = await ambassadorInviteService.createExistingAccountMembershipApproval({
+      universityId, fullName, email, reason, approvedBy: req.user.id,
+    });
+    res.status(201).json(result);
+  } catch (err) { next(err); }
+}
+
+export async function acceptExistingAccountMembership(req: AuthedRequest, res: Response, next: NextFunction) {
+  try {
+    const { token } = req.body ?? {};
+    if (typeof token !== "string") throw new ApiError(400, "VALIDATION_FAILED", "Membership acceptance token is required.");
+    const result = await ambassadorInviteService.acceptExistingAccountMembership(req.user!.id, token);
+    invalidateUserStatusCache(req.user!.id);
+    res.json({ ok: true, ...result });
+  } catch (err) { next(err); }
 }
