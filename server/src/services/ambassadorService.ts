@@ -1901,6 +1901,9 @@ export async function getCentralAdminComparison() {
     total_gmv: string;
     total_commission: string;
     ambassador_name: string;
+    ambassador_assigned_count: string;
+    ambassador_activated_count: string;
+    ambassador_logged_in_count: string;
   }>(
     `SELECT u.id, u.name, u.slug, u.county, u.town,
             (SELECT COUNT(*) FROM students s WHERE s.university_id = u.id) AS registered_students,
@@ -1929,7 +1932,22 @@ export async function getCentralAdminComparison() {
                FROM university_ambassadors ua
                JOIN ambassador_assignments aa ON aa.ambassador_id = ua.id
               WHERE aa.university_id = u.id AND aa.status = 'active'
-              LIMIT 1) AS ambassador_name
+              ORDER BY aa.assigned_at DESC
+              LIMIT 1) AS ambassador_name,
+            (SELECT COUNT(*)
+               FROM ambassador_assignments aa
+              WHERE aa.university_id = u.id AND aa.status = 'active') AS ambassador_assigned_count,
+            (SELECT COUNT(*)
+               FROM ambassador_assignments aa
+               JOIN university_ambassadors ua ON ua.id = aa.ambassador_id
+              WHERE aa.university_id = u.id AND aa.status = 'active'
+                AND ua.activated_at IS NOT NULL) AS ambassador_activated_count,
+            (SELECT COUNT(*)
+               FROM ambassador_assignments aa
+               JOIN university_ambassadors ua ON ua.id = aa.ambassador_id
+               JOIN refresh_tokens rt ON rt.user_id = ua.user_id
+              WHERE aa.university_id = u.id AND aa.status = 'active'
+                AND rt.revoked_at IS NULL AND rt.expires_at > NOW()) AS ambassador_logged_in_count
        FROM universities u
       WHERE u.is_active = true
       ORDER BY total_orders DESC, u.name`
@@ -1957,6 +1975,9 @@ export async function getCentralAdminComparison() {
       county: row.county,
       town: row.town,
       ambassadorName: row.ambassador_name || "Unassigned",
+      ambassadorAssignedCount: Number(row.ambassador_assigned_count || 0),
+      ambassadorActivatedCount: Number(row.ambassador_activated_count || 0),
+      ambassadorLoggedInCount: Number(row.ambassador_logged_in_count || 0),
       metrics: {
         registeredStudents,
         activeStudents,
