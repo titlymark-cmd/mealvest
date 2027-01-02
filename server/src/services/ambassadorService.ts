@@ -1902,6 +1902,7 @@ export async function getCentralAdminComparison() {
     total_commission: string;
     ambassador_name: string;
     ambassador_assigned_count: string;
+    ambassador_membership_count: string;
     ambassador_activated_count: string;
     ambassador_logged_in_count: string;
   }>(
@@ -1937,6 +1938,9 @@ export async function getCentralAdminComparison() {
             (SELECT COUNT(*)
                FROM ambassador_assignments aa
               WHERE aa.university_id = u.id AND aa.status = 'active') AS ambassador_assigned_count,
+            (SELECT COUNT(*)
+               FROM ambassador_assignments aa
+              WHERE aa.university_id = u.id AND aa.status IN ('active','suspended')) AS ambassador_membership_count,
             (SELECT COUNT(*)
                FROM ambassador_assignments aa
                JOIN university_ambassadors ua ON ua.id = aa.ambassador_id
@@ -1976,6 +1980,7 @@ export async function getCentralAdminComparison() {
       town: row.town,
       ambassadorName: row.ambassador_name || "Unassigned",
       ambassadorAssignedCount: Number(row.ambassador_assigned_count || 0),
+      ambassadorMembershipCount: Number(row.ambassador_membership_count || 0),
       ambassadorActivatedCount: Number(row.ambassador_activated_count || 0),
       ambassadorLoggedInCount: Number(row.ambassador_logged_in_count || 0),
       metrics: {
