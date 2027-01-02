@@ -227,6 +227,7 @@ MealVest Team`
         <div className="uac-modal-head"><div><h3>{viewingUniversity.name}</h3><p>University ambassador administration</p></div><button className="uac-close" type="button" onClick={()=>setViewingUniversity(null)} aria-label="Close"><X size={17}/></button></div>
         <div className="uac-form">
           <button className="uac-send email" type="button" onClick={()=>navigate(`/ambassador/overview?universityId=${encodeURIComponent(viewingUniversity.id)}&adminView=1`)}>Open ambassador dashboard</button>
+          {(viewingUniversity.ambassadorAssignedCount ?? 0) === 0 && <button className="uac-send email" type="button" onClick={()=>{const item=viewingUniversity;setViewingUniversity(null);setSelected(item);setContactName("");setContactPhone("");setContactEmail("");setInviteResult(null);setInviteError("");setInviteStatus("not_sent");}}>Invite ambassador · WhatsApp / Gmail / SMS</button>}
           {(viewingUniversity.ambassadorMembershipCount ?? 0) > 0 && <>
             <button className="uac-send email" type="button" onClick={()=>{void manageMembership(viewingUniversity,"suspend");}}>Suspend membership</button>
             <button className="uac-send email" type="button" onClick={()=>{void manageMembership(viewingUniversity,"revoke");}}>Revoke membership</button>
