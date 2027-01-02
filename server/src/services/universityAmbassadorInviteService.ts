@@ -239,6 +239,7 @@ export async function createExistingAccountMembershipApproval(input: ExistingAcc
     if (user.role !== "student" || user.account_status !== "active") {
       throw new ApiError(409, "ACCOUNT_NOT_ELIGIBLE", "This workflow currently supports active student accounts. No account was changed.");
     }
+    await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [`ambassador-membership-approval:${input.universityId}`]);
     const university = await client.query<{ id: string; name: string; is_active: boolean }>(
       "SELECT id, name, is_active FROM universities WHERE id = $1 FOR SHARE", [input.universityId]
     );
