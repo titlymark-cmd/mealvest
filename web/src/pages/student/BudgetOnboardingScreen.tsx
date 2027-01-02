@@ -87,7 +87,7 @@ export default function BudgetOnboardingScreen() {
   }, [authFetch]);
 
   const inviteParentToFund = async () => {
-    if (!studentPhone) { setInviteNotice("Add your mobile number in Profile before inviting a parent."); return; }
+    if (!studentPhone) { navigate("/student/profile"); return; }
     setInvitingParent(true); setInviteNotice("");
     const url = new URL("/register/parent", window.location.origin);
     url.searchParams.set("studentPhone", studentPhone);
