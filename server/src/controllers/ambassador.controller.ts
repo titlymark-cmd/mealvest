@@ -601,6 +601,52 @@ export async function getAdminComparison(req: AuthedRequest, res: Response, next
 }
 
 
+export async function updateAdminAmbassadorMembership(req: AuthedRequest, res: Response, next: NextFunction) {
+  const client = await pool.connect();
+  try {
+    if (req.user?.role !== "mealvest_admin") {
+      throw new ApiError(403, "FORBIDDEN", "Only central administrators can manage ambassador membership.");
+    }
+    const { action, reason } = req.body ?? {};
+    if (!["suspend", "revoke", "restore"].includes(action) || typeof reason !== "string" || reason.trim().length < 8) {
+      throw new ApiError(400, "VALIDATION_FAILED", "Choose suspend, revoke or restore and provide an audit reason of at least 8 characters.");
+    }
+    await client.query("BEGIN");
+    const current = await client.query<{ assignment_id: string; user_id: string; ambassador_name: string; university_name: string; status: string; primary_role: string }>(
+      `SELECT aa.id AS assignment_id, ua.user_id, ua.full_name AS ambassador_name, un.name AS university_name, aa.status, u.role AS primary_role
+         FROM ambassador_assignments aa
+         JOIN university_ambassadors ua ON ua.id = aa.ambassador_id
+         JOIN universities un ON un.id = aa.university_id
+         JOIN users u ON u.id = ua.user_id
+        WHERE aa.university_id = $1 AND aa.status IN ('active','pending','suspended')
+        ORDER BY aa.assigned_at DESC LIMIT 1 FOR UPDATE OF aa`,
+      [req.params.universityId]
+    );
+    const row = current.rows[0];
+    if (!row) throw new ApiError(404, "AMBASSADOR_NOT_FOUND", "No manageable ambassador membership was found for this university.");
+    if (action === "restore" && row.status !== "suspended") throw new ApiError(409, "NOT_SUSPENDED", "Only a suspended membership can be restored. A revoked membership requires a new invitation.");
+    if (action === "suspend" && row.status === "suspended") throw new ApiError(409, "ALREADY_SUSPENDED", "This membership is already suspended.");
+    if (action === "revoke" && row.status === "revoked") throw new ApiError(409, "ALREADY_REVOKED", "This membership is already revoked.");
+    const nextStatus = action === "restore" ? "active" : action === "suspend" ? "suspended" : "revoked";
+    await client.query("UPDATE ambassador_assignments SET status = $2, updated_at = NOW() WHERE id = $1", [row.assignment_id, nextStatus]);
+    await client.query(
+      `INSERT INTO admin_audit_log (actor_user_id, actor_role, action, target_type, target_id, outcome, metadata, ip)
+       VALUES ($1, 'mealvest_admin', $2, 'ambassador_membership', $3, 'success', $4::jsonb, $5)`,
+      [req.user!.id, `ambassador_membership_${action}`, row.assignment_id,
+       JSON.stringify({ userId: row.user_id, ambassadorName: row.ambassador_name, universityName: row.university_name, previousStatus: row.status, newStatus: nextStatus, reason: reason.trim() }),
+       req.ip || null]
+    );
+    await client.query("COMMIT");
+    res.json({ ok: true, status: nextStatus, ambassadorName: row.ambassador_name, universityName: row.university_name });
+  } catch (err) {
+    await client.query("ROLLBACK").catch(() => {});
+    next(err);
+  } finally {
+    client.release();
+  }
+}
+
+
 export async function createAdminAmbassadorInvite(req: AuthedRequest, res: Response, next: NextFunction) {
   try {
     if (req.user?.role !== "mealvest_admin") {
