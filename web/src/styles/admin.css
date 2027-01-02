@@ -993,3 +993,45 @@
 }
 /* Phones: let the text take the line and the buttons wrap under it */
 @media (max-width: 767px) { .ah .ah-row > .ah-grow { flex-basis: calc(100% - 70px); } }
+
+
+/* Admin accessibility contrast: navigation, tabs, icons and form entry. */
+.admin-shell .admin-nav a,
+.admin-shell .admin-nav button,
+.admin-page-shell [role="tab"],
+.admin-page-shell [role="tablist"] button,
+.admin-page-shell nav button {
+  color: #fff1df !important;
+  opacity: 1 !important;
+  font-weight: 700;
+}
+.admin-shell .admin-nav a svg,
+.admin-shell .admin-nav button svg,
+.admin-page-shell [role="tab"] svg,
+.admin-page-shell button svg,
+.admin-page-shell a svg {
+  color: currentColor !important;
+  opacity: 1 !important;
+  stroke-width: 2.2;
+}
+.admin-page-shell input:not([type="checkbox"]):not([type="radio"]),
+.admin-page-shell textarea,
+.admin-page-shell select,
+.admin-page-shell [contenteditable="true"] {
+  color: #fff7ed !important;
+  -webkit-text-fill-color: #fff7ed !important;
+  caret-color: #ffb347 !important;
+  background: #24150f !important;
+  border-color: rgba(255, 210, 170, .38) !important;
+}
+.admin-page-shell input::placeholder,
+.admin-page-shell textarea::placeholder {
+  color: #cbb5a3 !important;
+  opacity: 1 !important;
+  -webkit-text-fill-color: #cbb5a3 !important;
+}
+.admin-page-shell :is(label, small, .tab-label, [role="tab"]) { opacity: 1 !important; }
+.admin-page-shell :is(button,a,[role="tab"]):focus-visible {
+  outline: 3px solid #ffb347 !important;
+  outline-offset: 3px !important;
+}
